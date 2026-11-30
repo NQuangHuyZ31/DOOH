@@ -1,5 +1,6 @@
 import { defaultCacheStore, readCacheJson, RedisKeyHelper, writeCacheJson, type CacheStore } from '@database';
 import { config } from '@core/config/config.js';
+import { formatBusinessDate } from '@core/utils/dateUtil.js';
 import { CmsClient, defaultCmsClient } from '@core/utils/cmsClient.js';
 import type { AuthContext, ScreenAuthRecord } from '@modules/Auth/types/auth.types.js';
 import { buildTrackingUrls } from '@modules/Log/index.js';
@@ -13,6 +14,7 @@ export interface DeliveryServiceOptions {
 	fallback?: DeliveryFallbackResolver;
 	cmsClient?: CmsClient;
 	trackingUrlBuilder?: TrackingUrlBuilder;
+	timeZone?: string;
 	nowProvider?: () => Date;
 }
 
@@ -25,12 +27,14 @@ export class DeliveryService {
 	private store: CacheStore;
 	private fallback: DeliveryFallbackResolver;
 	private buildTracking: TrackingUrlBuilder;
+	private timeZone: string;
 	private nowProvider: () => Date;
 
 	constructor(options: DeliveryServiceOptions = {}) {
 		this.store = options.store ?? defaultCacheStore;
 		this.fallback = options.fallback ?? createCmsDeliveryFallback(options.cmsClient ?? defaultCmsClient);
 		this.buildTracking = options.trackingUrlBuilder ?? ((input) => buildTrackingUrls(input));
+		this.timeZone = options.timeZone ?? config.timezone;
 		this.nowProvider = options.nowProvider ?? (() => new Date());
 	}
 
@@ -126,7 +130,7 @@ export class DeliveryService {
 		const cappedIds = [...new Set(slots.filter((s) => (s.daily_impression_cap ?? 0) > 0).map((s) => s.line_item_id))];
 		if (cappedIds.length === 0 || !this.store.mget) return { eligibleSlots: slots, nearCap: false };
 
-		const today = this.nowProvider().toISOString().slice(0, 10);
+		const today = formatBusinessDate(this.nowProvider(), this.timeZone);
 		const values = await this.store.mget(cappedIds.map((id) => RedisKeyHelper.capDaily(today, id)));
 
 		const deliveredByLineItem = new Map<number, number>();

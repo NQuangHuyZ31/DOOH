@@ -242,4 +242,28 @@ describe('Delivery Module - Playlist, Daily Cap & Log Tracking URLs', () => {
 		assert.equal(res.ok, true);
 		assert.equal(store.has(RedisKeyHelper.screenAuth('SCR-MISS-88')), true);
 	});
+
+	it('reads cap:daily using configured business timezone (Asia/Ho_Chi_Minh) after 17:00Z', async () => {
+		const store = createMemoryStore({
+			[RedisKeyHelper.playlistScreen(91)]: {
+				screen_id: 91,
+				venue_id: 31,
+				refresh_seconds: 120,
+				playlist: [{ line_item_id: 501, type: 'image', media_url: 'https://cdn.test/tz.jpg', duration: 15, daily_impression_cap: 10 }],
+			},
+			// 2026-11-29T18:00:00Z is 2026-11-30 01:00:00 Asia/Ho_Chi_Minh -> cap for 2026-11-30 is reached
+			[RedisKeyHelper.capDaily('2026-11-30', 501)]: '10',
+		});
+		const service = new DeliveryService({
+			store,
+			timeZone: 'Asia/Ho_Chi_Minh',
+			nowProvider: () => new Date('2026-11-29T18:00:00.000Z'),
+			trackingUrlBuilder: (input) => buildTrackingUrls(input, { appUrl: 'https://api.dooh.test', apiPrefix: '/api/v1', appKey: TEST_APP_KEY }),
+		});
+
+		const auth = { type: 'screen' as const, screen: { screen_id: 91, venue_id: 31, vendor_id: 1, code: 'S-91', secret_key: 'k', status: 'active' as const } };
+		const res = await service.getPlaylist(auth, {});
+		assert.equal(res.ok, true);
+		if (res.ok) assert.equal(res.data.slots_count, 0);
+	});
 });

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { getReadyRedis, RedisKeyHelper } from '@database';
 import { config } from '@core/config/config.js';
+import { formatBusinessDate } from '@core/utils/dateUtil.js';
 import { decryptToken } from '@core/utils/tokenCrypto.js';
 import type { AtomicBeaconRecordParams, BeaconIngestInput, BeaconIngestStatus, LogBeaconStore, RawTrackingLogEvent } from '../types/log.types.js';
 
@@ -29,6 +30,7 @@ export interface LogServiceOptions {
 	appKey?: string;
 	dedupTtlSeconds?: number;
 	statTtlSeconds?: number;
+	timeZone?: string;
 	nowProvider?: () => Date;
 }
 
@@ -83,6 +85,7 @@ export class LogService {
 	private appKey?: string;
 	private dedupTtlSeconds: number;
 	private statTtlSeconds: number;
+	private timeZone: string;
 	private nowProvider: () => Date;
 
 	constructor(options: LogServiceOptions = {}) {
@@ -90,6 +93,7 @@ export class LogService {
 		this.appKey = options.appKey;
 		this.dedupTtlSeconds = options.dedupTtlSeconds ?? config.cache.dedupTtlSeconds;
 		this.statTtlSeconds = options.statTtlSeconds ?? config.cache.statTtlSeconds;
+		this.timeZone = options.timeZone ?? config.timezone;
 		this.nowProvider = options.nowProvider ?? (() => new Date());
 	}
 
@@ -109,7 +113,7 @@ export class LogService {
 		const dedupTtl = resolveDedupTtl(payload.duration, this.dedupTtlSeconds);
 		const now = this.nowProvider();
 		const epochMs = now.getTime();
-		const today = now.toISOString().slice(0, 10);
+		const today = formatBusinessDate(now, this.timeZone);
 		const bucket = Math.floor(epochMs / (dedupTtl * 1000));
 		const clientHash = crypto.createHash('sha256').update(`${input.eventType}:${input.hash}:${bucket}`, 'utf8').digest('hex');
 

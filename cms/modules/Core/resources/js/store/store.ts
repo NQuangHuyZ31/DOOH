@@ -8,6 +8,7 @@ import creativeReducer from '@modules/Creative/resources/js/store/creativeSlice'
 import vendorReducer from '@modules/Vendor/resources/js/store/vendorSlice';
 import deliveryReducer from '@modules/Delivery/resources/js/store/deliverySlice';
 import simulatorReducer from '@modules/Simulator/resources/js/store/simulatorSlice';
+import reportReducer from '@modules/Report/resources/js/store/reportSlice';
 import metadataReducer from './metadataSlice';
 
 export const store = configureStore({
@@ -21,6 +22,7 @@ export const store = configureStore({
 		vendor: vendorReducer,
 		delivery: deliveryReducer,
 		simulator: simulatorReducer,
+		report: reportReducer,
 		metadata: metadataReducer,
 	},
 	middleware: (getDefaultMiddleware) =>

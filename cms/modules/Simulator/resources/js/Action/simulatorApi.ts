@@ -1,4 +1,5 @@
 import { http } from '@core/Action/api';
+import { calcOrientation } from '@core/utils/mediaExtractor';
 import type { BatchSyncFailedItem, BatchSyncResult, CreateLocalScreenPayload, ParsedVastResult, SimulatorPlaylistData, SimulatorScreenItem, SimulatorScreenMeta, VastMediaFile } from '../types/simulator';
 
 interface ApiEnvelope<T> {
@@ -32,12 +33,16 @@ const buildPartnerPayload = (s: SimulatorScreenItem): Record<string, unknown> =>
 	...(s.hardware_device_uid ? { hardware_device_uid: s.hardware_device_uid } : {}),
 });
 
-// Player-side IAB VAST media selection: MIME -> aspect ratio -> closest resolution -> bitrate
+// Player-side IAB VAST media selection: orientation -> MIME -> aspect ratio -> closest resolution -> bitrate
 export const selectBestVastMedia = (mediaFiles: VastMediaFile[], screenWidth: number, screenHeight: number): VastMediaFile | null => {
 	if (mediaFiles.length === 0) return null;
-	const mp4Files = mediaFiles.filter((m) => m.type.toLowerCase().includes('mp4'));
-	const candidates = mp4Files.length > 0 ? mp4Files : mediaFiles.filter((m) => m.type.toLowerCase().startsWith('video/'));
-	const pool = candidates.length > 0 ? candidates : mediaFiles;
+	const screenOrientation = calcOrientation(screenWidth, screenHeight);
+	const matched = mediaFiles.filter((m) => m.width > 0 && m.height > 0 && calcOrientation(m.width, m.height) === screenOrientation);
+	if (matched.length === 0) return null;
+
+	const mp4Files = matched.filter((m) => m.type.toLowerCase().includes('mp4'));
+	const candidates = mp4Files.length > 0 ? mp4Files : matched.filter((m) => m.type.toLowerCase().startsWith('video/'));
+	const pool = candidates.length > 0 ? candidates : matched;
 	const targetRatio = screenWidth / Math.max(1, screenHeight);
 	const targetPixels = screenWidth * screenHeight;
 
