@@ -1,4 +1,4 @@
-import type { AuthUser } from '@modules/Auth/resources/js/types/auth';
+import type { AuthUser } from '../types/auth';
 import { hasRoutePermission } from '../utils/permission';
 import { isMenuVisibleRoute, type AppRoute } from './types';
 
@@ -30,11 +30,6 @@ function normalizeSubMenu(
 		.sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
 }
 
-/**
- * Builds the hierarchical Sidebar menu tree from registered routes.
- * Supports both inline `subMenu` / `children` arrays and `parentPath` references.
- * Filters routes based on user permissions when `user` is provided.
- */
 export function buildMenuTree(
 	routes: readonly AppRoute[],
 	user?: AuthUser | null,

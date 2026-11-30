@@ -22,21 +22,18 @@ class LineItemRepository extends BaseRepository implements LineItemRepositoryInt
 
 	public function syncVenues(int $lineItemId, array $venueIds): void
 	{
-		/** @var LineItem|null $item */
 		$item = $this->find($lineItemId);
 		$item?->venues()->sync($venueIds);
 	}
 
 	public function syncScreens(int $lineItemId, array $screenIds): void
 	{
-		/** @var LineItem|null $item */
 		$item = $this->find($lineItemId);
 		$item?->screens()->sync($screenIds);
 	}
 
 	public function syncCreatives(int $lineItemId, array $creativeData): void
 	{
-		/** @var LineItem|null $item */
 		$item = $this->find($lineItemId);
 		if (!$item) return;
 

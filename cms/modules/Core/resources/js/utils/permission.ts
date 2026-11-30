@@ -1,4 +1,4 @@
-import type { AuthUser } from '@modules/Auth/resources/js/types/auth';
+import type { AuthUser } from '../types/auth';
 import type { AppRoute } from '../routes/types';
 
 export const isSuperAdmin = (user?: AuthUser | null): boolean => {

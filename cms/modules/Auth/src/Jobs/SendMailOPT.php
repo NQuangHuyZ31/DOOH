@@ -14,9 +14,6 @@ class SendMailOPT implements ShouldQueue
     public int $tries = 3;
     public int $timeout = 30;
 
-    /**
-     * Create a new job instance.
-     */
     public function __construct(
         public string $userName,
         public string $otpCode,
@@ -30,9 +27,6 @@ class SendMailOPT implements ShouldQueue
         return [10, 20, 60];
     }
 
-    /**
-     * Execute the job.
-     */
     public function handle(): void
     {
         Mail::to($this->toEmail)->send(new OtpVerificationMail($this->userName, $this->otpCode, $this->ttlMinutes));

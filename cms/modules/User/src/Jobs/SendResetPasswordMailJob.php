@@ -21,9 +21,6 @@ class SendResetPasswordMailJob implements ShouldQueue
         public int $ttlMinutes = 60
     ) {}
 
-    /**
-     * @return int[]
-     */
     public function backoff(): array
     {
         return [10, 20, 60];

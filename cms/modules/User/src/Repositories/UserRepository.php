@@ -26,7 +26,6 @@ class UserRepository extends BaseRepository implements UserRepositoryInterface
 
     public function syncDirectPermissions(User|int $user, array $permissionIds): void
     {
-        /** @var User|null $userModel */
         $userModel = $user instanceof User ? $user : $this->find($user);
         $userModel?->directPermissions()->sync($permissionIds);
     }

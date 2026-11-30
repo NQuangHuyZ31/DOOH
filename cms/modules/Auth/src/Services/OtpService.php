@@ -32,9 +32,6 @@ class OtpService
         return (int) config('auth.email_otp.max_attempts', self::MAX_OTP_ATTEMPTS);
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     public function initiate(User $user, ?string $ip = null, ?string $userAgent = null): array
     {
         $otp = $this->generateOtpCode();
@@ -111,9 +108,6 @@ class OtpService
         return (int) $data['user_id'];
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     public function resend(string $tempToken, User $user): array
     {
         $cacheKey = $this->cacheKey($tempToken);

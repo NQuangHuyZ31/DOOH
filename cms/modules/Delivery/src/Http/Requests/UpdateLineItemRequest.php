@@ -45,7 +45,6 @@ class UpdateLineItemRequest extends FormRequest
 	{
 		$validator->after(function ($v) {
 			$id = $this->route('id') ?? $this->input('id');
-			/** @var \Modules\Delivery\Models\LineItem|null $existing */
 			$existing = $id ? \Modules\Delivery\Models\LineItem::find($id) : null;
 			$orientation = $this->input('orientation', $existing?->orientation ?? 'landscape');
 			if ($orientation === 'custom') return;

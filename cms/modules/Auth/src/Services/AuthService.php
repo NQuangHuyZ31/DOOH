@@ -22,9 +22,6 @@ class AuthService
         return $this->otpService->isEnabled();
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     public function login(string $email, string $password, ?string $ip = null, ?string $userAgent = null): array
     {
         $user = $this->userRepository->findByEmail($email);
@@ -43,9 +40,6 @@ class AuthService
         return $this->finalizeLogin($user);
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     public function verifyOtp(string $tempToken, string $code): array
     {
         $userId = $this->otpService->verify($tempToken, $code);
@@ -60,9 +54,6 @@ class AuthService
         return $this->finalizeLogin($user);
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     public function resendOtp(string $tempToken): array
     {
         $userId = $this->otpService->getSessionUserId($tempToken);
@@ -77,9 +68,6 @@ class AuthService
         return $this->otpService->resend($tempToken, $user);
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     public function me(User $user): array
     {
         return UserResource::make($user)->resolve();
@@ -95,9 +83,6 @@ class AuthService
         }
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     public function resetPassword(string $email, string $token, string $password, string $passwordConfirmation): array
     {
         $status = Password::broker('users')->reset(
@@ -124,9 +109,6 @@ class AuthService
         return ['status' => 'success'];
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     protected function finalizeLogin(User $user): array
     {
         $token = $user->createToken('auth_token')->plainTextToken;

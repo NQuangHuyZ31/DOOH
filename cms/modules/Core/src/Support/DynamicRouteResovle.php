@@ -77,9 +77,6 @@ class DynamicRouteResovle
             : app()->call([$instance, $method]);
     }
 
-    /**
-     * @return string[]
-     */
     protected static function getRegisteredModuleRoutes(): array
     {
         $configured = config('modules.routes');
@@ -92,9 +89,6 @@ class DynamicRouteResovle
         return file_exists($configPath) ? ((require $configPath)['routes'] ?? []) : [];
     }
 
-    /**
-     * @return array{class?: string, name?: string, id_or_action?: ?string, action?: ?string, error?: string}
-     */
     protected static function resolveControllerTarget(
         string $moduleName,
         string $moduleSlug,
@@ -132,9 +126,6 @@ class DynamicRouteResovle
         ];
     }
 
-    /**
-     * @return array{0: string, 1: ?string}
-     */
     protected static function resolveActionAndParameter(
         Request $request,
         ?string $idOrAction,
