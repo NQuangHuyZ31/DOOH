@@ -1,0 +1,82 @@
+import React from 'react';
+import { Alert, Button, Card, Dropdown, Space, Tabs } from 'antd';
+import { DownOutlined, DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
+import { ListLayout } from '@core/components/ListLayout';
+import { Table } from '@core/components/Table';
+import { getReportBreakdownColumns, REPORT_GROUP_TABS } from '../configs/reportColumns';
+import { DailyTrendChart } from '../components/DailyTrendChart';
+import { ReportFilterBar } from '../components/ReportFilterBar';
+import { ReportSummaryCards } from '../components/ReportSummaryCards';
+import { useReportData } from '../hooks/useReportData';
+import type { ReportGroupBy } from '../types/report';
+
+export const ReportPage: React.FC = () => {
+	const rpt = useReportData();
+
+	const exportMenuItems = [
+		{ key: 'summary', label: 'Export Summary CSV (Active Tab)', onClick: () => rpt.handleExportCsv('summary') },
+		{ key: 'daily_detail', label: 'Export Daily Detail CSV (Per Day × Screen)', onClick: () => rpt.handleExportCsv('daily_detail') },
+	];
+
+	return (
+		<Space direction="vertical" size={16} style={{ width: '100%' }}>
+			<ListLayout
+				title="Delivery & Impression Reports"
+				description="Aggregated daily & hourly Proof-of-Play impressions, completes, growth, and target pacing"
+				filterBar={
+					<ReportFilterBar
+						dateRange={rpt.dateRange}
+						onDateRangeChange={rpt.setDateRange}
+						campaigns={rpt.campaigns}
+						lineItems={rpt.lineItems}
+						venues={rpt.venues}
+						screens={rpt.screens}
+						campaignId={rpt.campaignId}
+						lineItemId={rpt.lineItemId}
+						venueId={rpt.venueId}
+						screenId={rpt.screenId}
+						onCampaignChange={rpt.handleCampaignChange}
+						onLineItemChange={rpt.setLineItemId}
+						onVenueChange={rpt.handleVenueChange}
+						onScreenChange={rpt.setScreenId}
+					/>
+				}
+				extraActions={
+					<>
+						<Button icon={<ReloadOutlined />} onClick={rpt.reloadReport} loading={rpt.loadingOverview || rpt.loadingBreakdown}>
+							Refresh
+						</Button>
+						{rpt.canExport && (
+							<Dropdown menu={{ items: exportMenuItems }}>
+								<Button type="primary" icon={<DownloadOutlined />} loading={rpt.exporting}>
+									Export CSV <DownOutlined />
+								</Button>
+							</Dropdown>
+						)}
+					</>
+				}
+			>
+				<div style={{ padding: 16 }}>
+					<Space direction="vertical" size={16} style={{ width: '100%' }}>
+						{rpt.error && <Alert type="error" message={rpt.error} showIcon />}
+						<ReportSummaryCards summary={rpt.summary} loading={rpt.loadingOverview} />
+						<DailyTrendChart dailyData={rpt.dailyTrend} hourlyData={rpt.hourlyTrend} loading={rpt.loadingOverview} />
+						<Card size="small" styles={{ body: { padding: '0 12px 12px' } }}>
+							<Tabs activeKey={rpt.groupBy} onChange={(key) => rpt.handleGroupChange(key as ReportGroupBy)} items={REPORT_GROUP_TABS} />
+							<Table
+								rowKey="id"
+								columns={getReportBreakdownColumns(rpt.groupBy)}
+								dataSource={rpt.breakdown}
+								loading={rpt.loadingBreakdown}
+								pagination={{ pageSize: 15 }}
+								onRow={(record) => ({ onClick: () => rpt.handleRowDrillDown(record) })}
+							/>
+						</Card>
+					</Space>
+				</div>
+			</ListLayout>
+		</Space>
+	);
+};
+
+export default ReportPage;
