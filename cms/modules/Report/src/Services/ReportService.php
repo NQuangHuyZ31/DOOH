@@ -4,6 +4,7 @@ namespace Modules\Report\Services;
 
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
+use Modules\Core\Support\MongoFilterHelper;
 use Modules\Delivery\Repositories\Interfaces\CampaignRepositoryInterface;
 use Modules\Delivery\Repositories\Interfaces\LineItemRepositoryInterface;
 use Modules\Report\Repositories\Interfaces\DailyReportRepositoryInterface;
@@ -160,35 +161,28 @@ class ReportService
 
 		if (!empty($filters['campaign_id'])) {
 			$ids = $this->lineItemRepo->all(['id', 'campaign_id'], ['campaign_id' => (int) $filters['campaign_id']])->pluck('id')->map(fn ($v) => (int) $v)->all();
-			$this->narrowFilterIds($query, 'line_item_ids', $ids);
+			MongoFilterHelper::narrowFilterIds($query, 'line_item_ids', $ids);
 		}
 		if (!empty($filters['line_item_id'])) {
-			$this->narrowFilterIds($query, 'line_item_ids', [(int) $filters['line_item_id']]);
+			MongoFilterHelper::narrowFilterIds($query, 'line_item_ids', [(int) $filters['line_item_id']]);
 		}
 		if (!empty($filters['venue_id'])) {
-			$this->narrowFilterIds($query, 'venue_ids', [(int) $filters['venue_id']]);
+			MongoFilterHelper::narrowFilterIds($query, 'venue_ids', [(int) $filters['venue_id']]);
 		}
 		if (!empty($filters['screen_id'])) {
-			$this->narrowFilterIds($query, 'screen_ids', [(int) $filters['screen_id']]);
+			MongoFilterHelper::narrowFilterIds($query, 'screen_ids', [(int) $filters['screen_id']]);
 		}
 
-		$user = auth()->user();
-		if ($user && method_exists($user, 'hasRole') && !$user->hasRole('super_admin')) {
-			if ($user->hasRole('media_owner')) {
-				$this->narrowFilterIds($query, 'venue_ids', $this->venueRepo->all(['id'])->pluck('id')->map(fn ($v) => (int) $v)->all());
-			} elseif ($user->hasRole('advertiser')) {
+		MongoFilterHelper::applyRoleScope(
+			$query,
+			fn () => $this->venueRepo->all(['id'])->pluck('id')->map(fn ($v) => (int) $v)->all(),
+			function ($user) {
 				$ownedCampaignIds = $this->campaignRepo->all(['id', 'user_id'])->where('user_id', $user->id)->pluck('id')->all();
-				$ownedLiIds = empty($ownedCampaignIds) ? [] : $this->lineItemRepo->all(['id', 'campaign_id'])->whereIn('campaign_id', $ownedCampaignIds)->pluck('id')->map(fn ($v) => (int) $v)->all();
-				$this->narrowFilterIds($query, 'line_item_ids', $ownedLiIds);
+				return empty($ownedCampaignIds) ? [] : $this->lineItemRepo->all(['id', 'campaign_id'])->whereIn('campaign_id', $ownedCampaignIds)->pluck('id')->map(fn ($v) => (int) $v)->all();
 			}
-		}
+		);
 
 		return [$query, $dateFrom, $dateTo];
-	}
-
-	protected function narrowFilterIds(array &$query, string $key, array $ids): void
-	{
-		$query[$key] = isset($query[$key]) ? array_values(array_intersect($query[$key], $ids)) : $ids;
 	}
 
 	protected function calcRate(int $completes, int $impressions): float

@@ -3,6 +3,7 @@ import { message } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { extractErrorMessage } from '@core/utils/error';
+import { downloadBlob } from '@core/utils/fileDownload';
 import { hasPermission } from '@core/utils/permission';
 import { fetchCampaigns, fetchLineItems } from '@modules/Delivery/resources/js/store/deliveryThunk';
 import { fetchScreens /* , fetchVenues */ } from '@modules/Venue/resources/js/store/venueThunk';
@@ -98,12 +99,8 @@ export const useReportData = () => {
 		try {
 			const filters: ReportFilters = { ...baseFilters, group_by: report.groupBy, export_mode: exportMode };
 			const blob = await reportApi.exportCsv(filters);
-			const url = window.URL.createObjectURL(blob);
-			const a = document.createElement('a');
-			a.href = url;
-			a.download = exportMode === 'daily_detail' ? `dooh-report-daily-detail-${filters.date_from}-to-${filters.date_to}.csv` : `dooh-report-${report.groupBy}-${filters.date_from}-to-${filters.date_to}.csv`;
-			a.click();
-			window.URL.revokeObjectURL(url);
+			const filename = exportMode === 'daily_detail' ? `dooh-report-daily-detail-${filters.date_from}-to-${filters.date_to}.csv` : `dooh-report-${report.groupBy}-${filters.date_from}-to-${filters.date_to}.csv`;
+			downloadBlob(blob, filename);
 		} catch (err: unknown) {
 			message.error(extractErrorMessage(err, 'Failed to export CSV report.'));
 		} finally {

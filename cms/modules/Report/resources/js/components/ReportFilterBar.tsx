@@ -1,18 +1,11 @@
 import React from 'react';
 import { DatePicker, Select, Space } from 'antd';
-import dayjs, { type Dayjs } from 'dayjs';
+import type { Dayjs } from 'dayjs';
+import { DATE_RANGE_PRESETS } from '@core/configs/datePresets';
 import type { CampaignItem, LineItem } from '@modules/Delivery/resources/js/types/delivery';
 import type { ScreenItem, VenueItem } from '@modules/Venue/resources/js/types/venue';
 
 const { RangePicker } = DatePicker;
-
-const DATE_PRESETS: Array<{ label: string; value: [Dayjs, Dayjs] }> = [
-	{ label: 'Today', value: [dayjs(), dayjs()] },
-	{ label: 'Yesterday', value: [dayjs().subtract(1, 'day'), dayjs().subtract(1, 'day')] },
-	{ label: 'Last 7 Days', value: [dayjs().subtract(6, 'day'), dayjs()] },
-	{ label: 'Last 30 Days', value: [dayjs().subtract(29, 'day'), dayjs()] },
-	{ label: 'This Month', value: [dayjs().startOf('month'), dayjs()] },
-];
 
 interface ReportFilterBarProps {
 	dateRange: [Dayjs, Dayjs];
@@ -48,7 +41,7 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({
 	onScreenChange,
 }) => (
 	<Space wrap size={10}>
-		<RangePicker value={dateRange} presets={DATE_PRESETS} allowClear={false} onChange={(vals) => vals && vals[0] && vals[1] && onDateRangeChange([vals[0], vals[1]])} />
+		<RangePicker value={dateRange} presets={DATE_RANGE_PRESETS} allowClear={false} onChange={(vals) => vals && vals[0] && vals[1] && onDateRangeChange([vals[0], vals[1]])} />
 		<Select
 			allowClear
 			showSearch

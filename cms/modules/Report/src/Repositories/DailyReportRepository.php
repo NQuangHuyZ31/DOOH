@@ -5,6 +5,7 @@ namespace Modules\Report\Repositories;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Repositories\BaseRepository;
+use Modules\Core\Support\MongoFilterHelper;
 use Modules\Report\Models\DailyAggregatedReport;
 use Modules\Report\Repositories\Interfaces\DailyReportRepositoryInterface;
 
@@ -25,7 +26,7 @@ class DailyReportRepository extends BaseRepository implements DailyReportReposit
 		if (!empty($filters['date_to'])) {
 			$query->where('date', '<=', (string) $filters['date_to']);
 		}
-		if (!$this->applyIdFilters($query, $filters)) {
+		if (!MongoFilterHelper::applyIdFilters($query, $filters)) {
 			return [];
 		}
 
@@ -86,35 +87,11 @@ class DailyReportRepository extends BaseRepository implements DailyReportReposit
 	protected function fetchRawLogs(array $filters, string $timezone, array $columns): array
 	{
 		$query = DB::connection('mongodb')->table('tracking_logs');
-
-		if (!empty($filters['date_from'])) {
-			$startMs = Carbon::createFromFormat('Y-m-d', (string) $filters['date_from'], $timezone)->startOfDay()->getTimestampMs();
-			$query->where('epoch_ms', '>=', $startMs);
-		}
-		if (!empty($filters['date_to'])) {
-			$endMs = Carbon::createFromFormat('Y-m-d', (string) $filters['date_to'], $timezone)->endOfDay()->getTimestampMs();
-			$query->where('epoch_ms', '<=', $endMs);
-		}
-		if (!$this->applyIdFilters($query, $filters)) {
+		MongoFilterHelper::applyEpochDateRange($query, $filters, $timezone);
+		if (!MongoFilterHelper::applyIdFilters($query, $filters)) {
 			return [];
 		}
 
 		return $query->get($columns)->map(fn ($row) => is_array($row) ? $row : (array) $row)->all();
-	}
-
-	protected function applyIdFilters($query, array $filters): bool
-	{
-		foreach (['line_item_ids' => 'line_item_id', 'venue_ids' => 'venue_id', 'screen_ids' => 'screen_id'] as $filterKey => $col) {
-			if (!isset($filters[$filterKey])) {
-				continue;
-			}
-			$ids = array_values(array_map('intval', (array) $filters[$filterKey]));
-			if (empty($ids)) {
-				return false;
-			}
-			$query->whereIn($col, $ids);
-		}
-
-		return true;
 	}
 }
