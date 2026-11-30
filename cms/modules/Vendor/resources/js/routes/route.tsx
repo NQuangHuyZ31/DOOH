@@ -7,8 +7,8 @@ export const vendorRoutes: AppRoute[] = [
 	{
 		path: '/admin/vendors',
 		key: 'vendors',
-		title: 'Media Owners',
-		label: 'Media Owners',
+		title: 'Vendors',
+		label: 'Vendors',
 		icon: <ShopOutlined />,
 		order: 9,
 		module: 'vendor',
