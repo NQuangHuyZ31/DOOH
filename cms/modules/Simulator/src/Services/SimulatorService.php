@@ -3,6 +3,7 @@
 namespace Modules\Simulator\Services;
 
 use Illuminate\Pagination\LengthAwarePaginator;
+use Modules\Core\Services\MetadataService;
 use Modules\Core\Support\DisplaySpecHelper;
 use Modules\Creative\Services\VastParserService;
 use Modules\Simulator\Models\SimulatorScreen;
@@ -23,7 +24,10 @@ class SimulatorService
 	public function createLocalScreen(array $data): SimulatorScreen
 	{
 		$specs = DisplaySpecHelper::deriveSpecs((int) $data['resolution_width'], (int) $data['resolution_height']);
-		$payload = array_merge($data, $specs, ['sync_status' => 'unsynced']);
+		$payload = array_merge($data, $specs, [
+			'screen_type' => $data['screen_type'] ?? MetadataService::defaultEnumValue('screen_types', 'outdoor_led'),
+			'sync_status' => 'unsynced',
+		]);
 
 		return $this->simScreenRepo->create($payload);
 	}
@@ -65,19 +69,6 @@ class SimulatorService
 
 	public function parseVastTag(string $vastUrl): array
 	{
-		// Inject dynamic correlator to avoid GAM returning empty <VAST/>
-		return $this->vastParserService->parse($this->injectCacheBuster($vastUrl));
-	}
-
-	protected function injectCacheBuster(string $url): string
-	{
-		$buster = (string) (now()->getTimestampMs() . random_int(100, 999));
-		$replaced = str_ireplace(['[TIMESTAMP]', '[CORRELATOR]', '[CACHEBUSTING]', '{timestamp}'], $buster, $url);
-
-		if (preg_match('/([?&]correlator=)(&|$)/i', $replaced)) {
-			return (string) preg_replace('/([?&]correlator=)(&|$)/i', '$1' . $buster . '$2', $replaced);
-		}
-
-		return $replaced;
+		return $this->vastParserService->parse($vastUrl);
 	}
 }
