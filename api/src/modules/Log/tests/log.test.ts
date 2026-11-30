@@ -90,6 +90,24 @@ describe('Log Module - IP Masking & Dedup Bucket', () => {
 		assert.equal(await service.ingestBeacon({ eventType: 'imp', hash, ip: '192.168.1.50', userAgent: 'DOOH-Player/1.0' }), 'recorded');
 		assert.equal(capturedTtl, 6);
 	});
+
+	it('uses configured business timezone (Asia/Ho_Chi_Minh) for cap:daily and stat keys across UTC midnight', async () => {
+		const mem = createMemoryBeaconStore();
+		const urls = buildTrackingUrls({ venue_id: 12, screen_id: 42, line_item_id: 109, creative_id: 33, ttlSeconds: 600 }, { appUrl: 'http://localhost', apiPrefix: '/api/v1', appKey: TEST_APP_KEY });
+		const hash = urls.impression_url.split('/').pop() as string;
+
+		// 16:59:59Z = 23:59:59 UTC+7 -> still 2026-11-29
+		const beforeMidnight = new LogService({ store: mem.store, appKey: TEST_APP_KEY, timeZone: 'Asia/Ho_Chi_Minh', nowProvider: () => new Date('2026-11-29T16:59:59.000Z') });
+		assert.equal(await beforeMidnight.ingestBeacon({ eventType: 'imp', hash, ip: '10.0.0.1', userAgent: 'Player/1.0' }), 'recorded');
+		assert.equal(mem.capCounts.get('cap:daily:2026-11-29:109'), 1);
+
+		// 17:00:00Z = 00:00:00 UTC+7 -> rolls over to 2026-11-30 (even though UTC date is still 2026-11-29)
+		mem.dedup.clear();
+		const afterMidnight = new LogService({ store: mem.store, appKey: TEST_APP_KEY, timeZone: 'Asia/Ho_Chi_Minh', nowProvider: () => new Date('2026-11-29T17:00:00.000Z') });
+		assert.equal(await afterMidnight.ingestBeacon({ eventType: 'imp', hash, ip: '10.0.0.1', userAgent: 'Player/1.0' }), 'recorded');
+		assert.equal(mem.capCounts.get('cap:daily:2026-11-30:109'), 1);
+		assert.deepEqual(mem.stats.get('stat:2026-11-30:109:12:42'), { imp: 1, complete: 0 });
+	});
 });
 
 describe('Log Module - HTTP Beacon Endpoints (204 No Content)', () => {

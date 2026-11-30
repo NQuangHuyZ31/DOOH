@@ -130,4 +130,17 @@ describe('LogFlushWorker - Redis to MongoDB Batch Pipeline', () => {
 		assert.equal(mem.getQueue().length, 0);
 		assert.equal(aggregateTrackingEvents([validEv]).length, 1);
 	});
+
+	it('buckets daily_aggregated_reports using business timezone (Asia/Ho_Chi_Minh) across UTC midnight', () => {
+		const events = [
+			makeEvent({ client_hash: 'tz-1', event_type: 'imp', timestamp: '2026-11-29T16:59:59.000Z', epoch_ms: Date.parse('2026-11-29T16:59:59.000Z') }),
+			makeEvent({ client_hash: 'tz-2', event_type: 'imp', timestamp: '2026-11-29T17:30:00.000Z', epoch_ms: Date.parse('2026-11-29T17:30:00.000Z') }),
+			makeEvent({ client_hash: 'tz-3', event_type: 'complete', timestamp: '2026-11-29T17:30:15.000Z', epoch_ms: Date.parse('2026-11-29T17:30:15.000Z') }),
+		];
+
+		const deltas = aggregateTrackingEvents(events, 'Asia/Ho_Chi_Minh');
+		assert.equal(deltas.length, 2);
+		assert.deepEqual(deltas.find((d) => d.date === '2026-11-29'), { date: '2026-11-29', line_item_id: 101, venue_id: 5, screen_id: 12, impressions: 1, completes: 0 });
+		assert.deepEqual(deltas.find((d) => d.date === '2026-11-30'), { date: '2026-11-30', line_item_id: 101, venue_id: 5, screen_id: 12, impressions: 1, completes: 1 });
+	});
 });

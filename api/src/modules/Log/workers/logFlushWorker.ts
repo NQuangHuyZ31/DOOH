@@ -1,5 +1,6 @@
 import { getMongoDb, getReadyRedis, RedisKeyHelper } from '@database';
 import { config } from '@core/config/config.js';
+import { formatBusinessDate } from '@core/utils/dateUtil.js';
 import type { DailyAggregatedDelta, LogFlushMongoSink, LogFlushQueueStore, LogFlushResult, RawTrackingLogEvent } from '../types/log.types.js';
 
 const RAW_LOGS_COLLECTION = 'tracking_logs';
@@ -12,6 +13,7 @@ export interface LogFlushWorkerOptions {
 	intervalMs?: number;
 	batchSize?: number;
 	queueKey?: string;
+	timeZone?: string;
 }
 
 const defaultRedisQueueStore: LogFlushQueueStore = {
@@ -71,10 +73,10 @@ const defaultMongoSink: LogFlushMongoSink = {
 	},
 };
 
-export const aggregateTrackingEvents = (events: RawTrackingLogEvent[]): DailyAggregatedDelta[] => {
+export const aggregateTrackingEvents = (events: RawTrackingLogEvent[], timeZone: string = config.timezone): DailyAggregatedDelta[] => {
 	const buckets = new Map<string, DailyAggregatedDelta>();
 	for (const ev of events) {
-		const date = (ev.timestamp || '').slice(0, 10);
+		const date = formatBusinessDate(ev.epoch_ms || ev.timestamp, timeZone);
 		if (!date || !ev.line_item_id || !ev.venue_id) continue;
 		const screenId = ev.screen_id ?? 0;
 		const key = `${date}:${ev.line_item_id}:${ev.venue_id}:${screenId}`;
@@ -92,6 +94,7 @@ export class LogFlushWorker {
 	private intervalMs: number;
 	private batchSize: number;
 	private queueKey: string;
+	private timeZone: string;
 	private timer: NodeJS.Timeout | null = null;
 	private indexesReady = false;
 	private activeFlush: Promise<LogFlushResult> | null = null;
@@ -102,6 +105,7 @@ export class LogFlushWorker {
 		this.intervalMs = options.intervalMs ?? config.worker.flushIntervalMs;
 		this.batchSize = options.batchSize ?? config.worker.flushBatchSize;
 		this.queueKey = options.queueKey ?? RedisKeyHelper.rawQueue();
+		this.timeZone = options.timeZone ?? config.timezone;
 	}
 
 	public start(): void {
@@ -173,7 +177,7 @@ export class LogFlushWorker {
 		if (parsed.length > 0) {
 			insertedIndices = await this.mongoSink.insertRawLogs(parsed);
 			const newlyInserted = parsed.filter((_, idx) => insertedIndices.has(idx));
-			deltas = aggregateTrackingEvents(newlyInserted);
+			deltas = aggregateTrackingEvents(newlyInserted, this.timeZone);
 			if (deltas.length > 0) {
 				await this.mongoSink.upsertDailyAggregates(deltas);
 			}
