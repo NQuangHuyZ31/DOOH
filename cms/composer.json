@@ -26,6 +26,7 @@
 		"dooh/module-simulator": "^1.0.0",
 		"dooh/module-user": "^1.0.0",
 		"dooh/module-venue": "^1.0.0",
+		"dooh/module-vendor": "^1.0.0",
 		"fakerphp/faker": "^1.23",
 		"laravel/pail": "^1.2.5",
 		"laravel/pao": "^1.0.6",

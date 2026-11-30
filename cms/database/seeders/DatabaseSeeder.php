@@ -7,6 +7,7 @@ use Illuminate\Database\Seeder;
 use Modules\Creative\Database\Seeders\CreativeSeeder;
 use Modules\User\Database\Seeders\RolePermissionSeeder;
 use Modules\User\Database\Seeders\UserSeeder;
+use Modules\Vendor\Database\Seeders\VendorSeeder;
 use Modules\Venue\Database\Seeders\VenueSeeder;
 
 class DatabaseSeeder extends Seeder
@@ -23,6 +24,7 @@ class DatabaseSeeder extends Seeder
             UserSeeder::class,
             VenueSeeder::class,
             CreativeSeeder::class,
+            VendorSeeder::class,
         ]);
     }
 }
