@@ -71,13 +71,6 @@ class VenueController extends BaseController
         return $this->respondSuccess(['deleted' => true], 'Venue deleted successfully.');
     }
 
-    public function mediaOwners(): JsonResponse
-    {
-        $owners = $this->venueService->getMediaOwnersList();
-
-        return $this->respondSuccess($owners);
-    }
-
     public function generateCode(Request $request): JsonResponse
     {
         $city = $request->string('city_province')->trim()->value();
