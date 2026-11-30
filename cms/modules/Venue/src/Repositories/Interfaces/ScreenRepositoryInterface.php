@@ -13,4 +13,6 @@ interface ScreenRepositoryInterface extends BaseRepositoryInterface
 	public function findByOwnerAndHardwareUid(int $ownerId, string $hardwareUid): ?Screen;
 
 	public function getByMediaOwner(int $ownerId): Collection;
+
+	public function markStaleScreensOffline(int $thresholdMinutes = 5): int;
 }

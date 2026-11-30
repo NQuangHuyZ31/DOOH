@@ -2,9 +2,11 @@
 
 namespace Modules\Venue\Providers;
 
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Modules\Core\Http\Middleware\VerifyInternalSecret;
+use Modules\Venue\Console\Commands\MarkOfflineScreensCommand;
 use Modules\Venue\Http\Controllers\InternalScreenController;
 use Modules\Venue\Repositories\Interfaces\ScreenRepositoryInterface;
 use Modules\Venue\Repositories\Interfaces\VenueRepositoryInterface;
@@ -35,5 +37,12 @@ class VenueServiceProvider extends ServiceProvider
 			Route::get('venue/screens/config', [InternalScreenController::class, 'configByCode']);
 			Route::post('venue/screens/heartbeat', [InternalScreenController::class, 'heartbeat']);
 		});
+
+		if ($this->app->runningInConsole()) {
+			$this->commands([MarkOfflineScreensCommand::class]);
+			$this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
+				$schedule->command('venue:mark-offline-screens --minutes=5')->everyMinute()->withoutOverlapping();
+			});
+		}
 	}
 }
