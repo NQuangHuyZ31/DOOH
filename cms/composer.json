@@ -26,6 +26,7 @@
 		"dooh/module-simulator": "^1.0.0",
 		"dooh/module-user": "^1.0.0",
 		"dooh/module-venue": "^1.0.0",
+		"dooh/module-vendor": "^1.0.0",
 		"fakerphp/faker": "^1.23",
 		"laravel/pail": "^1.2.5",
 		"laravel/pao": "^1.0.6",
@@ -65,16 +66,7 @@
 	],
 	"autoload-dev": {
 		"psr-4": {
-			"Tests\\": "tests/",
-			"Modules\\Venue\\Tests\\": "modules/Venue/tests/",
-			"Modules\\Core\\Tests\\": "modules/Core/tests/",
-			"Modules\\Delivery\\Tests\\": "modules/Delivery/tests/",
-			"Modules\\Creative\\Tests\\": "modules/Creative/tests/",
-			"Modules\\Simulator\\Tests\\": "modules/Simulator/tests/",
-			"Modules\\Report\\Tests\\": "modules/Report/tests/",
-			"Modules\\Log\\Tests\\": "modules/Log/tests/",
-			"Modules\\Auth\\Tests\\": "modules/Auth/tests/",
-			"Modules\\User\\Tests\\": "modules/User/tests/"
+			"Tests\\": "tests/"
 		}
 	},
 	"scripts": {

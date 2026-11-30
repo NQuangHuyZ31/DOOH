@@ -2,11 +2,13 @@
 
 namespace Modules\Delivery\Providers;
 
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Modules\Core\Http\Middleware\VerifyInternalSecret;
 use Modules\Creative\Events\CreativeChanged;
+use Modules\Delivery\Console\Commands\SyncLineItemImpressionsCommand;
 use Modules\Delivery\Http\Controllers\InternalPlaylistController;
 use Modules\Delivery\Listeners\EvictCreativePlaylistCacheListener;
 use Modules\Delivery\Repositories\CampaignRepository;
@@ -34,5 +36,12 @@ class DeliveryServiceProvider extends ServiceProvider
 			->get("{$prefix}/internal/delivery/playlist", [InternalPlaylistController::class, 'show']);
 
 		Event::listen(CreativeChanged::class, EvictCreativePlaylistCacheListener::class);
+
+		if ($this->app->runningInConsole()) {
+			$this->commands([SyncLineItemImpressionsCommand::class]);
+			$this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
+				$schedule->command('delivery:sync-impressions')->everyFiveMinutes()->withoutOverlapping();
+			});
+		}
 	}
 }

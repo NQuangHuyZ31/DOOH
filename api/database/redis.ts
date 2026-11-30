@@ -13,6 +13,7 @@ export const RedisKeyHelper = {
 	playlist: (venueId: string | number): string => `playlist:venue:${venueId}`,
 	playlistScreen: (screenId: string | number): string => `playlist:screen:${screenId}`,
 	capDaily: (date: string, lineItemId: string | number): string => `cap:daily:${date}:${lineItemId}`,
+	capLifetime: (lineItemId: string | number): string => `cap:lifetime:${lineItemId}`,
 	vendorAuth: (keyHash: string): string => `vendor:auth:${keyHash}`,
 	screenAuth: (screenCode: string): string => `screen:auth:${screenCode}`,
 	dedup: (eventType: string, hash: string): string => `dedup:${eventType}:${hash}`,

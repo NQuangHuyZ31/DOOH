@@ -52,7 +52,7 @@ export class DeliveryService {
 			};
 		}
 
-		const { eligibleSlots, nearCap } = await this.filterByDailyCap(playlistData.playlist);
+		const { eligibleSlots, nearCap } = await this.filterByCaps(playlistData.playlist);
 		const baseRefresh = playlistData.refresh_seconds && playlistData.refresh_seconds > 0 ? playlistData.refresh_seconds : defaultRefresh;
 		const refreshSeconds = nearCap ? Math.min(baseRefresh, NEAR_CAP_REFRESH_SECONDS) : baseRefresh;
 		const ttlSeconds = refreshSeconds + config.cache.tokenGraceSeconds;
@@ -126,26 +126,41 @@ export class DeliveryService {
 		return fresh;
 	}
 
-	private async filterByDailyCap(slots: CachedPlaylistSlot[]): Promise<{ eligibleSlots: CachedPlaylistSlot[]; nearCap: boolean }> {
-		const cappedIds = [...new Set(slots.filter((s) => (s.daily_impression_cap ?? 0) > 0).map((s) => s.line_item_id))];
-		if (cappedIds.length === 0 || !this.store.mget) return { eligibleSlots: slots, nearCap: false };
+	private async filterByCaps(slots: CachedPlaylistSlot[]): Promise<{ eligibleSlots: CachedPlaylistSlot[]; nearCap: boolean }> {
+		const dailyIds = [...new Set(slots.filter((s) => (s.daily_impression_cap ?? 0) > 0).map((s) => s.line_item_id))];
+		const lifetimeIds = [...new Set(slots.filter((s) => (s.target_impressions ?? 0) > 0).map((s) => s.line_item_id))];
+		if ((dailyIds.length === 0 && lifetimeIds.length === 0) || !this.store.mget) return { eligibleSlots: slots, nearCap: false };
 
 		const today = formatBusinessDate(this.nowProvider(), this.timeZone);
-		const values = await this.store.mget(cappedIds.map((id) => RedisKeyHelper.capDaily(today, id)));
+		const keys = [...dailyIds.map((id) => RedisKeyHelper.capDaily(today, id)), ...lifetimeIds.map((id) => RedisKeyHelper.capLifetime(id))];
+		const values = await this.store.mget(keys);
 
-		const deliveredByLineItem = new Map<number, number>();
-		cappedIds.forEach((id, idx) => {
+		const dailyDelivered = new Map<number, number>();
+		dailyIds.forEach((id, idx) => {
 			const count = Number(values[idx] ?? 0);
-			deliveredByLineItem.set(id, Number.isFinite(count) ? count : 0);
+			dailyDelivered.set(id, Number.isFinite(count) ? count : 0);
+		});
+
+		const lifetimeDelivered = new Map<number, number>();
+		lifetimeIds.forEach((id, idx) => {
+			const count = Number(values[dailyIds.length + idx] ?? 0);
+			lifetimeDelivered.set(id, Number.isFinite(count) ? count : 0);
 		});
 
 		let nearCap = false;
 		const eligibleSlots = slots.filter((slot) => {
-			const cap = slot.daily_impression_cap ?? 0;
-			if (cap <= 0) return true;
-			const delivered = deliveredByLineItem.get(slot.line_item_id) ?? 0;
-			if (delivered >= cap) return false;
-			if (delivered >= cap * NEAR_CAP_RATIO) nearCap = true;
+			const dailyCap = slot.daily_impression_cap ?? 0;
+			if (dailyCap > 0) {
+				const count = dailyDelivered.get(slot.line_item_id) ?? 0;
+				if (count >= dailyCap) return false;
+				if (count >= dailyCap * NEAR_CAP_RATIO) nearCap = true;
+			}
+			const lifetimeCap = slot.target_impressions ?? 0;
+			if (lifetimeCap > 0) {
+				const count = lifetimeDelivered.get(slot.line_item_id) ?? 0;
+				if (count >= lifetimeCap) return false;
+				if (count >= lifetimeCap * NEAR_CAP_RATIO) nearCap = true;
+			}
 			return true;
 		});
 

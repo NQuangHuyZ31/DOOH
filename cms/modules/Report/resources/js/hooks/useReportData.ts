@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { message } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { extractErrorMessage } from '@core/utils/error';
+import { downloadBlob } from '@core/utils/fileDownload';
 import { hasPermission } from '@core/utils/permission';
 import { fetchCampaigns, fetchLineItems } from '@modules/Delivery/resources/js/store/deliveryThunk';
-import { fetchScreens, fetchVenues } from '@modules/Venue/resources/js/store/venueThunk';
+import { fetchScreens /* , fetchVenues */ } from '@modules/Venue/resources/js/store/venueThunk';
 import { reportApi } from '../Action/reportApi';
 import { setReportGroupBy } from '../store/reportSlice';
 import { fetchReportBreakdown, fetchReportOverview } from '../store/reportThunk';
@@ -26,39 +27,46 @@ export const useReportData = () => {
 	const [venueId, setVenueId] = useState<number | undefined>(undefined);
 	const [screenId, setScreenId] = useState<number | undefined>(undefined);
 	const [exporting, setExporting] = useState(false);
+	const bootstrappedRef = useRef(false);
 
 	const canExport = hasPermission(user, 'report.export');
 
+	// Bootstrap reference dropdown lists once per mount when store slices are empty
 	useEffect(() => {
+		if (bootstrappedRef.current) return;
+		bootstrappedRef.current = true;
 		if (campaigns.length === 0) dispatch(fetchCampaigns({ per_page: 200 }));
 		if (lineItems.length === 0) dispatch(fetchLineItems({ per_page: 200 }));
-		if (venues.length === 0) dispatch(fetchVenues({ per_page: 200 }));
+		// if (venues.length === 0) dispatch(fetchVenues({ per_page: 200 }));
 		if (screens.length === 0) dispatch(fetchScreens({ per_page: 200 }));
-	}, [dispatch, campaigns.length, lineItems.length, venues.length, screens.length]);
+	}, [dispatch]);
 
-	const buildFilters = useCallback(
-		(groupBy: ReportGroupBy = report.groupBy, exportMode?: ReportExportMode): ReportFilters => ({
+	const baseFilters = useMemo<ReportFilters>(
+		() => ({
 			date_from: dateRange[0].format('YYYY-MM-DD'),
 			date_to: dateRange[1].format('YYYY-MM-DD'),
 			...(campaignId ? { campaign_id: campaignId } : {}),
 			...(lineItemId ? { line_item_id: lineItemId } : {}),
 			...(venueId ? { venue_id: venueId } : {}),
 			...(screenId ? { screen_id: screenId } : {}),
-			group_by: groupBy,
-			...(exportMode ? { export_mode: exportMode } : {}),
 		}),
-		[dateRange, campaignId, lineItemId, venueId, screenId, report.groupBy],
+		[dateRange, campaignId, lineItemId, venueId, screenId],
 	);
 
-	const reloadReport = useCallback(() => {
-		const filters = buildFilters(report.groupBy);
-		dispatch(fetchReportOverview(filters));
-		dispatch(fetchReportBreakdown(filters));
-	}, [dispatch, buildFilters, report.groupBy]);
-
+	// Overview only re-fetches when date range or entity filters change (not on tab switches)
 	useEffect(() => {
-		reloadReport();
-	}, [reloadReport]);
+		dispatch(fetchReportOverview(baseFilters));
+	}, [dispatch, baseFilters]);
+
+	// Breakdown re-fetches on filter change or active tab change
+	useEffect(() => {
+		dispatch(fetchReportBreakdown({ ...baseFilters, group_by: report.groupBy }));
+	}, [dispatch, baseFilters, report.groupBy]);
+
+	const reloadReport = useCallback(() => {
+		dispatch(fetchReportOverview(baseFilters));
+		dispatch(fetchReportBreakdown({ ...baseFilters, group_by: report.groupBy }));
+	}, [dispatch, baseFilters, report.groupBy]);
 
 	const handleCampaignChange = (val?: number) => {
 		setCampaignId(val);
@@ -89,14 +97,10 @@ export const useReportData = () => {
 	const handleExportCsv = async (exportMode: ReportExportMode = 'summary') => {
 		setExporting(true);
 		try {
-			const filters = buildFilters(report.groupBy, exportMode);
+			const filters: ReportFilters = { ...baseFilters, group_by: report.groupBy, export_mode: exportMode };
 			const blob = await reportApi.exportCsv(filters);
-			const url = window.URL.createObjectURL(blob);
-			const a = document.createElement('a');
-			a.href = url;
-			a.download = exportMode === 'daily_detail' ? `dooh-report-daily-detail-${filters.date_from}-to-${filters.date_to}.csv` : `dooh-report-${report.groupBy}-${filters.date_from}-to-${filters.date_to}.csv`;
-			a.click();
-			window.URL.revokeObjectURL(url);
+			const filename = exportMode === 'daily_detail' ? `dooh-report-daily-detail-${filters.date_from}-to-${filters.date_to}.csv` : `dooh-report-${report.groupBy}-${filters.date_from}-to-${filters.date_to}.csv`;
+			downloadBlob(blob, filename);
 		} catch (err: unknown) {
 			message.error(extractErrorMessage(err, 'Failed to export CSV report.'));
 		} finally {

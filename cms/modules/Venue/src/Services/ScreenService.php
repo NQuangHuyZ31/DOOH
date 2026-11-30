@@ -125,4 +125,9 @@ class ScreenService
 
         return CodeGenerator::nextUniqueCode($prefix, $existingCodes, true, 2, 64);
     }
+
+    public function markStaleScreensOffline(int $thresholdMinutes = 5): int
+    {
+        return $this->screenRepo->markStaleScreensOffline($thresholdMinutes);
+    }
 }

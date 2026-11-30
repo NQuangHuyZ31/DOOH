@@ -28,6 +28,7 @@ const createMemoryBeaconStore = () => {
 
 			if (params.eventType === 'imp') {
 				capCounts.set(params.capKey, (capCounts.get(params.capKey) ?? 0) + 1);
+				capCounts.set(params.lifetimeCapKey, (capCounts.get(params.lifetimeCapKey) ?? 0) + 1);
 			}
 			const current = stats.get(params.statKey) ?? { imp: 0, complete: 0 };
 			current[params.eventType] += 1;
@@ -106,6 +107,7 @@ describe('Log Module - IP Masking & Dedup Bucket', () => {
 		const afterMidnight = new LogService({ store: mem.store, appKey: TEST_APP_KEY, timeZone: 'Asia/Ho_Chi_Minh', nowProvider: () => new Date('2026-11-29T17:00:00.000Z') });
 		assert.equal(await afterMidnight.ingestBeacon({ eventType: 'imp', hash, ip: '10.0.0.1', userAgent: 'Player/1.0' }), 'recorded');
 		assert.equal(mem.capCounts.get('cap:daily:2026-11-30:109'), 1);
+		assert.equal(mem.capCounts.get('cap:lifetime:109'), 2);
 		assert.deepEqual(mem.stats.get('stat:2026-11-30:109:12:42'), { imp: 1, complete: 0 });
 	});
 });

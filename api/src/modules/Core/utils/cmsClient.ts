@@ -14,9 +14,7 @@ interface CmsEnvelope<T> {
 	errors?: Record<string, string[]>;
 }
 
-export type CmsPostResult<T> =
-	| { ok: true; status: number; data: T }
-	| { ok: false; status: number; message: string; errors?: Record<string, string[]> };
+export type CmsPostResult<T> = { ok: true; status: number; data: T } | { ok: false; status: number; message: string; errors?: Record<string, string[]> };
 
 export class CmsClient {
 	private baseUrl: string;

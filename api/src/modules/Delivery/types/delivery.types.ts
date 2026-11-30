@@ -11,6 +11,7 @@ export interface CachedPlaylistSlot {
 	media_url: string;
 	duration: number;
 	daily_impression_cap?: number;
+	target_impressions?: number;
 }
 
 export interface CachedPlaylist {

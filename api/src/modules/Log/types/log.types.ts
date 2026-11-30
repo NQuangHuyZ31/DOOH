@@ -25,6 +25,7 @@ export interface BeaconIngestInput {
 export interface AtomicBeaconRecordParams {
 	dedupKey: string;
 	capKey: string;
+	lifetimeCapKey: string;
 	statKey: string;
 	queueKey: string;
 	eventType: LogEventType;

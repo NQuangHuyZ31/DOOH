@@ -37,4 +37,16 @@ class ScreenRepository extends BaseRepository implements ScreenRepositoryInterfa
 			->orderByDesc('id')
 			->get();
 	}
+
+	public function markStaleScreensOffline(int $thresholdMinutes = 5): int
+	{
+		$cutoff = now()->subMinutes(max(1, $thresholdMinutes));
+
+		return $this->model->newQuery()
+			->where('connectivity_status', 'online')
+			->where(function ($q) use ($cutoff) {
+				$q->whereNull('last_heartbeat_at')->orWhere('last_heartbeat_at', '<', $cutoff);
+			})
+			->update(['connectivity_status' => 'offline']);
+	}
 }

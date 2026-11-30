@@ -4,13 +4,17 @@ namespace Modules\Report\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Modules\Core\Http\Controllers\BaseController;
+use Modules\Core\Services\CsvExportService;
 use Modules\Report\Http\Requests\ReportFilterRequest;
 use Modules\Report\Services\ReportService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends BaseController
 {
-	public function __construct(protected ReportService $reportService) {}
+	public function __construct(
+		protected ReportService $reportService,
+		protected CsvExportService $csvExportService
+	) {}
 
 	public function index(): JsonResponse
 	{
@@ -39,18 +43,8 @@ class ReportController extends BaseController
 		}
 
 		$filters = $request->validated();
-		$groupBy = (string) ($filters['group_by'] ?? 'line_item');
-		$exportMode = (string) ($filters['export_mode'] ?? 'summary');
-		$export = $this->reportService->buildCsvExport($filters, $groupBy, $exportMode);
+		$export = $this->reportService->buildCsvExport($filters, (string) ($filters['group_by'] ?? 'line_item'), (string) ($filters['export_mode'] ?? 'summary'));
 
-		return response()->streamDownload(function () use ($export) {
-			$out = fopen('php://output', 'w');
-			fwrite($out, "\xEF\xBB\xBF");
-			fputcsv($out, $export['headers']);
-			foreach ($export['rows'] as $row) {
-				fputcsv($out, $row);
-			}
-			fclose($out);
-		}, $export['filename'], ['Content-Type' => 'text/csv; charset=UTF-8']);
+		return $this->csvExportService->streamDownload($export['filename'], $export['headers'], $export['rows']);
 	}
 }

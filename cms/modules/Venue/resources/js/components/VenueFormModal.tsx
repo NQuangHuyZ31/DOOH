@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Form, Tabs, message } from 'antd';
 import dayjs from 'dayjs';
 import { CustomModal } from '@core/components/CustomModal';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
+import { fetchUsers } from '@modules/User/resources/js/store/userThunk';
 import { venueApi } from '../Action/venueApi';
-import { fetchMediaOwners } from '../store/venueThunk';
 import type { VenueItem } from '../types/venue';
 import { VenueGeneralLocationTab } from './VenueGeneralLocationTab';
 import { VenueOperationsTab } from './VenueOperationsTab';
@@ -21,20 +21,31 @@ export const VenueFormModal: React.FC<VenueFormModalProps> = ({ open, initialVal
 	const dispatch = useAppDispatch();
 	const [form] = Form.useForm();
 	const [generating, setGenerating] = useState(false);
-	const mediaOwners = useAppSelector((state) => state.venue.mediaOwners);
+	const usersLoadedRef = useRef(false);
+	const users = useAppSelector((state) => state.user.users || []);
 	const metadata = useAppSelector((state) => state.metadata.data);
 	const currentUser = useAppSelector((state) => state.auth.user);
 	const isSuperAdminOrAdmin = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
 	const is247 = Form.useWatch('is_24_7', form);
 
+	const mediaOwners = useMemo(
+		() =>
+			users.filter((u) => {
+				const roleName = typeof u.role === 'string' ? u.role : u.role?.name;
+				return roleName === 'media_owner' || (Array.isArray(u.roles) && u.roles.includes('media_owner'));
+			}),
+		[users],
+	);
+
 	const venueTypeOptions = metadata?.enums?.venue_types || [];
 	const statusOptions = metadata?.statuses?.venue || [];
 
 	useEffect(() => {
-		if (open && isSuperAdminOrAdmin && mediaOwners.length === 0) {
-			dispatch(fetchMediaOwners());
+		if (open && isSuperAdminOrAdmin && users.length === 0 && !usersLoadedRef.current) {
+			usersLoadedRef.current = true;
+			dispatch(fetchUsers({ per_page: 200 }));
 		}
-	}, [open, isSuperAdminOrAdmin, mediaOwners.length, dispatch]);
+	}, [open, isSuperAdminOrAdmin, users.length, dispatch]);
 
 	useEffect(() => {
 		if (open) {

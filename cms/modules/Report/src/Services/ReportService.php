@@ -4,7 +4,7 @@ namespace Modules\Report\Services;
 
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
-use Modules\Creative\Repositories\Interfaces\CreativeRepositoryInterface;
+use Modules\Core\Support\MongoFilterHelper;
 use Modules\Delivery\Repositories\Interfaces\CampaignRepositoryInterface;
 use Modules\Delivery\Repositories\Interfaces\LineItemRepositoryInterface;
 use Modules\Report\Repositories\Interfaces\DailyReportRepositoryInterface;
@@ -19,7 +19,7 @@ class ReportService
 		protected LineItemRepositoryInterface $lineItemRepo,
 		protected VenueRepositoryInterface $venueRepo,
 		protected ScreenRepositoryInterface $screenRepo,
-		protected CreativeRepositoryInterface $creativeRepo
+		protected ReportBreakdownService $breakdownService
 	) {}
 
 	public function getOverview(array $filters = []): array
@@ -32,8 +32,7 @@ class ReportService
 
 		// Compute previous period of equal length for growth comparison
 		$fromCarbon = Carbon::parse($dateFrom);
-		$toCarbon = Carbon::parse($dateTo);
-		$spanDays = max(1, (int) $fromCarbon->diffInDays($toCarbon) + 1);
+		$spanDays = max(1, (int) $fromCarbon->diffInDays(Carbon::parse($dateTo)) + 1);
 		$prevFilters = array_merge($queryFilters, [
 			'date_from' => $fromCarbon->copy()->subDays($spanDays)->toDateString(),
 			'date_to' => $fromCarbon->copy()->subDay()->toDateString(),
@@ -51,14 +50,13 @@ class ReportService
 		}
 
 		$timezone = (string) config('app.timezone', 'Asia/Ho_Chi_Minh');
-		$rawHourly = $this->dailyReportRepo->aggregateHourlyFromRawLogs($queryFilters, $timezone);
 		$hourlyTrend = array_map(fn (array $h) => [
 			'hour' => (int) $h['hour'],
 			'label' => sprintf('%02d:00', (int) $h['hour']),
 			'impressions' => (int) $h['impressions'],
 			'completes' => (int) $h['completes'],
 			'completion_rate' => $this->calcRate((int) $h['completes'], (int) $h['impressions']),
-		], $rawHourly);
+		], $this->dailyReportRepo->aggregateHourlyFromRawLogs($queryFilters, $timezone));
 
 		return [
 			'summary' => [
@@ -82,132 +80,7 @@ class ReportService
 	{
 		[$queryFilters] = $this->resolveQueryFilters($filters);
 
-		if ($groupBy === 'creative') {
-			return $this->buildCreativeBreakdown($queryFilters);
-		}
-
-		$rows = $this->dailyReportRepo->queryFiltered($queryFilters);
-
-		$campaigns = $this->campaignRepo->all(['id', 'code', 'name', 'total_budget'])->keyBy('id');
-		$lineItems = $this->lineItemRepo->all(['id', 'campaign_id', 'code', 'name', 'target_impressions', 'daily_impression_cap'])->keyBy('id');
-		$venues = $this->venueRepo->all(['id', 'code', 'name', 'city_province', 'venue_type'])->keyBy('id');
-		$screens = $this->screenRepo->all(['id', 'venue_id', 'code', 'name', 'orientation'])->keyBy('id');
-
-		if ($groupBy === 'city') {
-			return empty($rows) ? [] : $this->buildCityBreakdown($rows, $venues);
-		}
-
-		// Seed zero-delivery entities so unplayed line items, campaigns, venues, and screens remain visible
-		$buckets = $this->seedZeroBuckets($groupBy, $filters, $queryFilters, $campaigns, $lineItems, $venues, $screens);
-		foreach ($rows as $row) {
-			$liId = (int) ($row['line_item_id'] ?? 0);
-			$venueId = (int) ($row['venue_id'] ?? 0);
-			$screenId = (int) ($row['screen_id'] ?? 0);
-			$campaignId = (int) ($lineItems->get($liId)->campaign_id ?? 0);
-
-			$entityId = match ($groupBy) {
-				'campaign' => $campaignId,
-				'venue' => $venueId,
-				'screen' => $screenId,
-				default => $liId,
-			};
-			if ($entityId <= 0) {
-				continue;
-			}
-			$buckets[$entityId]['impressions'] = ($buckets[$entityId]['impressions'] ?? 0) + (int) ($row['impressions'] ?? 0);
-			$buckets[$entityId]['completes'] = ($buckets[$entityId]['completes'] ?? 0) + (int) ($row['completes'] ?? 0);
-		}
-
-		$campaignTargets = [];
-		foreach ($lineItems as $li) {
-			$cid = (int) $li->campaign_id;
-			$campaignTargets[$cid] = ($campaignTargets[$cid] ?? 0) + (int) ($li->target_impressions ?? 0);
-		}
-
-		$result = [];
-		foreach ($buckets as $id => $bucket) {
-			$imp = $bucket['impressions'];
-			$comp = $bucket['completes'];
-			$meta = $this->resolveEntityMeta($groupBy, $id, $campaigns, $lineItems, $venues, $screens, $campaignTargets);
-			$target = $meta['target_impressions'];
-			$progress = $target !== null && $target > 0 ? round(min(100, ($imp / $target) * 100), 1) : null;
-			$budget = $meta['total_budget'] ?? null;
-
-			$result[] = [
-				'id' => $id,
-				'code' => $meta['code'],
-				'name' => $meta['name'],
-				'secondary_label' => $meta['secondary_label'],
-				'impressions' => $imp,
-				'completes' => $comp,
-				'completion_rate' => $this->calcRate($comp, $imp),
-				'target_impressions' => $target,
-				'progress_percent' => $progress,
-				'estimated_spend' => $budget !== null && $progress !== null ? round($budget * ($progress / 100), 0) : null,
-			];
-		}
-
-		usort($result, fn (array $a, array $b) => ($b['impressions'] <=> $a['impressions']) ?: ($a['id'] <=> $b['id']));
-
-		return $result;
-	}
-
-	protected function seedZeroBuckets(string $groupBy, array $filters, array $queryFilters, $campaigns, $lineItems, $venues, $screens): array
-	{
-		$buckets = [];
-		$allowedLineItemIds = isset($queryFilters['line_item_ids']) ? array_flip($queryFilters['line_item_ids']) : null;
-		$allowedVenueIds = isset($queryFilters['venue_ids']) ? array_flip($queryFilters['venue_ids']) : null;
-		$allowedScreenIds = isset($queryFilters['screen_ids']) ? array_flip($queryFilters['screen_ids']) : null;
-
-		if ($groupBy === 'line_item') {
-			foreach ($lineItems as $li) {
-				$id = (int) $li->id;
-				if ($allowedLineItemIds !== null && !isset($allowedLineItemIds[$id])) {
-					continue;
-				}
-				$buckets[$id] = ['impressions' => 0, 'completes' => 0];
-			}
-		} elseif ($groupBy === 'campaign') {
-			$allowedCampaignIds = null;
-			if (!empty($filters['campaign_id'])) {
-				$allowedCampaignIds = [(int) $filters['campaign_id'] => true];
-			} elseif ($allowedLineItemIds !== null) {
-				$allowedCampaignIds = [];
-				foreach ($lineItems as $li) {
-					if (isset($allowedLineItemIds[(int) $li->id])) {
-						$allowedCampaignIds[(int) $li->campaign_id] = true;
-					}
-				}
-			}
-			foreach ($campaigns as $c) {
-				$id = (int) $c->id;
-				if ($allowedCampaignIds !== null && !isset($allowedCampaignIds[$id])) {
-					continue;
-				}
-				$buckets[$id] = ['impressions' => 0, 'completes' => 0];
-			}
-		} elseif ($groupBy === 'venue') {
-			foreach ($venues as $v) {
-				$id = (int) $v->id;
-				if ($allowedVenueIds !== null && !isset($allowedVenueIds[$id])) {
-					continue;
-				}
-				$buckets[$id] = ['impressions' => 0, 'completes' => 0];
-			}
-		} elseif ($groupBy === 'screen') {
-			foreach ($screens as $s) {
-				$id = (int) $s->id;
-				if ($allowedScreenIds !== null && !isset($allowedScreenIds[$id])) {
-					continue;
-				}
-				if ($allowedVenueIds !== null && !isset($allowedVenueIds[(int) $s->venue_id])) {
-					continue;
-				}
-				$buckets[$id] = ['impressions' => 0, 'completes' => 0];
-			}
-		}
-
-		return $buckets;
+		return $this->breakdownService->build($filters, $queryFilters, $groupBy);
 	}
 
 	public function buildCsvExport(array $filters = [], string $groupBy = 'line_item', string $exportMode = 'summary'): array
@@ -218,7 +91,7 @@ class ReportService
 			return $this->buildDailyDetailCsv($queryFilters, $dateFrom, $dateTo);
 		}
 
-		$rows = $this->getBreakdown($filters, $groupBy);
+		$rows = $this->breakdownService->build($filters, $queryFilters, $groupBy);
 		$headers = ['ID', 'Code', 'Name', 'Context', 'Impressions', 'Completes', 'Completion Rate (%)', 'Target Impressions', 'Progress (%)', 'Estimated Spend'];
 		$csvRows = array_map(fn (array $r) => [
 			$r['id'], $r['code'], $r['name'], $r['secondary_label'] ?? '', $r['impressions'], $r['completes'], $r['completion_rate'], $r['target_impressions'] ?? '', $r['progress_percent'] ?? '', $r['estimated_spend'] ?? '',
@@ -249,80 +122,6 @@ class ReportService
 		}, $rows);
 
 		return ['filename' => "dooh-report-daily-detail-{$dateFrom}-to-{$dateTo}.csv", 'headers' => $headers, 'rows' => $csvRows];
-	}
-
-	protected function buildCityBreakdown(array $rows, $venues): array
-	{
-		$buckets = [];
-		foreach ($rows as $row) {
-			$v = $venues->get((int) ($row['venue_id'] ?? 0));
-			$city = trim((string) ($v->city_province ?? '')) ?: 'Unknown';
-			if (!isset($buckets[$city])) {
-				$buckets[$city] = ['impressions' => 0, 'completes' => 0, 'venues' => []];
-			}
-			$buckets[$city]['impressions'] += (int) ($row['impressions'] ?? 0);
-			$buckets[$city]['completes'] += (int) ($row['completes'] ?? 0);
-			if (!empty($row['venue_id'])) {
-				$buckets[$city]['venues'][(int) $row['venue_id']] = true;
-			}
-		}
-
-		$result = [];
-		$idx = 1;
-		foreach ($buckets as $city => $b) {
-			$result[] = [
-				'id' => $idx++,
-				'code' => strtoupper(preg_replace('/[^A-Za-z0-9]+/', '-', $city) ?: 'CITY'),
-				'name' => $city,
-				'secondary_label' => count($b['venues']) . ' venue(s)',
-				'impressions' => $b['impressions'],
-				'completes' => $b['completes'],
-				'completion_rate' => $this->calcRate($b['completes'], $b['impressions']),
-				'target_impressions' => null,
-				'progress_percent' => null,
-				'estimated_spend' => null,
-			];
-		}
-
-		usort($result, fn (array $a, array $b) => $b['impressions'] <=> $a['impressions']);
-
-		return $result;
-	}
-
-	protected function buildCreativeBreakdown(array $queryFilters): array
-	{
-		$timezone = (string) config('app.timezone', 'Asia/Ho_Chi_Minh');
-		$rawBuckets = $this->dailyReportRepo->aggregateByCreativeFromRawLogs($queryFilters, $timezone);
-		if (empty($rawBuckets)) {
-			return [];
-		}
-
-		$creatives = $this->creativeRepo->all(['id', 'name', 'type', 'duration_seconds'])->keyBy('id');
-		$result = [];
-		foreach ($rawBuckets as $b) {
-			$id = (int) $b['creative_id'];
-			$cr = $creatives->get($id);
-			$imp = (int) $b['impressions'];
-			$comp = (int) $b['completes'];
-			$typeLabel = $cr ? strtoupper((string) $cr->type) . ($cr->duration_seconds ? " • {$cr->duration_seconds}s" : '') : null;
-
-			$result[] = [
-				'id' => $id,
-				'code' => "CR-{$id}",
-				'name' => (string) ($cr->name ?? "Creative #{$id}"),
-				'secondary_label' => $typeLabel,
-				'impressions' => $imp,
-				'completes' => $comp,
-				'completion_rate' => $this->calcRate($comp, $imp),
-				'target_impressions' => null,
-				'progress_percent' => null,
-				'estimated_spend' => null,
-			];
-		}
-
-		usort($result, fn (array $a, array $b) => $b['impressions'] <=> $a['impressions']);
-
-		return $result;
 	}
 
 	protected function summarizeRows(array $rows): array
@@ -361,64 +160,29 @@ class ReportService
 		$query = ['date_from' => $dateFrom, 'date_to' => $dateTo];
 
 		if (!empty($filters['campaign_id'])) {
-			$query['line_item_ids'] = $this->lineItemRepo->all(['id', 'campaign_id'], ['campaign_id' => (int) $filters['campaign_id']])->pluck('id')->map(fn ($v) => (int) $v)->all();
+			$ids = $this->lineItemRepo->all(['id', 'campaign_id'], ['campaign_id' => (int) $filters['campaign_id']])->pluck('id')->map(fn ($v) => (int) $v)->all();
+			MongoFilterHelper::narrowFilterIds($query, 'line_item_ids', $ids);
 		}
 		if (!empty($filters['line_item_id'])) {
-			$liId = (int) $filters['line_item_id'];
-			$query['line_item_ids'] = isset($query['line_item_ids']) ? array_values(array_intersect($query['line_item_ids'], [$liId])) : [$liId];
+			MongoFilterHelper::narrowFilterIds($query, 'line_item_ids', [(int) $filters['line_item_id']]);
 		}
 		if (!empty($filters['venue_id'])) {
-			$query['venue_ids'] = [(int) $filters['venue_id']];
+			MongoFilterHelper::narrowFilterIds($query, 'venue_ids', [(int) $filters['venue_id']]);
 		}
 		if (!empty($filters['screen_id'])) {
-			$query['screen_ids'] = [(int) $filters['screen_id']];
+			MongoFilterHelper::narrowFilterIds($query, 'screen_ids', [(int) $filters['screen_id']]);
 		}
 
-		$user = auth()->user();
-		if ($user && method_exists($user, 'hasRole') && !$user->hasRole('super_admin')) {
-			if ($user->hasRole('media_owner')) {
-				$ownedVenueIds = $this->venueRepo->all(['id'])->pluck('id')->map(fn ($v) => (int) $v)->all();
-				$query['venue_ids'] = isset($query['venue_ids']) ? array_values(array_intersect($query['venue_ids'], $ownedVenueIds)) : $ownedVenueIds;
-			} elseif ($user->hasRole('advertiser')) {
+		MongoFilterHelper::applyRoleScope(
+			$query,
+			fn () => $this->venueRepo->all(['id'])->pluck('id')->map(fn ($v) => (int) $v)->all(),
+			function ($user) {
 				$ownedCampaignIds = $this->campaignRepo->all(['id', 'user_id'])->where('user_id', $user->id)->pluck('id')->all();
-				$ownedLiIds = empty($ownedCampaignIds) ? [] : $this->lineItemRepo->all(['id', 'campaign_id'])->whereIn('campaign_id', $ownedCampaignIds)->pluck('id')->map(fn ($v) => (int) $v)->all();
-				$query['line_item_ids'] = isset($query['line_item_ids']) ? array_values(array_intersect($query['line_item_ids'], $ownedLiIds)) : $ownedLiIds;
+				return empty($ownedCampaignIds) ? [] : $this->lineItemRepo->all(['id', 'campaign_id'])->whereIn('campaign_id', $ownedCampaignIds)->pluck('id')->map(fn ($v) => (int) $v)->all();
 			}
-		}
+		);
 
 		return [$query, $dateFrom, $dateTo];
-	}
-
-	protected function resolveEntityMeta(string $groupBy, int $id, $campaigns, $lineItems, $venues, $screens, array $campaignTargets): array
-	{
-		if ($groupBy === 'campaign') {
-			$c = $campaigns->get($id);
-			return [
-				'code' => (string) ($c->code ?? "CMP-{$id}"),
-				'name' => (string) ($c->name ?? "Campaign #{$id}"),
-				'secondary_label' => $c && $c->total_budget !== null ? 'Budget: ' . number_format((float) $c->total_budget, 0) : null,
-				'target_impressions' => isset($campaignTargets[$id]) && $campaignTargets[$id] > 0 ? $campaignTargets[$id] : null,
-				'total_budget' => $c && $c->total_budget !== null ? (float) $c->total_budget : null,
-			];
-		}
-		if ($groupBy === 'venue') {
-			$v = $venues->get($id);
-			return ['code' => (string) ($v->code ?? "VNU-{$id}"), 'name' => (string) ($v->name ?? "Venue #{$id}"), 'secondary_label' => $v?->city_province ?: $v?->venue_type, 'target_impressions' => null];
-		}
-		if ($groupBy === 'screen') {
-			$s = $screens->get($id);
-			$venue = $s ? $venues->get($s->venue_id) : null;
-			return ['code' => (string) ($s->code ?? "SCR-{$id}"), 'name' => (string) ($s->name ?? "Screen #{$id}"), 'secondary_label' => $venue?->name ?? ($s?->orientation ? strtoupper($s->orientation) : null), 'target_impressions' => null];
-		}
-
-		$li = $lineItems->get($id);
-		$campaign = $li ? $campaigns->get($li->campaign_id) : null;
-		return [
-			'code' => (string) ($li->code ?? "LI-{$id}"),
-			'name' => (string) ($li->name ?? "Line Item #{$id}"),
-			'secondary_label' => $campaign?->name,
-			'target_impressions' => $li && $li->target_impressions !== null ? (int) $li->target_impressions : null,
-		];
 	}
 
 	protected function calcRate(int $completes, int $impressions): float

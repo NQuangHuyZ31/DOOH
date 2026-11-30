@@ -6,16 +6,12 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
 use Modules\Core\Support\CodeGenerator;
 use Modules\Core\Support\PlaylistCacheHelper;
-use Modules\User\Services\UserService;
 use Modules\Venue\Models\Venue;
 use Modules\Venue\Repositories\Interfaces\VenueRepositoryInterface;
 
 class VenueService
 {
-    public function __construct(
-        protected VenueRepositoryInterface $venueRepo,
-        protected UserService $userService
-    ) {}
+    public function __construct(protected VenueRepositoryInterface $venueRepo) {}
 
     public function listVenues(array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
@@ -101,10 +97,5 @@ class VenueService
         $existingCodes = $this->venueRepo->getCodesByPrefix($base);
 
         return CodeGenerator::nextUniqueCode($base, $existingCodes, false, 0, 52);
-    }
-
-    public function getMediaOwnersList(): array
-    {
-        return $this->userService->getMediaOwners();
     }
 }

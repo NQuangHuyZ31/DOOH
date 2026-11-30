@@ -22,6 +22,8 @@ class LineItemResource extends JsonResource
 			'end_date' => $this->end_date ? $this->end_date->toDateString() : null,
 			'target_impressions' => (int) $this->target_impressions,
 			'daily_impression_cap' => (int) $this->daily_impression_cap,
+			'total_delivered_impressions' => (int) ($this->total_delivered_impressions ?? 0),
+			'total_delivered_completes' => (int) ($this->total_delivered_completes ?? 0),
 			'status' => $this->status,
 			'campaign' => $this->relationLoaded('campaign') && $this->campaign ? [
 				'id' => $this->campaign->id,
