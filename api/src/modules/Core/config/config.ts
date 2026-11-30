@@ -9,7 +9,7 @@ export const normalizePathPrefix = (raw: string): string => (raw ? '/' + raw.rep
 
 const nodeEnv = envStr('NODE_ENV', 'development');
 const isProduction = nodeEnv === 'production';
-const isTest = nodeEnv === 'test' || process.execArgv.includes('--test');
+const isTest = nodeEnv === 'test' || process.execArgv.includes('--test') || Boolean(process.env.NODE_TEST_CONTEXT);
 
 export const config = {
 	port: envNum('PORT', 3000),
@@ -49,6 +49,13 @@ export const config = {
 		enabled: process.env.LOG_FLUSH_WORKER_ENABLED !== 'false' && !isTest,
 		flushIntervalMs: Math.max(1000, envNum('LOG_FLUSH_INTERVAL_MS', 5000)),
 		flushBatchSize: Math.min(2000, Math.max(10, envNum('LOG_FLUSH_BATCH_SIZE', 500))),
+	},
+	rateLimit: {
+		enabled: process.env.RATE_LIMIT_ENABLED !== 'false' && !isTest,
+		windowSeconds: Math.max(1, envNum('RATE_LIMIT_WINDOW_SECONDS', 60)),
+		vendorMax: Math.max(1, envNum('RATE_LIMIT_VENDOR_MAX', 120)),
+		screenMax: Math.max(1, envNum('RATE_LIMIT_SCREEN_MAX', 60)),
+		publicIpMax: Math.max(1, envNum('RATE_LIMIT_PUBLIC_IP_MAX', 300)),
 	},
 	allowedOrigins: envStr('ALLOWED_ORIGINS').split(',').map((o) => o.trim()).filter(Boolean),
 };

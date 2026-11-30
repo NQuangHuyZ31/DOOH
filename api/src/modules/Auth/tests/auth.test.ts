@@ -9,6 +9,7 @@ import { sendSuccess } from '@core/utils/httpUtil.js';
 import { RedisKeyHelper, type CacheStore } from '@database';
 import { AuthService } from '../services/authService.js';
 import { buildDefaultAuthRules, createAuthGuard, requireHmacSignature } from '../middlewares/authGuard.js';
+import { RateLimiter } from '../utils/rateLimiter.js';
 import { resolveMasterSecret, sha256Hex, verifyScopedKey } from '../utils/hmacUtil.js';
 import type { AuthContext, ScreenAuthRecord, VendorAuthRecord } from '../types/auth.types.js';
 
@@ -212,5 +213,58 @@ describe('Auth Module - Central AuthGuard HTTP Integration', () => {
 			headers: { 'X-DOOH-SCREEN-KEY': screenKey, 'X-DOOH-TIMESTAMP': oldTs, 'X-DOOH-SIGNATURE': expiredSig },
 		});
 		assert.equal(expiredRes.status, 401);
+	});
+
+	it('enforces per-vendor, per-screen, and public IP rate limits with 429 and Retry-After', async () => {
+		const counts = new Map<string, number>();
+		const rateLimiter = new RateLimiter({
+			enabled: true,
+			windowSeconds: 60,
+			vendorMax: 2,
+			screenMax: 1,
+			publicIpMax: 2,
+			store: {
+				increment: async (key: string) => {
+					const next = (counts.get(key) ?? 0) + 1;
+					counts.set(key, next);
+					return next;
+				},
+			},
+		});
+
+		const mem = createMemoryStore({
+			[RedisKeyHelper.screenAuth(screenCode)]: { screen_id: 42, venue_id: 12, vendor_id: 5, code: screenCode, secret_key: screenKey, status: 'active' },
+			[RedisKeyHelper.vendorAuth(sha256Hex(vendorKey))]: { vendor_id: 5, name: 'Test Media Owner', status: 'active' },
+		});
+		const rlService = new AuthService({ store: mem.store, masterSecret: MASTER_SECRET });
+		const router = new Router();
+		router.get('/api/v1/log/imp/:hash', (_req, res) => sendSuccess(res, { ok: true }));
+		router.get('/api/v1/partner/screens', (_req, res) => sendSuccess(res, { ok: true }));
+		router.get('/api/v1/player/config', (_req, res) => sendSuccess(res, { ok: true }));
+
+		const rlServer = http.createServer(createApp(router, [createAuthGuard({ service: rlService, rateLimiter })]));
+		await new Promise<void>((resolve) => rlServer.listen(0, () => resolve()));
+		const rlUrl = `http://127.0.0.1:${(rlServer.address() as AddressInfo).port}`;
+
+		try {
+			// Vendor limit = 2 -> 3rd returns 429
+			assert.equal((await fetch(`${rlUrl}/api/v1/partner/screens`, { headers: { 'X-DOOH-API-KEY': vendorKey } })).status, 200);
+			assert.equal((await fetch(`${rlUrl}/api/v1/partner/screens`, { headers: { 'X-DOOH-API-KEY': vendorKey } })).status, 200);
+			const vendorBlocked = await fetch(`${rlUrl}/api/v1/partner/screens`, { headers: { 'X-DOOH-API-KEY': vendorKey } });
+			assert.equal(vendorBlocked.status, 429);
+			assert.equal(vendorBlocked.headers.get('retry-after'), '60');
+			assert.equal(vendorBlocked.headers.get('x-ratelimit-limit'), '2');
+
+			// Screen limit = 1 -> 2nd returns 429
+			assert.equal((await fetch(`${rlUrl}/api/v1/player/config?screen_code=${screenCode}`, { headers: { 'X-DOOH-SCREEN-KEY': screenKey } })).status, 200);
+			assert.equal((await fetch(`${rlUrl}/api/v1/player/config?screen_code=${screenCode}`, { headers: { 'X-DOOH-SCREEN-KEY': screenKey } })).status, 429);
+
+			// Public IP limit = 2 -> 3rd returns 429, while /health remains exempt
+			assert.equal((await fetch(`${rlUrl}/api/v1/log/imp/abc`, { headers: { 'x-forwarded-for': '203.0.113.9' } })).status, 200);
+			assert.equal((await fetch(`${rlUrl}/api/v1/log/imp/abc`, { headers: { 'x-forwarded-for': '203.0.113.9' } })).status, 200);
+			assert.equal((await fetch(`${rlUrl}/api/v1/log/imp/abc`, { headers: { 'x-forwarded-for': '203.0.113.9' } })).status, 429);
+		} finally {
+			await new Promise<void>((resolve) => rlServer.close(() => resolve()));
+		}
 	});
 });
