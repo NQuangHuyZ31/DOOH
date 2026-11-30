@@ -29,6 +29,8 @@ class LineItem extends Model
 		'end_date',
 		'target_impressions',
 		'daily_impression_cap',
+		'total_delivered_impressions',
+		'total_delivered_completes',
 		'status',
 	];
 
@@ -46,6 +48,8 @@ class LineItem extends Model
 			'priority' => 'integer',
 			'target_impressions' => 'integer',
 			'daily_impression_cap' => 'integer',
+			'total_delivered_impressions' => 'integer',
+			'total_delivered_completes' => 'integer',
 			'start_date' => 'date:Y-m-d',
 			'end_date' => 'date:Y-m-d',
 			'deleted_at' => 'datetime',

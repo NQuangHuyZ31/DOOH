@@ -154,6 +154,7 @@ class PlaylistService
 			'media_url' => $creative->media_url ?? '',
 			'duration' => (int) ($creative->duration_seconds ?: self::DEFAULT_DURATION_SECONDS),
 			'daily_impression_cap' => (int) ($item->daily_impression_cap ?? 0),
+			'target_impressions' => (int) ($item->target_impressions ?? 0),
 		];
 	}
 }

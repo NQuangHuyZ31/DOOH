@@ -5,7 +5,7 @@ import { formatBusinessDate } from '@core/utils/dateUtil.js';
 import { decryptToken } from '@core/utils/tokenCrypto.js';
 import type { AtomicBeaconRecordParams, BeaconIngestInput, BeaconIngestStatus, LogBeaconStore, RawTrackingLogEvent } from '../types/log.types.js';
 
-// Atomic Redis Lua script: dedup -> cap:daily (imp only) -> stat hash -> raw log queue
+// Atomic Redis Lua script: dedup -> cap:daily & cap:lifetime (imp only) -> stat hash -> raw log queue
 const INGEST_BEACON_LUA = `
 local isNew = redis.call('SET', KEYS[1], '1', 'EX', tonumber(ARGV[2]), 'NX')
 if not isNew then
@@ -16,6 +16,7 @@ if ARGV[1] == 'imp' then
 	if capCount == 1 then
 		redis.call('EXPIRE', KEYS[2], tonumber(ARGV[3]))
 	end
+	redis.call('INCR', KEYS[5])
 end
 local statCount = redis.call('HINCRBY', KEYS[3], ARGV[1], 1)
 if statCount == 1 then
@@ -42,11 +43,12 @@ const defaultRedisBeaconStore: LogBeaconStore = {
 
 			const res = await client.eval(
 				INGEST_BEACON_LUA,
-				4,
+				5,
 				params.dedupKey,
 				params.capKey,
 				params.statKey,
 				params.queueKey,
+				params.lifetimeCapKey,
 				params.eventType,
 				String(params.dedupTtlSeconds),
 				String(params.statTtlSeconds),
@@ -133,6 +135,7 @@ export class LogService {
 		const recorded = await this.store.recordAtomic({
 			dedupKey: RedisKeyHelper.dedup(input.eventType, input.hash),
 			capKey: RedisKeyHelper.capDaily(today, lineItemId),
+			lifetimeCapKey: RedisKeyHelper.capLifetime(lineItemId),
 			statKey: RedisKeyHelper.stat(today, lineItemId, venueId, screenId),
 			queueKey: RedisKeyHelper.rawQueue(),
 			eventType: input.eventType,

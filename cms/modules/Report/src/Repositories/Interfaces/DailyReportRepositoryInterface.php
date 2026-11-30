@@ -11,4 +11,6 @@ interface DailyReportRepositoryInterface extends BaseRepositoryInterface
 	public function aggregateHourlyFromRawLogs(array $filters, string $timezone): array;
 
 	public function aggregateByCreativeFromRawLogs(array $filters, string $timezone): array;
+
+	public function sumTotalsByLineItem(): array;
 }

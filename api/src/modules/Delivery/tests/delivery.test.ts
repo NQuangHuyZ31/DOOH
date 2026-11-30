@@ -266,4 +266,33 @@ describe('Delivery Module - Playlist, Daily Cap & Log Tracking URLs', () => {
 		assert.equal(res.ok, true);
 		if (res.ok) assert.equal(res.data.slots_count, 0);
 	});
+
+	it('filters out slots reaching lifetime target_impressions and shortens refresh at 90% lifetime cap', async () => {
+		const store = createMemoryStore({
+			[RedisKeyHelper.playlistScreen(92)]: {
+				screen_id: 92,
+				venue_id: 32,
+				refresh_seconds: 120,
+				playlist: [
+					{ line_item_id: 601, type: 'image', media_url: 'https://cdn.test/done.jpg', duration: 15, target_impressions: 1000 },
+					{ line_item_id: 602, type: 'image', media_url: 'https://cdn.test/near.jpg', duration: 15, target_impressions: 1000 },
+				],
+			},
+			[RedisKeyHelper.capLifetime(601)]: '1000',
+			[RedisKeyHelper.capLifetime(602)]: '920',
+		});
+		const service = new DeliveryService({
+			store,
+			trackingUrlBuilder: (input) => buildTrackingUrls(input, { appUrl: 'https://api.dooh.test', apiPrefix: '/api/v1', appKey: TEST_APP_KEY }),
+		});
+
+		const auth = { type: 'screen' as const, screen: { screen_id: 92, venue_id: 32, vendor_id: 1, code: 'S-92', secret_key: 'k', status: 'active' as const } };
+		const res = await service.getPlaylist(auth, {});
+		assert.equal(res.ok, true);
+		if (res.ok) {
+			assert.equal(res.data.slots_count, 1);
+			assert.equal(res.data.playlist[0].line_item_id, 602);
+			assert.equal(res.data.refresh_seconds, 60);
+		}
+	});
 });

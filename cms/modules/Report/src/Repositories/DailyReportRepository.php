@@ -84,6 +84,24 @@ class DailyReportRepository extends BaseRepository implements DailyReportReposit
 		return array_values($buckets);
 	}
 
+	public function sumTotalsByLineItem(): array
+	{
+		$totals = [];
+		foreach ($this->newQuery()->get(['line_item_id', 'impressions', 'completes']) as $row) {
+			$id = (int) ($row->line_item_id ?? 0);
+			if ($id <= 0) {
+				continue;
+			}
+			if (!isset($totals[$id])) {
+				$totals[$id] = ['impressions' => 0, 'completes' => 0];
+			}
+			$totals[$id]['impressions'] += (int) ($row->impressions ?? 0);
+			$totals[$id]['completes'] += (int) ($row->completes ?? 0);
+		}
+
+		return $totals;
+	}
+
 	protected function fetchRawLogs(array $filters, string $timezone, array $columns): array
 	{
 		$query = DB::connection('mongodb')->table('tracking_logs');
