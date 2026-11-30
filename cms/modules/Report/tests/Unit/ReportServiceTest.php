@@ -8,6 +8,7 @@ use Modules\Creative\Repositories\Interfaces\CreativeRepositoryInterface;
 use Modules\Delivery\Repositories\Interfaces\CampaignRepositoryInterface;
 use Modules\Delivery\Repositories\Interfaces\LineItemRepositoryInterface;
 use Modules\Report\Repositories\Interfaces\DailyReportRepositoryInterface;
+use Modules\Report\Services\ReportBreakdownService;
 use Modules\Report\Services\ReportService;
 use Modules\Venue\Repositories\Interfaces\ScreenRepositoryInterface;
 use Modules\Venue\Repositories\Interfaces\VenueRepositoryInterface;
@@ -62,7 +63,9 @@ class ReportServiceTest extends TestCase
 			(object) ['id' => 301, 'name' => 'Tet Hero Video', 'type' => 'video', 'duration_seconds' => 15],
 		]));
 
-		return new ReportService($dailyRepo, $campaignRepo, $lineItemRepo, $venueRepo, $screenRepo, $creativeRepo);
+		$breakdownService = new ReportBreakdownService($dailyRepo, $campaignRepo, $lineItemRepo, $venueRepo, $screenRepo, $creativeRepo);
+
+		return new ReportService($dailyRepo, $campaignRepo, $lineItemRepo, $venueRepo, $screenRepo, $breakdownService);
 	}
 
 	public function test_get_overview_zero_fills_missing_dates_computes_growth_and_hourly_trend(): void
