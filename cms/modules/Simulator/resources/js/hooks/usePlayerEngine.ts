@@ -189,10 +189,13 @@ export const usePlayerEngine = (playlistData: SimulatorPlaylistData | null, onAu
 			.parseVast(activeSlot.media_url)
 			.then((parsed) => {
 				if (cancelled) return;
-				const bestMedia = selectBestVastMedia(parsed.media_files || [], selectedScreen?.resolution_width || 1920, selectedScreen?.resolution_height || 1080);
-				const resolvedUrl = bestMedia?.url || parsed.primary_media_url;
+				const mediaFiles = parsed.media_files || [];
+				const screenW = selectedScreen?.resolution_width || 1920;
+				const screenH = selectedScreen?.resolution_height || 1080;
+				const bestMedia = selectBestVastMedia(mediaFiles, screenW, screenH);
+				const resolvedUrl = mediaFiles.length > 0 ? bestMedia?.url : parsed.primary_media_url;
 				if (!resolvedUrl) {
-					handleErrorRef.current('Empty VAST XML (no playable MediaFile)');
+					handleErrorRef.current(mediaFiles.length > 0 ? `VAST MediaFile orientation mismatch for ${screenW}×${screenH} screen` : 'Empty VAST XML (no playable MediaFile)');
 					return;
 				}
 				setResolvedVast({ ...parsed, primary_media_url: resolvedUrl });
