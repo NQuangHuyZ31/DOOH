@@ -87,9 +87,6 @@ class ReportService
 		}
 
 		$rows = $this->dailyReportRepo->queryFiltered($queryFilters);
-		if (empty($rows)) {
-			return [];
-		}
 
 		$campaigns = $this->campaignRepo->all(['id', 'code', 'name', 'total_budget'])->keyBy('id');
 		$lineItems = $this->lineItemRepo->all(['id', 'campaign_id', 'code', 'name', 'target_impressions', 'daily_impression_cap'])->keyBy('id');
@@ -97,10 +94,11 @@ class ReportService
 		$screens = $this->screenRepo->all(['id', 'venue_id', 'code', 'name', 'orientation'])->keyBy('id');
 
 		if ($groupBy === 'city') {
-			return $this->buildCityBreakdown($rows, $venues);
+			return empty($rows) ? [] : $this->buildCityBreakdown($rows, $venues);
 		}
 
-		$buckets = [];
+		// Seed zero-delivery entities so unplayed line items, campaigns, venues, and screens remain visible
+		$buckets = $this->seedZeroBuckets($groupBy, $filters, $queryFilters, $campaigns, $lineItems, $venues, $screens);
 		foreach ($rows as $row) {
 			$liId = (int) ($row['line_item_id'] ?? 0);
 			$venueId = (int) ($row['venue_id'] ?? 0);
@@ -149,9 +147,67 @@ class ReportService
 			];
 		}
 
-		usort($result, fn (array $a, array $b) => $b['impressions'] <=> $a['impressions']);
+		usort($result, fn (array $a, array $b) => ($b['impressions'] <=> $a['impressions']) ?: ($a['id'] <=> $b['id']));
 
 		return $result;
+	}
+
+	protected function seedZeroBuckets(string $groupBy, array $filters, array $queryFilters, $campaigns, $lineItems, $venues, $screens): array
+	{
+		$buckets = [];
+		$allowedLineItemIds = isset($queryFilters['line_item_ids']) ? array_flip($queryFilters['line_item_ids']) : null;
+		$allowedVenueIds = isset($queryFilters['venue_ids']) ? array_flip($queryFilters['venue_ids']) : null;
+		$allowedScreenIds = isset($queryFilters['screen_ids']) ? array_flip($queryFilters['screen_ids']) : null;
+
+		if ($groupBy === 'line_item') {
+			foreach ($lineItems as $li) {
+				$id = (int) $li->id;
+				if ($allowedLineItemIds !== null && !isset($allowedLineItemIds[$id])) {
+					continue;
+				}
+				$buckets[$id] = ['impressions' => 0, 'completes' => 0];
+			}
+		} elseif ($groupBy === 'campaign') {
+			$allowedCampaignIds = null;
+			if (!empty($filters['campaign_id'])) {
+				$allowedCampaignIds = [(int) $filters['campaign_id'] => true];
+			} elseif ($allowedLineItemIds !== null) {
+				$allowedCampaignIds = [];
+				foreach ($lineItems as $li) {
+					if (isset($allowedLineItemIds[(int) $li->id])) {
+						$allowedCampaignIds[(int) $li->campaign_id] = true;
+					}
+				}
+			}
+			foreach ($campaigns as $c) {
+				$id = (int) $c->id;
+				if ($allowedCampaignIds !== null && !isset($allowedCampaignIds[$id])) {
+					continue;
+				}
+				$buckets[$id] = ['impressions' => 0, 'completes' => 0];
+			}
+		} elseif ($groupBy === 'venue') {
+			foreach ($venues as $v) {
+				$id = (int) $v->id;
+				if ($allowedVenueIds !== null && !isset($allowedVenueIds[$id])) {
+					continue;
+				}
+				$buckets[$id] = ['impressions' => 0, 'completes' => 0];
+			}
+		} elseif ($groupBy === 'screen') {
+			foreach ($screens as $s) {
+				$id = (int) $s->id;
+				if ($allowedScreenIds !== null && !isset($allowedScreenIds[$id])) {
+					continue;
+				}
+				if ($allowedVenueIds !== null && !isset($allowedVenueIds[(int) $s->venue_id])) {
+					continue;
+				}
+				$buckets[$id] = ['impressions' => 0, 'completes' => 0];
+			}
+		}
+
+		return $buckets;
 	}
 
 	public function buildCsvExport(array $filters = [], string $groupBy = 'line_item', string $exportMode = 'summary'): array

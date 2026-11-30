@@ -132,4 +132,29 @@ class ReportServiceTest extends TestCase
 		$this->assertSame('2026-11-30', $export['rows'][0][0]);
 		$this->assertSame(90.0, $export['rows'][0][10]);
 	}
+
+	public function test_get_breakdown_includes_zero_delivery_line_items_campaigns_and_screens(): void
+	{
+		// Only LI-101 / CMP-1 / SCR-20 have logs; LI-102 / CMP-2 / SCR-21 must still appear with 0 impressions
+		$service = $this->makeService([
+			['date' => '2026-11-30', 'line_item_id' => 101, 'venue_id' => 10, 'screen_id' => 20, 'impressions' => 50, 'completes' => 45],
+		]);
+
+		$byLineItem = $service->getBreakdown([], 'line_item');
+		$this->assertCount(2, $byLineItem);
+		$this->assertSame('LI-101', $byLineItem[0]['code']);
+		$this->assertSame('LI-102', $byLineItem[1]['code']);
+		$this->assertSame(0, $byLineItem[1]['impressions']);
+		$this->assertSame(0.0, $byLineItem[1]['completion_rate']);
+
+		$byCampaign = $service->getBreakdown([], 'campaign');
+		$this->assertCount(2, $byCampaign);
+		$this->assertSame('CMP-2', $byCampaign[1]['code']);
+		$this->assertSame(0, $byCampaign[1]['impressions']);
+
+		$byScreen = $service->getBreakdown([], 'screen');
+		$this->assertCount(2, $byScreen);
+		$this->assertSame('SCR-21', $byScreen[1]['code']);
+		$this->assertSame(0, $byScreen[1]['impressions']);
+	}
 }
