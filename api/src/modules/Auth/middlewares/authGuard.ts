@@ -1,10 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { config, normalizePathPrefix } from '@core/config/config.js';
 import type { MiddlewareHandler, RouteContext } from '@core/router/router.js';
-import { sendError } from '@core/utils/httpUtil.js';
+import { extractClientIp, sendError } from '@core/utils/httpUtil.js';
 import type { AuthContext, AuthPolicy, AuthRouteRule } from '../types/auth.types.js';
 import { AuthService, defaultAuthService } from '../services/authService.js';
 import { extractApiKey, extractScreenKey, extractSignatureHeaders } from '../utils/hmacUtil.js';
+import { defaultRateLimiter, RateLimiter } from '../utils/rateLimiter.js';
 
 export const buildDefaultAuthRules = (apiPrefix: string = config.apiPrefix): AuthRouteRule[] => {
 	const base = normalizePathPrefix(apiPrefix);
@@ -105,12 +106,26 @@ export interface AuthGuardOptions {
 	service?: AuthService;
 	rules?: AuthRouteRule[];
 	apiPrefix?: string;
+	rateLimiter?: RateLimiter;
 }
+
+const applyRateLimit = async (res: ServerResponse, limiter: RateLimiter, scope: 'vendor' | 'screen' | 'ip', id: string | number): Promise<boolean> => {
+	const decision = await limiter.check(scope, id);
+	res.setHeader('X-RateLimit-Limit', String(decision.limit));
+	res.setHeader('X-RateLimit-Remaining', String(decision.remaining));
+	if (!decision.allowed) {
+		res.setHeader('Retry-After', String(decision.resetSeconds));
+		sendError(res, 429, 'Too many requests, please retry later');
+		return false;
+	}
+	return true;
+};
 
 export const createAuthGuard = (options: AuthGuardOptions = {}): MiddlewareHandler => {
 	const service = options.service ?? defaultAuthService;
 	const apiPrefix = options.apiPrefix ?? config.apiPrefix;
 	const rules = options.rules ?? buildDefaultAuthRules(apiPrefix);
+	const rateLimiter = options.rateLimiter ?? defaultRateLimiter;
 	const vendorMw = requireVendorAuth(service);
 	const screenMw = requireScreenAuth(service);
 	const dualMw = requireScreenOrVendorAuth(service);
@@ -118,17 +133,32 @@ export const createAuthGuard = (options: AuthGuardOptions = {}): MiddlewareHandl
 	return async (req: IncomingMessage, res: ServerResponse, ctx: RouteContext, next: () => Promise<void>) => {
 		const policy = resolvePolicy(ctx.pathname, rules, apiPrefix);
 		if (policy === 'public') {
+			if (ctx.pathname !== '/' && ctx.pathname !== '/health') {
+				const ip = extractClientIp(req) || 'unknown';
+				if (!(await applyRateLimit(res, rateLimiter, 'ip', ip))) return;
+			}
 			await next();
 			return;
 		}
+
+		const nextWithRateLimit = async () => {
+			const auth = ctx.auth as AuthContext | undefined;
+			if (auth?.type === 'vendor') {
+				if (!(await applyRateLimit(res, rateLimiter, 'vendor', auth.vendor.vendor_id))) return;
+			} else if (auth?.type === 'screen') {
+				if (!(await applyRateLimit(res, rateLimiter, 'screen', auth.screen.screen_id))) return;
+			}
+			await next();
+		};
+
 		if (policy === 'vendor') {
-			await vendorMw(req, res, ctx, next);
+			await vendorMw(req, res, ctx, nextWithRateLimit);
 			return;
 		}
 		if (policy === 'screen') {
-			await screenMw(req, res, ctx, next);
+			await screenMw(req, res, ctx, nextWithRateLimit);
 			return;
 		}
-		await dualMw(req, res, ctx, next);
+		await dualMw(req, res, ctx, nextWithRateLimit);
 	};
 };

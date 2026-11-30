@@ -4,22 +4,12 @@ namespace Modules\Core\Services;
 
 class MetadataService
 {
-    /**
-     * @param array<string, mixed>|null $metadataConfig
-     * @param array<string, mixed>|null $modulesConfig
-     */
     public function __construct(
         private readonly ?array $metadataConfig = null,
         private readonly ?array $modulesConfig = null,
         private readonly ?string $timezone = null,
     ) {}
 
-    /**
-     * Assemble shared CMS metadata and optionally filter by top-level keys.
-     *
-     * @param string|array<int, string>|null $keys
-     * @return array<string, mixed>
-     */
     public function getMetadata(string|array|null $keys = null): array
     {
         $metadata = $this->resolveMetadataConfig();
@@ -54,10 +44,6 @@ class MetadataService
         return array_intersect_key($payload, array_flip($normalizedKeys));
     }
 
-    /**
-     * @param string|array<int, string>|null $keys
-     * @return string[]
-     */
     protected function normalizeKeys(string|array|null $keys): array
     {
         if ($keys === null || $keys === '' || $keys === []) {
@@ -79,9 +65,6 @@ class MetadataService
         return $cleaned;
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     protected function resolveMetadataConfig(): array
     {
         if ($this->metadataConfig !== null) {
@@ -100,9 +83,6 @@ class MetadataService
         return file_exists($file) ? (require $file) : [];
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     protected function resolveModulesConfig(): array
     {
         if ($this->modulesConfig !== null) {

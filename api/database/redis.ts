@@ -18,6 +18,7 @@ export const RedisKeyHelper = {
 	screenAuth: (screenCode: string): string => `screen:auth:${screenCode}`,
 	dedup: (eventType: string, hash: string): string => `dedup:${eventType}:${hash}`,
 	stat: (date: string, lineItemId: string | number, venueId: string | number, screenId: string | number = 0): string => `stat:${date}:${lineItemId}:${venueId}:${screenId}`,
+	rateLimit: (scope: 'vendor' | 'screen' | 'ip', identifier: string | number): string => `ratelimit:${scope}:${identifier}`,
 	rawQueue: (): string => 'queue:raw_tracking_logs',
 };
 

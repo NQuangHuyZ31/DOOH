@@ -12,14 +12,8 @@ abstract class BaseRepository implements BaseRepositoryInterface
 {
     protected Model $model;
 
-    /**
-     * Default relations to eager-load.
-     */
     protected array $with = [];
 
-    /**
-     * Default relation counts to eager-load.
-     */
     protected array $withCount = [];
 
     public function __construct(Model $model)
@@ -27,9 +21,6 @@ abstract class BaseRepository implements BaseRepositoryInterface
         $this->model = $model;
     }
 
-    /**
-     * @param string[] $columns
-     */
     public function all(array $columns = ['*'], array $filters = []): Collection
     {
         $query = $this->newQuery();
@@ -41,9 +32,6 @@ abstract class BaseRepository implements BaseRepositoryInterface
         return $query->get($columns);
     }
 
-    /**
-     * @param array<string, mixed> $filters
-     */
     public function paginate(int $perPage = 15, array $filters = [], array $columns = ['*']): LengthAwarePaginator
     {
         $query = $this->newQuery();
@@ -55,25 +43,16 @@ abstract class BaseRepository implements BaseRepositoryInterface
         return $query->orderByDesc($this->model->getKeyName())->paginate($perPage, $columns);
     }
 
-    /**
-     * @param string[] $columns
-     */
     public function find(int|string $id, array $columns = ['*']): ?Model
     {
         return $this->newQuery()->find($id, $columns);
     }
 
-    /**
-     * @param array<string, mixed> $data
-     */
     public function create(array $data): Model
     {
         return $this->model->create($data);
     }
 
-    /**
-     * @param array<string, mixed> $data
-     */
     public function update(int|string $id, array $data): bool
     {
         $record = $this->find($id);

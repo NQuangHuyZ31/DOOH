@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import type { AuthUser } from '@modules/Auth/resources/js/types/auth';
+import type { AuthUser } from '../types/auth';
 import { useAppSelector } from '../store/hooks';
 import { hasRoutePermission } from '../utils/permission';
 import { buildMenuTree } from './buildMenuTree';

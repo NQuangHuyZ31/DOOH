@@ -2,39 +2,23 @@
 
 namespace Modules\Core\Support;
 
-/**
- * Discovers and manages registered modules and their compiled Mix/Webpack entrypoints.
- * Modeled after cms-tiktok-crawler's ModuleRegistry pattern.
- */
 class ModuleRegistry
 {
-    /** @var array<string, string>|null */
     private ?array $modules = null;
 
-    /** @var array<string, mixed>|null */
     private ?array $entrypointsCache = null;
 
-    /** @var array<string, string>|null */
     private ?array $mixManifestCache = null;
 
-    /** @var array<string, bool> */
     private array $dommedCss = [];
 
-    /** @var array<string, bool> */
     private array $dommedJs = [];
 
-    /**
-     * @param string|null $basePath
-     * @param string[] $disabled
-     */
     public function __construct(
         private readonly ?string $basePath = null,
         private readonly array $disabled = [],
     ) {}
 
-    /**
-     * @return array<string, string>
-     */
     public function all(): array
     {
         if ($this->modules !== null) {
@@ -66,9 +50,6 @@ class ModuleRegistry
         return $this->modules = $modules;
     }
 
-    /**
-     * @return array<string, array{name: string, route_prefix: string, js: string[], css: string[]}>
-     */
     public function getEntrypoints(): array
     {
         if ($this->entrypointsCache !== null) {
@@ -143,12 +124,6 @@ class ModuleRegistry
         return implode("\n    ", $html);
     }
 
-    /**
-     * Render HTML <script src="..."> tags in deterministic order:
-     * 1. Core vendor runtime (/modules/Core/vendor.js)
-     * 2. Feature module scripts (/modules/<Module>/index.js) which call registerRoutes(...)
-     * 3. Core bootstrap script (/modules/Core/index.js) which mounts React Router
-     */
     public function renderJs(?string $module = null): string
     {
         $targetModule = $module ?: 'all';
@@ -245,9 +220,6 @@ class ModuleRegistry
         return '/' . ltrim($path, '/');
     }
 
-    /**
-     * @return array<string, string>
-     */
     public function getMixManifest(): array
     {
         if ($this->mixManifestCache !== null) {

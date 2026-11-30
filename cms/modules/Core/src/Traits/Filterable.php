@@ -7,9 +7,6 @@ use Illuminate\Support\Str;
 
 trait Filterable
 {
-    /**
-     * Scope a query to apply dynamic filters.
-     */
     public function scopeFilter(Builder $query, array $filters = []): Builder
     {
         if (empty($filters)) {
@@ -49,9 +46,6 @@ trait Filterable
         return $query;
     }
 
-    /**
-     * Get the defined filterable columns and rules.
-     */
     public function getFilterableMap(): array
     {
         if (property_exists($this, 'filterable') && is_array($this->filterable)) {
@@ -69,9 +63,6 @@ trait Filterable
         return [];
     }
 
-    /**
-     * Apply a specific filter rule.
-     */
     protected function applyFilterRule(Builder $query, string $key, mixed $value, mixed $rule): void
     {
         // Callable rule: fn ($query, $value, $key) => ...
@@ -190,9 +181,6 @@ trait Filterable
         }
     }
 
-    /**
-     * Determine if a filter value should be skipped.
-     */
     protected function shouldSkipFilterValue(mixed $value): bool
     {
         return $value === null || $value === '' || $value === [];

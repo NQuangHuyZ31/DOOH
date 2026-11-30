@@ -8,9 +8,6 @@ use Modules\Core\Support\ModuleRegistry;
 
 class CoreServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services and auto-discover module providers.
-     */
     public function register(): void
     {
         $corePath = dirname(__DIR__, 2);
@@ -34,9 +31,6 @@ class CoreServiceProvider extends ServiceProvider
         $this->registerModuleProviders();
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
         $corePath = dirname(__DIR__, 2);    // cms/modules/Core
@@ -72,9 +66,6 @@ class CoreServiceProvider extends ServiceProvider
         });
     }
 
-    /**
-     * Register modular Blade directives for DOM-ing assets from entrypoints.json.
-     */
     protected function registerBladeDirectives(): void
     {
         Blade::directive('moduleCss', function ($expression) {
@@ -93,9 +84,6 @@ class CoreServiceProvider extends ServiceProvider
         });
     }
 
-    /**
-     * Automatically scan and register service providers from all modules.
-     */
     protected function registerModuleProviders(): void
     {
         $modulesPath = dirname(__DIR__, 3); // cms/modules

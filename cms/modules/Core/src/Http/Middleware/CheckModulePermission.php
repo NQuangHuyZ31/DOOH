@@ -11,20 +11,10 @@ class CheckModulePermission
 {
     use ApiResponseTrait;
 
-    /**
-     * Modules exempt from permission checks.
-     *
-     * @var string[]
-     */
     protected array $exemptModules = [
         'auth',
     ];
 
-    /**
-     * Modules requiring authentication only (exempt from module-specific RBAC permission checks).
-     *
-     * @var string[]
-     */
     protected array $authOnlyModules = [
         'core',
     ];
