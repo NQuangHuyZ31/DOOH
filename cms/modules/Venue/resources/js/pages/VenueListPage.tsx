@@ -14,7 +14,7 @@ import { ScreenCredentialsModal } from '../components/ScreenCredentialsModal';
 import { VenueMapModal } from '../components/VenueMapModal';
 import { getScreenFilterConfigs } from '../configs/screenFilterConfigs';
 import { getVenueFilterConfigs } from '../configs/venueFilterConfigs';
-import { setScreenFilters, setVenueFilters } from '../store/venueSlice';
+import { setScreenFilters, setScreenPagination, setVenueFilters, setVenuePagination } from '../store/venueSlice';
 import { fetchVenues, fetchScreens, createVenue, updateVenue, deleteVenue, createScreen, updateScreen, deleteScreen } from '../store/venueThunk';
 import type { VenueItem, ScreenItem, VenueQueryParams, ScreenQueryParams } from '../types/venue';
 
@@ -30,12 +30,16 @@ export const VenueListPage: React.FC = () => {
 	const [credentialsScreenId, setCredentialsScreenId] = useState<number | null>(null);
 	const [mapModalOpen, setMapModalOpen] = useState(false);
 
-	const loadData = useCallback(() => {
-		dispatch(fetchVenues({ ...venueFilters, per_page: venuePagination.pageSize || 15 }));
-		dispatch(fetchScreens({ ...screenFilters, per_page: screenPagination.pageSize || 15 }));
-	}, [dispatch, venueFilters, screenFilters, venuePagination.pageSize, screenPagination.pageSize]);
+	const loadVenues = useCallback(() => {
+		dispatch(fetchVenues({ ...venueFilters, page: venuePagination.current || 1, per_page: venuePagination.pageSize || 15 }));
+	}, [dispatch, venueFilters, venuePagination.current, venuePagination.pageSize]);
 
-	useEffect(() => { loadData(); }, [loadData]);
+	const loadScreens = useCallback(() => {
+		dispatch(fetchScreens({ ...screenFilters, page: screenPagination.current || 1, per_page: screenPagination.pageSize || 15 }));
+	}, [dispatch, screenFilters, screenPagination.current, screenPagination.pageSize]);
+
+	useEffect(() => { loadVenues(); }, [loadVenues]);
+	useEffect(() => { loadScreens(); }, [loadScreens]);
 
 	const handleSaveVenue = async (values: Partial<VenueItem>) => {
 		try {
@@ -73,7 +77,7 @@ export const VenueListPage: React.FC = () => {
 			<Button icon={<CompassOutlined />} onClick={() => setMapModalOpen(true)}>
 				View on Map
 			</Button>
-			<Button icon={<ReloadOutlined />} onClick={loadData}>Refresh</Button>
+			<Button icon={<ReloadOutlined />} onClick={() => { loadVenues(); loadScreens(); }}>Refresh</Button>
 			<Button type="primary" icon={<PlusOutlined />} onClick={() => {
 				activeTab === 'screens' ? (setEditingScreen(null), setScreenModalOpen(true)) : (setEditingVenue(null), setVenueModalOpen(true));
 			}}>
@@ -88,11 +92,8 @@ export const VenueListPage: React.FC = () => {
 			label: `Screens (${screenPagination.total || screens.length})`,
 			children: (
 				<Space direction="vertical" size="middle" style={{ width: '100%', padding: '12px 0' }}>
-					<DynamicFilterBar filters={screenFilterConfigs} onChange={(f) => {
-						dispatch(setScreenFilters(f as ScreenQueryParams));
-						dispatch(fetchScreens({ ...f, page: 1, per_page: screenPagination.pageSize }));
-					}} />
-					<ScreenTable data={screens} loading={loading} pagination={{ ...screenPagination, onChange: (page, pageSize) => dispatch(fetchScreens({ ...screenFilters, page, per_page: pageSize })) }} onEdit={(item) => { setEditingScreen(item); setScreenModalOpen(true); }} onDelete={async (id) => { await dispatch(deleteScreen(id)).unwrap(); }} onPreview={(item) => message.info(`Launch Simulator for ${item.name} (${item.code})`)} onShowCredentials={(item) => setCredentialsScreenId(item.id)} />
+					<DynamicFilterBar filters={screenFilterConfigs} onChange={(f) => dispatch(setScreenFilters(f as ScreenQueryParams))} />
+					<ScreenTable data={screens} loading={loading} pagination={{ ...screenPagination, onChange: (page, pageSize) => dispatch(setScreenPagination({ current: page, pageSize })) }} onEdit={(item) => { setEditingScreen(item); setScreenModalOpen(true); }} onDelete={async (id) => { await dispatch(deleteScreen(id)).unwrap(); }} onPreview={(item) => message.info(`Launch Simulator for ${item.name} (${item.code})`)} onShowCredentials={(item) => setCredentialsScreenId(item.id)} />
 				</Space>
 			),
 		},
@@ -101,11 +102,8 @@ export const VenueListPage: React.FC = () => {
 			label: `Venues (${venuePagination.total || venues.length})`,
 			children: (
 				<Space direction="vertical" size="middle" style={{ width: '100%', padding: '12px 0' }}>
-					<DynamicFilterBar filters={venueFilterConfigs} onChange={(f) => {
-						dispatch(setVenueFilters(f as VenueQueryParams));
-						dispatch(fetchVenues({ ...f, page: 1, per_page: venuePagination.pageSize }));
-					}} />
-					<VenueTable data={venues} loading={loading} pagination={{ ...venuePagination, onChange: (page, pageSize) => dispatch(fetchVenues({ ...venueFilters, page, per_page: pageSize })) }} onEdit={(item) => { setEditingVenue(item); setVenueModalOpen(true); }} onDelete={async (id) => { await dispatch(deleteVenue(id)).unwrap(); }} />
+					<DynamicFilterBar filters={venueFilterConfigs} onChange={(f) => dispatch(setVenueFilters(f as VenueQueryParams))} />
+					<VenueTable data={venues} loading={loading} pagination={{ ...venuePagination, onChange: (page, pageSize) => dispatch(setVenuePagination({ current: page, pageSize })) }} onEdit={(item) => { setEditingVenue(item); setVenueModalOpen(true); }} onDelete={async (id) => { await dispatch(deleteVenue(id)).unwrap(); }} />
 				</Space>
 			),
 		},

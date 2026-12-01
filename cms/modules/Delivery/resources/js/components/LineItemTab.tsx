@@ -9,7 +9,7 @@ import { extractErrorMessage } from '@core/utils/error';
 import type { ScreenItem } from '@modules/Venue/resources/js/types/venue';
 import { getLineItemColumns } from '../configs/lineItemColumns';
 import { getLineItemFilterConfigs } from '../configs/deliveryFilterConfigs';
-import { setLineItemFilters, setLineItemModalOpen, setSelectedLineItem, setPlaylistModalOpen } from '../store/deliverySlice';
+import { setLineItemFilters, setLineItemPagination, setLineItemModalOpen, setSelectedLineItem, setPlaylistModalOpen } from '../store/deliverySlice';
 import { fetchLineItems, createLineItem, updateLineItem, deleteLineItem, fetchPlaylistPreview, fetchCampaigns } from '../store/deliveryThunk';
 import { LineItemFormModal } from './LineItemFormModal';
 import { PlaylistPreviewModal } from './PlaylistPreviewModal';
@@ -34,7 +34,6 @@ export const LineItemTab: React.FC = () => {
 
 	const handleFilterChange = (filters: Record<string, any>) => {
 		dispatch(setLineItemFilters(filters as DeliveryQueryParams));
-		dispatch(fetchLineItems({ ...filters, page: 1, per_page: lineItemPagination.pageSize || 15 }));
 	};
 
 	const handleSave = async (values: Partial<LineItem> & { screen_ids?: number[]; venue_ids?: number[]; creatives?: Array<{ id: number; weight: number }> }) => {
@@ -90,7 +89,7 @@ export const LineItemTab: React.FC = () => {
 				columns={columns} dataSource={lineItems} loading={loading} rowKey="id"
 				pagination={{
 					current: lineItemPagination.current, pageSize: lineItemPagination.pageSize, total: lineItemPagination.total, showSizeChanger: true,
-					onChange: (page, pageSize) => dispatch(fetchLineItems({ ...lineItemFilters, page, per_page: pageSize })),
+					onChange: (page, pageSize) => dispatch(setLineItemPagination({ current: page, pageSize })),
 				}}
 			/>
 			<LineItemFormModal open={lineItemModalOpen} campaigns={campaigns} initialValues={selectedLineItem} loading={submitting} onCancel={() => dispatch(setLineItemModalOpen(false))} onSubmit={handleSave} />

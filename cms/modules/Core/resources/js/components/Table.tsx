@@ -12,12 +12,21 @@ export function Table<T extends object>({ columns, dataSource, loading, paginati
 
 	const basePagination = useMemo(
 		() => ({
-			...defaultPagination,
-			pageSize: metaPagination?.default_per_page ?? defaultPagination.pageSize,
+			showSizeChanger: defaultPagination.showSizeChanger,
+			defaultPageSize: metaPagination?.default_per_page ?? defaultPagination.pageSize,
 			pageSizeOptions: metaPagination?.per_page_options ? metaPagination.per_page_options.map(String) : defaultPagination.pageSizeOptions,
 		}),
 		[metaPagination],
 	);
+
+	const customOnChange = typeof pagination === 'object' ? pagination.onChange : undefined;
+	const mergedOnChange =
+		customOnChange || onPageChange
+			? (page: number, pageSize: number) => {
+					customOnChange?.(page, pageSize);
+					onPageChange?.(page, pageSize);
+				}
+			: undefined;
 
 	const paginationConfig =
 		pagination === false
@@ -25,9 +34,7 @@ export function Table<T extends object>({ columns, dataSource, loading, paginati
 			: {
 					...basePagination,
 					...(typeof pagination === 'object' ? pagination : {}),
-					onChange: (page: number, pageSize: number) => {
-						onPageChange?.(page, pageSize);
-					},
+					...(mergedOnChange ? { onChange: mergedOnChange } : {}),
 				};
 
 	return <AntTable<T> rowKey={rowKey} columns={columns} dataSource={dataSource} loading={loading} pagination={paginationConfig} {...rest} />;

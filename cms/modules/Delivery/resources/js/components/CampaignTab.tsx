@@ -7,7 +7,7 @@ import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { extractErrorMessage } from '@core/utils/error';
 import { getCampaignColumns } from '../configs/campaignColumns';
 import { getCampaignFilterConfigs } from '../configs/deliveryFilterConfigs';
-import { setCampaignFilters, setCampaignModalOpen, setSelectedCampaign } from '../store/deliverySlice';
+import { setCampaignFilters, setCampaignPagination, setCampaignModalOpen, setSelectedCampaign } from '../store/deliverySlice';
 import { fetchCampaigns, createCampaign, updateCampaign, deleteCampaign } from '../store/deliveryThunk';
 import { CampaignFormModal } from './CampaignFormModal';
 import type { CampaignItem, DeliveryQueryParams } from '../types/delivery';
@@ -25,7 +25,6 @@ export const CampaignTab: React.FC = () => {
 
 	const handleFilterChange = (filters: Record<string, any>) => {
 		dispatch(setCampaignFilters(filters as DeliveryQueryParams));
-		dispatch(fetchCampaigns({ ...filters, page: 1, per_page: campaignPagination.pageSize || 15 }));
 	};
 
 	const handleSave = async (values: Partial<CampaignItem>) => {
@@ -63,7 +62,7 @@ export const CampaignTab: React.FC = () => {
 				columns={columns} dataSource={campaigns} loading={loading} rowKey="id"
 				pagination={{
 					current: campaignPagination.current, pageSize: campaignPagination.pageSize, total: campaignPagination.total, showSizeChanger: true,
-					onChange: (page, pageSize) => dispatch(fetchCampaigns({ ...campaignFilters, page, per_page: pageSize })),
+					onChange: (page, pageSize) => dispatch(setCampaignPagination({ current: page, pageSize })),
 				}}
 			/>
 			<CampaignFormModal open={campaignModalOpen} initialValues={selectedCampaign} loading={submitting} onCancel={() => dispatch(setCampaignModalOpen(false))} onSubmit={handleSave} />

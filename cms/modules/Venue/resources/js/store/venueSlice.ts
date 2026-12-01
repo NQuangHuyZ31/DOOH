@@ -54,9 +54,17 @@ export const venueSlice = createSlice({
 			state.venueFilters = action.payload;
 			state.venuePagination.current = 1;
 		},
+		setVenuePagination(state, action: PayloadAction<{ current: number; pageSize: number }>) {
+			state.venuePagination.current = action.payload.current;
+			state.venuePagination.pageSize = action.payload.pageSize;
+		},
 		setScreenFilters(state, action: PayloadAction<ScreenQueryParams>) {
 			state.screenFilters = action.payload;
 			state.screenPagination.current = 1;
+		},
+		setScreenPagination(state, action: PayloadAction<{ current: number; pageSize: number }>) {
+			state.screenPagination.current = action.payload.current;
+			state.screenPagination.pageSize = action.payload.pageSize;
 		},
 		clearVenueError(state) {
 			state.error = null;
@@ -157,5 +165,5 @@ export const venueSlice = createSlice({
 	},
 });
 
-export const { setSelectedVenue, setSelectedScreen, setVenueFilters, setScreenFilters, clearVenueError } = venueSlice.actions;
+export const { setSelectedVenue, setSelectedScreen, setVenueFilters, setVenuePagination, setScreenFilters, setScreenPagination, clearVenueError } = venueSlice.actions;
 export default venueSlice.reducer;

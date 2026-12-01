@@ -7,7 +7,7 @@ import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { extractErrorMessage } from '@core/utils/error';
 import { getVendorColumns } from '../configs/vendorColumns';
 import { getVendorFilterConfigs } from '../configs/vendorFilterConfigs';
-import { setFilters, setFormModalOpen, setSelectedVendor, setKeyModalOpen } from '../store/vendorSlice';
+import { setFilters, setPagination, setFormModalOpen, setSelectedVendor, setKeyModalOpen } from '../store/vendorSlice';
 import { fetchVendors, createVendor, updateVendor, deleteVendor, regenerateApiKey } from '../store/vendorThunk';
 import { VendorFormModal } from '../components/VendorFormModal';
 import { VendorApiKeyModal } from '../components/VendorApiKeyModal';
@@ -18,8 +18,8 @@ export const VendorListPage: React.FC = () => {
 	const { vendors, pagination, filters, loading, submitting, selectedVendor, formModalOpen, keyModalOpen, generatedApiKey } = useAppSelector((state) => state.vendor);
 
 	const loadData = useCallback(() => {
-		dispatch(fetchVendors({ ...filters, per_page: pagination.pageSize || 15 }));
-	}, [dispatch, filters, pagination.pageSize]);
+		dispatch(fetchVendors({ ...filters, page: pagination.current || 1, per_page: pagination.pageSize || 15 }));
+	}, [dispatch, filters, pagination.current, pagination.pageSize]);
 
 	useEffect(() => { loadData(); }, [loadData]);
 
@@ -67,7 +67,7 @@ export const VendorListPage: React.FC = () => {
 				columns={columns} dataSource={vendors} loading={loading} rowKey="id"
 				pagination={{
 					current: pagination.current, pageSize: pagination.pageSize, total: pagination.total, showSizeChanger: true,
-					onChange: (page, pageSize) => dispatch(fetchVendors({ ...filters, page, per_page: pageSize })),
+					onChange: (page, pageSize) => dispatch(setPagination({ current: page, pageSize })),
 				}}
 			/>
 			<VendorFormModal open={formModalOpen} initialValues={selectedVendor} loading={submitting} onCancel={() => dispatch(setFormModalOpen(false))} onSubmit={handleSave} />

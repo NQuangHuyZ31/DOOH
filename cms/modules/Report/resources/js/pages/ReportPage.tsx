@@ -65,7 +65,7 @@ export const ReportPage: React.FC = () => {
 								columns={getReportBreakdownColumns(rpt.groupBy)}
 								dataSource={rpt.breakdown}
 								loading={rpt.loadingBreakdown}
-								pagination={{ pageSize: 15 }}
+								pagination={{ defaultPageSize: 15 }}
 								onRow={(record) => ({ onClick: () => rpt.handleRowDrillDown(record) })}
 							/>
 						</Card>
