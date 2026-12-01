@@ -95,6 +95,10 @@ services:
             - dooh-net
 
     cms-scheduler:
+        build:
+            context: ./cms
+            dockerfile: Dockerfile
+            target: app
         image: dooh-cms:latest
         container_name: dooh-cms-scheduler
         restart: unless-stopped
