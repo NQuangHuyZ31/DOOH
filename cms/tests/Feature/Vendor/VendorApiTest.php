@@ -349,4 +349,45 @@ class VendorApiTest extends TestCase
 		$vendorBId = $resB->json('data.vendor.id');
 		$this->assertSame($vendorBId, $user->fresh()->vendor?->id);
 	}
+
+	public function test_list_vendors_unlinked_filter_and_user_cannot_steal_linked_vendor(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$role = \Modules\User\Models\Role::firstOrCreate(['name' => 'media_owner'], ['display_name' => 'Media Owner']);
+		$ownerA = \Modules\User\Models\User::create([
+			'name' => 'Owner A',
+			'email' => 'owner.a@example.com',
+			'password' => 'secret123',
+			'role_id' => $role->id,
+			'permission_type' => 'role',
+		]);
+
+		$linkedVendor = Vendor::create(['code' => 'VND-LNK1', 'name' => 'Linked Vendor', 'user_id' => $ownerA->id, 'status' => 'active']);
+		$freeVendor = Vendor::create(['code' => 'VND-FREE1', 'name' => 'Free Vendor', 'user_id' => null, 'status' => 'active']);
+
+		$listRes = $this->getJson('/admin/api/vendor?unlinked=1');
+		$listRes->assertStatus(200)
+			->assertJsonCount(1, 'data')
+			->assertJsonPath('data.0.id', $freeVendor->id);
+
+		// Creating a new user with an already-linked vendor must fail with 422
+		$stealRes = $this->postJson('/admin/api/user', [
+			'name' => 'Owner B',
+			'email' => 'owner.b@example.com',
+			'password' => 'secret123',
+			'permission_type' => 'role',
+			'role_id' => $role->id,
+			'vendor_id' => $linkedVendor->id,
+		]);
+		$stealRes->assertStatus(422)
+			->assertJsonValidationErrors(['vendor_id']);
+
+		// Owner A keeping their own linked vendor on update must succeed
+		$keepRes = $this->putJson("/admin/api/user/{$ownerA->id}", [
+			'name' => 'Owner A Updated',
+			'vendor_id' => $linkedVendor->id,
+		]);
+		$keepRes->assertStatus(200);
+	}
 }

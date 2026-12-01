@@ -41,6 +41,7 @@ class Vendor extends Model
 		'search' => ['code', 'name', 'company_name', 'contact_name', 'contact_email', 'tax_code'],
 		'status' => '=',
 		'user_id' => '=',
+		'unlinked' => 'null:user_id',
 	];
 
 	protected $hidden = [
