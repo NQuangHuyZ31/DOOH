@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
-import { Button, message } from 'antd';
+import { Button } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { ListLayout } from '@core/components/ListLayout';
 import { defaultPagination } from '@core/configs/pagination';
+import { useCrudHandlers } from '@core/hooks/useCrudHandlers';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import type { FilterFieldConfig } from '@core/types/filter';
-import { extractErrorMessage } from '@core/utils/error';
 import { PermissionFormModal } from '../components/PermissionFormModal';
 import { PermissionTable } from '../components/PermissionTable';
 import { closePermissionModal, openCreatePermissionModal, openEditPermissionModal, setPermissionFilters, setPermissionPagination } from '../store/permissionSlice';
 import { createPermission, deletePermission, fetchPermissionsPaginated, updatePermission } from '../store/permissionThunk';
-import type { PermissionFilterParams, PermissionFormData } from '../types/permission';
+import type { PermissionFilterParams, PermissionFormData, PermissionItem } from '../types/permission';
 
 export const PermissionListPage: React.FC = () => {
 	const dispatch = useAppDispatch();
@@ -30,30 +30,15 @@ export const PermissionListPage: React.FC = () => {
 		loadPermissions();
 	}, [loadPermissions]);
 
-	const handleCreateOrUpdate = async (values: PermissionFormData) => {
-		try {
-			if (editingPermission) {
-				await dispatch(updatePermission({ id: editingPermission.id, payload: values })).unwrap();
-				message.success('Permission updated successfully');
-			} else {
-				await dispatch(createPermission(values)).unwrap();
-				message.success('Permission created successfully');
-			}
-			loadPermissions();
-		} catch (err: unknown) {
-			message.error(extractErrorMessage(err, 'Operation failed'));
-		}
-	};
-
-	const handleDelete = async (id: number) => {
-		try {
-			await dispatch(deletePermission(id)).unwrap();
-			message.success('Permission deleted successfully');
-			loadPermissions();
-		} catch (err: unknown) {
-			message.error(extractErrorMessage(err, 'Delete failed'));
-		}
-	};
+	const { handleSave: handleCreateOrUpdate, handleDelete } = useCrudHandlers<PermissionItem, PermissionFormData>({
+		entityName: 'Permission',
+		editingItem: editingPermission,
+		createThunk: createPermission,
+		updateThunk: updatePermission,
+		deleteThunk: deletePermission,
+		onSaved: loadPermissions,
+		onDeleted: loadPermissions,
+	});
 
 	const filterConfigs: FilterFieldConfig[] = useMemo(
 		() => [

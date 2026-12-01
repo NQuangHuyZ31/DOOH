@@ -1,7 +1,7 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { defaultPagination } from '@core/configs/pagination';
 import type { CampaignItem, LineItem, PlaylistPreviewData, DeliveryQueryParams } from '../types/delivery';
-import { fetchCampaigns, createCampaign, updateCampaign, deleteCampaign, fetchLineItems, createLineItem, createBatchLineItems, updateLineItem, deleteLineItem, fetchPlaylistPreview } from './deliveryThunk';
+import { fetchCampaigns, createCampaign, updateCampaign, deleteCampaign, fetchLineItems, createLineItem, updateLineItem, deleteLineItem, fetchPlaylistPreview } from './deliveryThunk';
 
 export interface DeliveryState {
 	campaigns: CampaignItem[];
@@ -164,17 +164,6 @@ export const deliverySlice = createSlice({
 			.addCase(createLineItem.rejected, (state, action) => {
 				state.submitting = false;
 				state.error = (action.payload as string) || 'Failed to create line item';
-			})
-			.addCase(createBatchLineItems.pending, (state) => { state.submitting = true; })
-			.addCase(createBatchLineItems.fulfilled, (state, action) => {
-				state.submitting = false;
-				state.lineItemModalOpen = false;
-				state.lineItems.unshift(...action.payload);
-				state.lineItemPagination.total += action.payload.length;
-			})
-			.addCase(createBatchLineItems.rejected, (state, action) => {
-				state.submitting = false;
-				state.error = (action.payload as string) || 'Failed to batch create line items';
 			})
 			.addCase(updateLineItem.pending, (state) => { state.submitting = true; })
 			.addCase(updateLineItem.fulfilled, (state, action) => {

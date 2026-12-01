@@ -7,10 +7,6 @@ export const creativeApi = {
 		return http.get<PaginatedResponse<CreativeItem>>('/creative', { params });
 	},
 
-	getCreative(id: number) {
-		return http.get<ApiResponse<CreativeItem>>(`/creative/${id}`);
-	},
-
 	createCreative(payload: CreativeFormData) {
 		return http.post<ApiResponse<CreativeItem>>('/creative', payload);
 	},

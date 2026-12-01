@@ -55,10 +55,6 @@ export const vendorSlice = createSlice({
 				state.generatedApiKey = null;
 			}
 		},
-		clearGeneratedApiKey(state) {
-			state.generatedApiKey = null;
-			state.keyModalOpen = false;
-		},
 	},
 	extraReducers: (builder) => {
 		builder
@@ -147,5 +143,5 @@ export const vendorSlice = createSlice({
 	},
 });
 
-export const { setSelectedVendor, setFilters, setPagination, setFormModalOpen, setKeyModalOpen, clearGeneratedApiKey } = vendorSlice.actions;
+export const { setSelectedVendor, setFilters, setPagination, setFormModalOpen, setKeyModalOpen } = vendorSlice.actions;
 export default vendorSlice.reducer;

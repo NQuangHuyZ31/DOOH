@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
-import { Button, message } from 'antd';
+import { Button } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { ListLayout } from '@core/components/ListLayout';
 import { defaultPagination } from '@core/configs/pagination';
+import { useCrudHandlers } from '@core/hooks/useCrudHandlers';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import type { FilterFieldConfig } from '@core/types/filter';
-import { extractErrorMessage } from '@core/utils/error';
 import { RoleFormModal } from '../components/RoleFormModal';
 import { RoleTable } from '../components/RoleTable';
 import { closeRoleModal, openCreateRoleModal, openEditRoleModal, setRoleFilters, setRolePagination } from '../store/roleSlice';
 import { createRole, deleteRole, fetchRolePermissions, fetchRolesPaginated, updateRole } from '../store/roleThunk';
-import type { RoleFilterParams, RoleFormData } from '../types/role';
+import type { RoleFilterParams, RoleFormData, RoleItem } from '../types/role';
 
 export const RoleListPage: React.FC = () => {
 	const dispatch = useAppDispatch();
@@ -38,30 +38,15 @@ export const RoleListPage: React.FC = () => {
 		dispatch(setRoleFilters(activeFilters as RoleFilterParams));
 	};
 
-	const handleCreateOrUpdate = async (values: RoleFormData) => {
-		try {
-			if (editingRole) {
-				await dispatch(updateRole({ id: editingRole.id, payload: values })).unwrap();
-				message.success('Role updated successfully');
-			} else {
-				await dispatch(createRole(values)).unwrap();
-				message.success('Role created successfully');
-			}
-			loadRoles();
-		} catch (err: unknown) {
-			message.error(extractErrorMessage(err, 'Operation failed'));
-		}
-	};
-
-	const handleDelete = async (id: number) => {
-		try {
-			await dispatch(deleteRole(id)).unwrap();
-			message.success('Role deleted successfully');
-			loadRoles();
-		} catch (err: unknown) {
-			message.error(extractErrorMessage(err, 'Delete failed'));
-		}
-	};
+	const { handleSave: handleCreateOrUpdate, handleDelete } = useCrudHandlers<RoleItem, RoleFormData>({
+		entityName: 'Role',
+		editingItem: editingRole,
+		createThunk: createRole,
+		updateThunk: updateRole,
+		deleteThunk: deleteRole,
+		onSaved: loadRoles,
+		onDeleted: loadRoles,
+	});
 
 	const filterConfigs: FilterFieldConfig[] = useMemo(
 		() => [

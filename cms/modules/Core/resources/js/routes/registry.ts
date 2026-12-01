@@ -55,10 +55,6 @@ function flattenRoutesWithChildren(route: AppRoute): AppRoute[] {
     return result;
 }
 
-export const registerRoute = (route: AppRoute): void => {
-    registerRoutes([route]);
-};
-
 export const registerRoutes = (route: AppRoute | AppRoute[]): void => {
     const state = getGlobalState();
     const incoming = Array.isArray(route) ? route : [route];
@@ -81,20 +77,12 @@ export const registerRoutes = (route: AppRoute | AppRoute[]): void => {
     emitChange();
 };
 
-export const getRegisteredRoutes = (): AppRoute[] => {
-    return [...getGlobalState().routes];
-};
-
 export const useRegisteredRoutes = (): readonly AppRoute[] => {
     return useSyncExternalStore(
         subscribeRoutes,
         () => getGlobalState().routes,
         () => getGlobalState().routes
     );
-};
-
-export const getMenuRoutes = (user?: AuthUser | null): AppRoute[] => {
-    return buildMenuTree(getGlobalState().routes, user);
 };
 
 export const useMenuRoutes = (): AppRoute[] => {

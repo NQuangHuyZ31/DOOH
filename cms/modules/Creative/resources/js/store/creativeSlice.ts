@@ -32,10 +32,6 @@ export const creativeSlice = createSlice({
 		setCreativePagination(state, action: PayloadAction<Partial<PaginationConfig>>) {
 			state.pagination = { ...state.pagination, ...action.payload };
 		},
-		resetCreativeFilters(state) {
-			state.filters = {};
-			state.pagination.current = 1;
-		},
 	},
 	extraReducers: (builder) => {
 		builder
@@ -119,5 +115,5 @@ export const creativeSlice = createSlice({
 	},
 });
 
-export const { setCreativeFilters, setCreativePagination, resetCreativeFilters } = creativeSlice.actions;
+export const { setCreativeFilters, setCreativePagination } = creativeSlice.actions;
 export default creativeSlice.reducer;
