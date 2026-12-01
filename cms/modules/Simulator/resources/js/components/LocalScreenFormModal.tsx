@@ -42,8 +42,8 @@ export const LocalScreenFormModal: React.FC<LocalScreenFormModalProps> = ({ open
 		const values = await form.validateFields();
 		onSubmit({
 			...values,
-			opening_time: values.is_24_7 ? '00:00:00' : values.opening_time?.format('HH:mm:ss') || '06:00:00',
-			closing_time: values.is_24_7 ? '23:59:59' : values.closing_time?.format('HH:mm:ss') || '23:00:00',
+			opening_time: values.is_24_7 ? '00:00:00' : values.opening_time?.isValid() ? values.opening_time.format('HH:mm:ss') : '06:00:00',
+			closing_time: values.is_24_7 ? '23:59:59' : values.closing_time?.isValid() ? values.closing_time.format('HH:mm:ss') : '23:00:00',
 		});
 	};
 
@@ -111,12 +111,12 @@ export const LocalScreenFormModal: React.FC<LocalScreenFormModalProps> = ({ open
 					</Col>
 					<Col span={8}>
 						<Form.Item name="opening_time" label="Opening Time">
-							<TimePicker format="HH:mm" disabled={Boolean(is247)} style={{ width: '100%' }} />
+							<TimePicker format="HH:mm" needConfirm={false} disabled={Boolean(is247)} style={{ width: '100%' }} />
 						</Form.Item>
 					</Col>
 					<Col span={8}>
 						<Form.Item name="closing_time" label="Closing Time">
-							<TimePicker format="HH:mm" disabled={Boolean(is247)} style={{ width: '100%' }} />
+							<TimePicker format="HH:mm" needConfirm={false} disabled={Boolean(is247)} style={{ width: '100%' }} />
 						</Form.Item>
 					</Col>
 				</Row>
