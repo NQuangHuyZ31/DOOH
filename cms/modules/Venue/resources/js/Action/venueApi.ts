@@ -7,10 +7,6 @@ export const venueApi = {
 		return http.get<PaginatedResponse<VenueItem>>('/venue', { params });
 	},
 
-	getVenue(id: number) {
-		return http.get<ApiResponse<VenueItem>>(`/venue/${id}`);
-	},
-
 	createVenue(payload: Partial<VenueItem>) {
 		return http.post<ApiResponse<VenueItem>>('/venue', payload);
 	},
@@ -31,10 +27,6 @@ export const venueApi = {
 
 	getScreens(params?: ScreenQueryParams) {
 		return http.get<PaginatedResponse<ScreenItem>>('/venue/screen', { params });
-	},
-
-	getScreen(id: number) {
-		return http.get<ApiResponse<ScreenItem>>(`/venue/screen/${id}`);
 	},
 
 	createScreen(payload: Partial<ScreenItem>) {

@@ -1,11 +1,11 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import { Button, Space, message } from 'antd';
+import { Button, Space } from 'antd';
 import { PlusOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import { ListLayout } from '@core/components/ListLayout';
 import { Table } from '@core/components/Table';
+import { useCrudHandlers } from '@core/hooks/useCrudHandlers';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { UREKA_COLORS } from '@core/configs/theme';
-import { extractErrorMessage } from '@core/utils/error';
 import { hasRole, isSuperAdmin } from '@core/utils/permission';
 import { fetchCreatives, createCreative, updateCreative, deleteCreative, reviewCreative, createBatchCreatives, batchReviewCreatives } from '../store/creativeThunk';
 import { setCreativeFilters, setCreativePagination } from '../store/creativeSlice';
@@ -34,75 +34,65 @@ export const CreativeListPage: React.FC = () => {
 		loadData();
 	}, [loadData]);
 
-	const handleSave = async (items: CreativeFormData[]) => {
-		try {
-			if (selectedCreative) {
-				await dispatch(updateCreative({ id: selectedCreative.id, payload: items[0] })).unwrap();
-				message.success('Creative asset updated successfully.');
-			} else if (items.length === 1) {
-				await dispatch(createCreative(items[0])).unwrap();
-				message.success('Creative registered successfully.');
-			} else {
-				await dispatch(createBatchCreatives(items)).unwrap();
-				message.success(`${items.length} creatives uploaded successfully.`);
-			}
+	const { handleDelete, run } = useCrudHandlers<CreativeItem, CreativeFormData>({
+		entityName: 'Creative',
+		editingItem: selectedCreative,
+		createThunk: createCreative,
+		updateThunk: updateCreative,
+		deleteThunk: deleteCreative,
+		onDeleted: loadData,
+	});
+
+	const handleSave = (items: CreativeFormData[]) => {
+		const onDone = () => {
 			setFormModalOpen(false);
 			loadData();
-		} catch (err: unknown) {
-			message.error(extractErrorMessage(err, 'Failed to save creatives.'));
-		}
+		};
+		if (selectedCreative) return run(updateCreative({ id: selectedCreative.id, payload: items[0] }), 'Creative asset updated successfully.', 'Failed to save creatives.', onDone);
+		if (items.length === 1) return run(createCreative(items[0]), 'Creative registered successfully.', 'Failed to save creatives.', onDone);
+		return run(createBatchCreatives(items), `${items.length} creatives uploaded successfully.`, 'Failed to save creatives.', onDone);
 	};
 
-	const handleDelete = useCallback(
-		async (id: number) => {
-			try {
-				await dispatch(deleteCreative(id)).unwrap();
-				message.success('Creative deleted successfully.');
-				loadData();
-			} catch (err: unknown) {
-				message.error(extractErrorMessage(err, 'Failed to delete creative.'));
-			}
-		},
-		[dispatch, loadData],
-	);
-
-	const handleReview = async (id: number, payload: CreativeReviewPayload) => {
-		try {
-			await dispatch(reviewCreative({ id, payload })).unwrap();
-			message.success(`Creative status updated to ${payload.status}.`);
+	const handleReview = (id: number, payload: CreativeReviewPayload) =>
+		run(reviewCreative({ id, payload }), `Creative status updated to ${payload.status}.`, 'Failed to update creative status.', () => {
 			setPreviewModalOpen(false);
 			loadData();
-		} catch (err: unknown) {
-			message.error(extractErrorMessage(err, 'Failed to update creative status.'));
-		}
-	};
+		});
 
-	const handleBatchApprove = async () => {
+	const handleBatchApprove = () => {
 		if (selectedRowKeys.length === 0) return;
-		try {
-			await dispatch(batchReviewCreatives({ ids: selectedRowKeys as number[], payload: { status: 'approved' } })).unwrap();
-			message.success(`Approved ${selectedRowKeys.length} creative(s).`);
+		return run(batchReviewCreatives({ ids: selectedRowKeys as number[], payload: { status: 'approved' } }), `Approved ${selectedRowKeys.length} creative(s).`, 'Failed to batch approve creatives.', () => {
 			setSelectedRowKeys([]);
 			loadData();
-		} catch (err: unknown) {
-			message.error(extractErrorMessage(err, 'Failed to batch approve creatives.'));
-		}
+		});
 	};
 
-	const columns = useMemo(() => getCreativeColumns({
-		typeOptions: metadata?.enums?.creative_types || [],
-		onPreview: (item) => { setSelectedCreative(item); setPreviewModalOpen(true); },
-		onEdit: (item) => { setSelectedCreative(item); setFormModalOpen(true); },
-		onDelete: handleDelete,
-	}), [metadata, handleDelete]);
+	const columns = useMemo(
+		() =>
+			getCreativeColumns({
+				typeOptions: metadata?.enums?.creative_types || [],
+				onPreview: (item) => {
+					setSelectedCreative(item);
+					setPreviewModalOpen(true);
+				},
+				onEdit: (item) => {
+					setSelectedCreative(item);
+					setFormModalOpen(true);
+				},
+				onDelete: handleDelete,
+			}),
+		[metadata, handleDelete],
+	);
 
 	const filterConfigs = useMemo(() => getCreativeFilterConfigs(metadata?.enums?.creative_types || [], metadata?.statuses?.creative || []), [metadata]);
 
-	const rowSelection = canReview ? {
-		selectedRowKeys,
-		onChange: (keys: React.Key[]) => setSelectedRowKeys(keys),
-		getCheckboxProps: (r: CreativeItem) => ({ disabled: r.status !== 'pending_review' }),
-	} : undefined;
+	const rowSelection = canReview
+		? {
+				selectedRowKeys,
+				onChange: (keys: React.Key[]) => setSelectedRowKeys(keys),
+				getCheckboxProps: (r: CreativeItem) => ({ disabled: r.status !== 'pending_review' }),
+			}
+		: undefined;
 
 	const paginationConfig = {
 		current: pagination.current,
@@ -125,7 +115,14 @@ export const CreativeListPage: React.FC = () => {
 							{`Approve (${selectedRowKeys.length})`}
 						</Button>
 					)}
-					<Button type="primary" icon={<PlusOutlined />} onClick={() => { setSelectedCreative(null); setFormModalOpen(true); }}>
+					<Button
+						type="primary"
+						icon={<PlusOutlined />}
+						onClick={() => {
+							setSelectedCreative(null);
+							setFormModalOpen(true);
+						}}
+					>
 						Upload Creatives
 					</Button>
 				</Space>

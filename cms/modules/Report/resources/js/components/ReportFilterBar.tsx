@@ -1,79 +1,36 @@
-import React from 'react';
-import { DatePicker, Select, Space } from 'antd';
+import React, { useCallback } from 'react';
+import { DatePicker, Space } from 'antd';
 import type { Dayjs } from 'dayjs';
+import { RemoteSearchSelect } from '@core/components/RemoteSearchSelect';
 import { DATE_RANGE_PRESETS } from '@core/configs/datePresets';
-import type { CampaignItem, LineItem } from '@modules/Delivery/resources/js/types/delivery';
-import type { ScreenItem, VenueItem } from '@modules/Venue/resources/js/types/venue';
+import type { CampaignItem } from '@modules/Delivery/resources/js/types/delivery';
 
 const { RangePicker } = DatePicker;
 
 interface ReportFilterBarProps {
 	dateRange: [Dayjs, Dayjs];
 	onDateRangeChange: (range: [Dayjs, Dayjs]) => void;
-	campaigns: CampaignItem[];
-	lineItems: LineItem[];
-	venues: VenueItem[];
-	screens: ScreenItem[];
 	campaignId?: number;
-	lineItemId?: number;
-	venueId?: number;
-	screenId?: number;
 	onCampaignChange: (val?: number) => void;
-	onLineItemChange: (val?: number) => void;
-	onVenueChange: (val?: number) => void;
-	onScreenChange: (val?: number) => void;
 }
 
-export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({
-	dateRange,
-	onDateRangeChange,
-	campaigns,
-	lineItems,
-	venues,
-	screens,
-	campaignId,
-	lineItemId,
-	venueId,
-	screenId,
-	onCampaignChange,
-	onLineItemChange,
-	onVenueChange,
-	onScreenChange,
-}) => (
-	<Space wrap size={10}>
-		<RangePicker value={dateRange} presets={DATE_RANGE_PRESETS} allowClear={false} onChange={(vals) => vals && vals[0] && vals[1] && onDateRangeChange([vals[0], vals[1]])} />
-		<Select
-			allowClear
-			showSearch
-			optionFilterProp="label"
-			placeholder="Campaign"
-			style={{ width: 190 }}
-			value={campaignId}
-			onChange={onCampaignChange}
-			options={campaigns.map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` }))}
-		/>
-		<Select
-			allowClear
-			showSearch
-			optionFilterProp="label"
-			placeholder="Line Item"
-			style={{ width: 190 }}
-			value={lineItemId}
-			onChange={onLineItemChange}
-			options={lineItems.map((li) => ({ value: li.id, label: `${li.code} — ${li.name}` }))}
-		/>
-		{/* <Select allowClear showSearch optionFilterProp="label" placeholder="Venue" style={{ width: 190 }} value={venueId} onChange={onVenueChange} options={venues.map((v) => ({ value: v.id, label: `${v.code} — ${v.name}` }))} /> */}
-		<Select
-			allowClear
-			showSearch
-			optionFilterProp="label"
-			placeholder="Screen"
-			style={{ width: 190 }}
-			value={screenId}
-			onChange={onScreenChange}
-			options={screens.map((s) => ({ value: s.id, label: `${s.code} — ${s.name}` }))}
-		/>
-	</Space>
-);
+export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ dateRange, onDateRangeChange, campaignId, onCampaignChange }) => {
+	const mapCampaign = useCallback((c: CampaignItem) => ({ value: c.id, label: `${c.code} — ${c.name}` }), []);
+
+	return (
+		<Space wrap size={10}>
+			<RangePicker value={dateRange} presets={DATE_RANGE_PRESETS} allowClear={false} onChange={(vals) => vals && vals[0] && vals[1] && onDateRangeChange([vals[0], vals[1]])} />
+			<RemoteSearchSelect<CampaignItem>
+				allowClear
+				placeholder="Filter by Campaign"
+				style={{ width: 240 }}
+				endpoint="/delivery/campaign"
+				mapOption={mapCampaign}
+				value={campaignId}
+				onChange={(val) => onCampaignChange(val as number | undefined)}
+			/>
+		</Space>
+	);
+};
 
 export default ReportFilterBar;

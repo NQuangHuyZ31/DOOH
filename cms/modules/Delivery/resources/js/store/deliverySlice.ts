@@ -1,7 +1,7 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { defaultPagination } from '@core/configs/pagination';
 import type { CampaignItem, LineItem, PlaylistPreviewData, DeliveryQueryParams } from '../types/delivery';
-import { fetchCampaigns, createCampaign, updateCampaign, deleteCampaign, fetchLineItems, createLineItem, createBatchLineItems, updateLineItem, deleteLineItem, fetchPlaylistPreview } from './deliveryThunk';
+import { fetchCampaigns, createCampaign, updateCampaign, deleteCampaign, fetchLineItems, createLineItem, updateLineItem, deleteLineItem, fetchPlaylistPreview } from './deliveryThunk';
 
 export interface DeliveryState {
 	campaigns: CampaignItem[];
@@ -53,6 +53,10 @@ export const deliverySlice = createSlice({
 			state.campaignFilters = action.payload;
 			state.campaignPagination.current = 1;
 		},
+		setCampaignPagination: (state, action: PayloadAction<{ current: number; pageSize: number }>) => {
+			state.campaignPagination.current = action.payload.current;
+			state.campaignPagination.pageSize = action.payload.pageSize;
+		},
 		setSelectedCampaign: (state, action: PayloadAction<CampaignItem | null>) => {
 			state.selectedCampaign = action.payload;
 		},
@@ -65,6 +69,10 @@ export const deliverySlice = createSlice({
 		setLineItemFilters: (state, action: PayloadAction<DeliveryQueryParams>) => {
 			state.lineItemFilters = action.payload;
 			state.lineItemPagination.current = 1;
+		},
+		setLineItemPagination: (state, action: PayloadAction<{ current: number; pageSize: number }>) => {
+			state.lineItemPagination.current = action.payload.current;
+			state.lineItemPagination.pageSize = action.payload.pageSize;
 		},
 		setSelectedLineItem: (state, action: PayloadAction<LineItem | null>) => {
 			state.selectedLineItem = action.payload;
@@ -157,17 +165,6 @@ export const deliverySlice = createSlice({
 				state.submitting = false;
 				state.error = (action.payload as string) || 'Failed to create line item';
 			})
-			.addCase(createBatchLineItems.pending, (state) => { state.submitting = true; })
-			.addCase(createBatchLineItems.fulfilled, (state, action) => {
-				state.submitting = false;
-				state.lineItemModalOpen = false;
-				state.lineItems.unshift(...action.payload);
-				state.lineItemPagination.total += action.payload.length;
-			})
-			.addCase(createBatchLineItems.rejected, (state, action) => {
-				state.submitting = false;
-				state.error = (action.payload as string) || 'Failed to batch create line items';
-			})
 			.addCase(updateLineItem.pending, (state) => { state.submitting = true; })
 			.addCase(updateLineItem.fulfilled, (state, action) => {
 				state.submitting = false;
@@ -200,8 +197,8 @@ export const deliverySlice = createSlice({
 });
 
 export const {
-	setCampaignFilters, setSelectedCampaign, setCampaignModalOpen,
-	setLineItemFilters, setSelectedLineItem, setLineItemModalOpen,
+	setCampaignFilters, setCampaignPagination, setSelectedCampaign, setCampaignModalOpen,
+	setLineItemFilters, setLineItemPagination, setSelectedLineItem, setLineItemModalOpen,
 	setPlaylistModalOpen,
 } = deliverySlice.actions;
 

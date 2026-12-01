@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
-import { Button, message } from 'antd';
+import { Button } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { ListLayout } from '@core/components/ListLayout';
 import { defaultPagination } from '@core/configs/pagination';
+import { useCrudHandlers } from '@core/hooks/useCrudHandlers';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
-import { extractErrorMessage } from '@core/utils/error';
 import { UserFormModal } from '../components/UserFormModal';
 import { UserTable } from '../components/UserTable';
 import { getUserFilterConfigs } from '../configs/userFilterConfigs';
 import { closeUserModal, openCreateUserModal, openEditUserModal, setUserFilters, setUserPagination } from '../store/userSlice';
 import { createUser, deleteUser, fetchPermissions, fetchRoles, fetchUsers, sendUserResetPassword, updateUser } from '../store/userThunk';
-import type { UserFilterParams, UserFormData } from '../types/user';
+import type { UserFilterParams, UserFormData, UserItem } from '../types/user';
 
 export const UserListPage: React.FC = () => {
 	const dispatch = useAppDispatch();
@@ -40,39 +40,21 @@ export const UserListPage: React.FC = () => {
 		dispatch(setUserFilters(activeFilters as UserFilterParams));
 	};
 
-	const handleCreateOrUpdate = async (values: UserFormData) => {
-		try {
-			if (editingUser) {
-				await dispatch(updateUser({ id: editingUser.id, payload: values })).unwrap();
-				message.success('User updated successfully');
-			} else {
-				await dispatch(createUser(values)).unwrap();
-				message.success('User created successfully');
-			}
-			loadUsers();
-		} catch (err: unknown) {
-			message.error(extractErrorMessage(err, 'Operation failed'));
-		}
-	};
+	const {
+		handleSave: handleCreateOrUpdate,
+		handleDelete,
+		run,
+	} = useCrudHandlers<UserItem, UserFormData>({
+		entityName: 'User',
+		editingItem: editingUser,
+		createThunk: createUser,
+		updateThunk: updateUser,
+		deleteThunk: deleteUser,
+		onSaved: loadUsers,
+		onDeleted: loadUsers,
+	});
 
-	const handleDelete = async (id: number) => {
-		try {
-			await dispatch(deleteUser(id)).unwrap();
-			message.success('User deleted successfully');
-			loadUsers();
-		} catch (err: unknown) {
-			message.error(extractErrorMessage(err, 'Delete failed'));
-		}
-	};
-
-	const handleResetPassword = async (id: number) => {
-		try {
-			await dispatch(sendUserResetPassword(id)).unwrap();
-			message.success('Password reset email sent successfully.');
-		} catch (err: unknown) {
-			message.error(extractErrorMessage(err, 'Failed to send password reset email.'));
-		}
-	};
+	const handleResetPassword = (id: number) => run(sendUserResetPassword(id), 'Password reset email sent successfully.', 'Failed to send password reset email.');
 
 	const filterConfigs = useMemo(() => getUserFilterConfigs(roles), [roles]);
 

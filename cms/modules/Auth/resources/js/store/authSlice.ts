@@ -49,9 +49,6 @@ export const authSlice = createSlice({
             state.error = null;
             setAuthToken(action.payload.token);
         },
-        clearAuth: (state) => {
-            resetAuthState(state);
-        },
         setInitialized: (state, action: PayloadAction<boolean>) => {
             state.isInitialized = action.payload;
         },
@@ -83,5 +80,5 @@ export const authSlice = createSlice({
     },
 });
 
-export const { setCredentials, clearAuth, setInitialized } = authSlice.actions;
+export const { setCredentials, setInitialized } = authSlice.actions;
 export default authSlice.reducer;

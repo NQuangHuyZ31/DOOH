@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo } from 'react';
-import { Form, Select } from 'antd';
-import { useAppDispatch, useAppSelector } from '@core/store/hooks';
-import { fetchVendors } from '@modules/Vendor/resources/js/store/vendorThunk';
+import React, { useCallback } from 'react';
+import { Form } from 'antd';
+import { RemoteSearchSelect } from '@core/components/RemoteSearchSelect';
+import type { VendorItem } from '@modules/Vendor/resources/js/types/vendor';
 import type { RoleItem } from '../types/role';
 
 interface UserVendorFieldProps {
@@ -10,21 +10,12 @@ interface UserVendorFieldProps {
 }
 
 export const UserVendorField: React.FC<UserVendorFieldProps> = ({ roles, initialVendor }) => {
-	const dispatch = useAppDispatch();
 	const roleId = Form.useWatch('role_id');
 	const selectedRole = roles.find((r) => r.id === roleId);
 	const isMediaOwner = selectedRole?.name === 'media_owner';
 
-	const vendors = useAppSelector((state) => state.vendor?.vendors || []);
-	const loading = useAppSelector((state) => state.vendor?.loading || false);
-
-	useEffect(() => {
-		if (isMediaOwner && vendors.length === 0) {
-			dispatch(fetchVendors({ per_page: 100 }));
-		}
-	}, [isMediaOwner, vendors.length, dispatch]);
-
-	const options = useMemo(() => vendors.map((v) => ({ label: `${v.name} (${v.code})`, value: v.id })), [vendors]);
+	const mapVendor = useCallback((v: VendorItem) => ({ label: `${v.name} (${v.code})`, value: v.id }), []);
+	const initialOption = initialVendor ? { value: initialVendor.id, label: `${initialVendor.name} (${initialVendor.code})` } : null;
 
 	if (!isMediaOwner) {
 		return null;
@@ -32,7 +23,7 @@ export const UserVendorField: React.FC<UserVendorFieldProps> = ({ roles, initial
 
 	return (
 		<Form.Item name="vendor_id" label="Linked Media Owner / Vendor" tooltip="Associate this user with an existing registered Vendor">
-			<Select placeholder="Select existing Vendor" allowClear options={options} loading={loading} defaultValue={initialVendor?.id} />
+			<RemoteSearchSelect<VendorItem> placeholder="Search and select Vendor" allowClear endpoint="/vendor" mapOption={mapVendor} initialOption={initialOption} />
 		</Form.Item>
 	);
 };

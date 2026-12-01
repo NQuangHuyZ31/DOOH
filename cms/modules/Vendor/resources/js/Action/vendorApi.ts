@@ -7,10 +7,6 @@ export const vendorApi = {
 		return http.get<PaginatedResponse<VendorItem>>('/vendor', { params });
 	},
 
-	getVendor(id: number) {
-		return http.get<ApiResponse<VendorItem>>(`/vendor/vendor/${id}`);
-	},
-
 	createVendor(payload: Partial<VendorItem>) {
 		return http.post<ApiResponse<CreateVendorResponse>>('/vendor', payload);
 	},

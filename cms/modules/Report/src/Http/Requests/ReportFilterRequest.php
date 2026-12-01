@@ -22,6 +22,7 @@ class ReportFilterRequest extends FormRequest
 			'screen_id' => ['nullable', 'integer', 'min:1'],
 			'group_by' => ['nullable', 'string', 'in:line_item,campaign,venue,screen,city,creative'],
 			'export_mode' => ['nullable', 'string', 'in:summary,daily_detail'],
+			'search' => ['nullable', 'string', 'max:100'],
 		];
 	}
 }

@@ -23,8 +23,6 @@ export const buildDefaultAuthRules = (apiPrefix: string = config.apiPrefix): Aut
 	];
 };
 
-export const DEFAULT_AUTH_RULES: AuthRouteRule[] = buildDefaultAuthRules();
-
 const resolveScreenCode = (ctx: RouteContext): string | null => {
 	const fromParam = ctx.params.code || ctx.params.screen_code;
 	if (fromParam && fromParam.trim().length > 0) return fromParam.trim();

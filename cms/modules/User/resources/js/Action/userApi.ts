@@ -9,10 +9,6 @@ export const userApi = {
 		return http.get<PaginatedResponse<UserItem>>('/user', { params });
 	},
 
-	getUser(id: number) {
-		return http.get<ApiResponse<UserItem>>(`/user/${id}`);
-	},
-
 	createUser(payload: UserFormData) {
 		return http.post<ApiResponse<UserItem>>('/user', payload);
 	},

@@ -10,6 +10,7 @@ export interface ReportFilters {
 	screen_id?: number;
 	group_by?: ReportGroupBy;
 	export_mode?: ReportExportMode;
+	search?: string;
 }
 
 export interface ReportSummary {

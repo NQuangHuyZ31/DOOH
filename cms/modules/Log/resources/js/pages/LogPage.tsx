@@ -21,9 +21,6 @@ export const LogPage: React.FC = () => {
 						onDateRangeChange={log.handleDateRangeChange}
 						eventType={log.eventType}
 						onEventTypeChange={log.handleEventTypeChange}
-						lineItems={log.lineItems}
-						screens={log.screens}
-						creatives={log.creatives}
 						lineItemId={log.lineItemId}
 						screenId={log.screenId}
 						creativeId={log.creativeId}

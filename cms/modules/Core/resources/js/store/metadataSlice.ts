@@ -1,8 +1,6 @@
 import { createSlice } from '@reduxjs/toolkit';
-import type { CmsMetadata, MetadataOption } from '../types/metadata';
+import type { CmsMetadata } from '../types/metadata';
 import { fetchMetadata } from './metadataThunk';
-
-export const EMPTY_METADATA_OPTIONS: MetadataOption[] = [];
 
 export interface MetadataState {
 	data: CmsMetadata | null;

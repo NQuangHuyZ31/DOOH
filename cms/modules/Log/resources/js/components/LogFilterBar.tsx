@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { DatePicker, Select, Space } from 'antd';
 import type { Dayjs } from 'dayjs';
+import { RemoteSearchSelect } from '@core/components/RemoteSearchSelect';
 import { DATE_RANGE_PRESETS } from '@core/configs/datePresets';
 import type { CreativeItem } from '@modules/Creative/resources/js/types/creative';
 import type { LineItem } from '@modules/Delivery/resources/js/types/delivery';
@@ -15,9 +16,6 @@ interface LogFilterBarProps {
 	onDateRangeChange: (range: [Dayjs, Dayjs]) => void;
 	eventType?: TrackingEventType;
 	onEventTypeChange: (val?: TrackingEventType) => void;
-	lineItems: LineItem[];
-	screens: ScreenItem[];
-	creatives: CreativeItem[];
 	lineItemId?: number;
 	screenId?: number;
 	creativeId?: number;
@@ -31,41 +29,26 @@ export const LogFilterBar: React.FC<LogFilterBarProps> = ({
 	onDateRangeChange,
 	eventType,
 	onEventTypeChange,
-	lineItems,
-	screens,
-	creatives,
 	lineItemId,
 	screenId,
 	creativeId,
 	onLineItemChange,
 	onScreenChange,
 	onCreativeChange,
-}) => (
-	<Space wrap size={10}>
-		<RangePicker value={dateRange} presets={DATE_RANGE_PRESETS} allowClear={false} onChange={(vals) => vals && vals[0] && vals[1] && onDateRangeChange([vals[0], vals[1]])} />
-		<Select allowClear placeholder="Event Type" style={{ width: 165 }} value={eventType} onChange={onEventTypeChange} options={EVENT_TYPE_OPTIONS} />
-		<Select
-			allowClear
-			showSearch
-			optionFilterProp="label"
-			placeholder="Line Item"
-			style={{ width: 195 }}
-			value={lineItemId}
-			onChange={onLineItemChange}
-			options={lineItems.map((li) => ({ value: li.id, label: `${li.code} — ${li.name}` }))}
-		/>
-		<Select
-			allowClear
-			showSearch
-			optionFilterProp="label"
-			placeholder="Screen"
-			style={{ width: 195 }}
-			value={screenId}
-			onChange={onScreenChange}
-			options={screens.map((s) => ({ value: s.id, label: `${s.code} — ${s.name}` }))}
-		/>
-		<Select allowClear showSearch optionFilterProp="label" placeholder="Creative" style={{ width: 195 }} value={creativeId} onChange={onCreativeChange} options={creatives.map((c) => ({ value: c.id, label: c.name }))} />
-	</Space>
-);
+}) => {
+	const mapLineItem = useCallback((li: LineItem) => ({ value: li.id, label: `${li.code} — ${li.name}` }), []);
+	const mapScreen = useCallback((s: ScreenItem) => ({ value: s.id, label: `${s.code} — ${s.name}` }), []);
+	const mapCreative = useCallback((c: CreativeItem) => ({ value: c.id, label: c.name }), []);
+
+	return (
+		<Space wrap size={10}>
+			<RangePicker value={dateRange} presets={DATE_RANGE_PRESETS} allowClear={false} onChange={(vals) => vals && vals[0] && vals[1] && onDateRangeChange([vals[0], vals[1]])} />
+			<Select allowClear placeholder="Event Type" style={{ width: 165 }} value={eventType} onChange={onEventTypeChange} options={EVENT_TYPE_OPTIONS} />
+			<RemoteSearchSelect<LineItem> allowClear placeholder="Line Item" style={{ width: 205 }} endpoint="/delivery/line-item" mapOption={mapLineItem} value={lineItemId} onChange={(val) => onLineItemChange(val as number | undefined)} />
+			<RemoteSearchSelect<ScreenItem> allowClear placeholder="Screen" style={{ width: 205 }} endpoint="/venue/screen" mapOption={mapScreen} value={screenId} onChange={(val) => onScreenChange(val as number | undefined)} />
+			<RemoteSearchSelect<CreativeItem> allowClear placeholder="Creative" style={{ width: 205 }} endpoint="/creative" mapOption={mapCreative} value={creativeId} onChange={(val) => onCreativeChange(val as number | undefined)} />
+		</Space>
+	);
+};
 
 export default LogFilterBar;

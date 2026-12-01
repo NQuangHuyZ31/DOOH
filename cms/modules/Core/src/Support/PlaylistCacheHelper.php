@@ -25,39 +25,6 @@ class PlaylistCacheHelper
 		self::evictKeys(["playlist:venue:{$venueId}"]);
 	}
 
-	public static function evictVenues(array $venueIds): void
-	{
-		self::evictKeys(array_map(fn ($id) => "playlist:venue:{$id}", array_filter($venueIds)));
-	}
-
-	public static function evictScreen(int|string $screenId): void
-	{
-		self::evictKeys(["playlist:screen:{$screenId}"]);
-	}
-
-	public static function evictScreens(array $screenIds): void
-	{
-		self::evictKeys(array_map(fn ($id) => "playlist:screen:{$id}", array_filter($screenIds)));
-	}
-
-	public static function evictScreenAuth(?string $screenCode): void
-	{
-		if (!empty($screenCode)) {
-			self::evictKeys(['screen:auth:' . strtoupper(trim($screenCode))]);
-		}
-	}
-
-	public static function evictScreenAuths(array $screenCodes): void
-	{
-		$keys = [];
-		foreach ($screenCodes as $code) {
-			if (!empty($code)) {
-				$keys[] = 'screen:auth:' . strtoupper(trim((string) $code));
-			}
-		}
-		self::evictKeys($keys);
-	}
-
 	public static function evictVendorAuth(?string $apiKeyHash): void
 	{
 		if (!empty($apiKeyHash)) {

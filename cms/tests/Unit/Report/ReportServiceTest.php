@@ -160,4 +160,41 @@ class ReportServiceTest extends TestCase
 		$this->assertSame('SCR-21', $byScreen[1]['code']);
 		$this->assertSame(0, $byScreen[1]['impressions']);
 	}
+
+	public function test_search_filter_narrows_both_overview_and_breakdown_by_group_by(): void
+	{
+		$capturedFilters = [];
+		$dailyRepo = Mockery::mock(DailyReportRepositoryInterface::class);
+		$dailyRepo->shouldReceive('queryFiltered')->andReturnUsing(function (array $filters) use (&$capturedFilters) {
+			$capturedFilters[] = $filters;
+			return [['date' => '2026-11-30', 'line_item_id' => 101, 'venue_id' => 10, 'screen_id' => 20, 'impressions' => 50, 'completes' => 45]];
+		});
+		$dailyRepo->shouldReceive('aggregateHourlyFromRawLogs')->andReturn([]);
+		$dailyRepo->shouldReceive('aggregateByCreativeFromRawLogs')->andReturn([]);
+
+		$campaignRepo = Mockery::mock(CampaignRepositoryInterface::class);
+		$campaignRepo->shouldReceive('all')->andReturn(new EloquentCollection([]));
+
+		$lineItemRepo = Mockery::mock(LineItemRepositoryInterface::class);
+		$lineItemRepo->shouldReceive('all')->with(['id'], ['search' => 'Vincom'])->andReturn(new EloquentCollection([(object) ['id' => 101]]));
+		$lineItemRepo->shouldReceive('all')->andReturn(new EloquentCollection([
+			(object) ['id' => 101, 'campaign_id' => 1, 'code' => 'LI-101', 'name' => 'Vincom Video', 'target_impressions' => 1000],
+		]));
+
+		$venueRepo = Mockery::mock(VenueRepositoryInterface::class);
+		$venueRepo->shouldReceive('all')->andReturn(new EloquentCollection([]));
+
+		$screenRepo = Mockery::mock(ScreenRepositoryInterface::class);
+		$screenRepo->shouldReceive('all')->andReturn(new EloquentCollection([]));
+
+		$creativeRepo = Mockery::mock(CreativeRepositoryInterface::class);
+		$creativeRepo->shouldReceive('all')->andReturn(new EloquentCollection([]));
+
+		$breakdownService = new ReportBreakdownService($dailyRepo, $campaignRepo, $lineItemRepo, $venueRepo, $screenRepo, $creativeRepo);
+		$service = new ReportService($dailyRepo, $campaignRepo, $lineItemRepo, $venueRepo, $screenRepo, $breakdownService);
+
+		$overview = $service->getOverview(['date_from' => '2026-11-30', 'date_to' => '2026-11-30', 'search' => 'Vincom', 'group_by' => 'line_item']);
+		$this->assertSame(50, $overview['summary']['total_impressions']);
+		$this->assertSame([101], $capturedFilters[0]['line_item_ids']);
+	}
 }

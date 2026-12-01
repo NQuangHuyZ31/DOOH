@@ -75,18 +75,6 @@ export const createLineItem = createAsyncThunk(
 	},
 );
 
-export const createBatchLineItems = createAsyncThunk(
-	'delivery/createBatchLineItems',
-	async (items: Array<Partial<LineItem> & { venue_ids?: number[]; screen_ids?: number[]; creative_ids?: number[]; creatives?: Array<{ id: number; weight?: number }> }>, { rejectWithValue }) => {
-		try {
-			const res = await deliveryApi.createBatchLineItems(items);
-			return res.data?.data as LineItem[];
-		} catch (err: unknown) {
-			return rejectWithValue(extractErrorMessage(err, 'Failed to batch create line items.'));
-		}
-	},
-);
-
 export const updateLineItem = createAsyncThunk(
 	'delivery/updateLineItem',
 	async ({ id, payload }: { id: number; payload: Partial<LineItem> & { venue_ids?: number[]; screen_ids?: number[]; creative_ids?: number[]; creatives?: Array<{ id: number; weight?: number }> } }, { rejectWithValue }) => {

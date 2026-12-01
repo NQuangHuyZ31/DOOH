@@ -37,6 +37,11 @@ export const vendorSlice = createSlice({
 		},
 		setFilters(state, action: PayloadAction<VendorQueryParams>) {
 			state.filters = action.payload;
+			state.pagination.current = 1;
+		},
+		setPagination(state, action: PayloadAction<{ current: number; pageSize: number }>) {
+			state.pagination.current = action.payload.current;
+			state.pagination.pageSize = action.payload.pageSize;
 		},
 		setFormModalOpen(state, action: PayloadAction<boolean>) {
 			state.formModalOpen = action.payload;
@@ -49,10 +54,6 @@ export const vendorSlice = createSlice({
 			if (!action.payload) {
 				state.generatedApiKey = null;
 			}
-		},
-		clearGeneratedApiKey(state) {
-			state.generatedApiKey = null;
-			state.keyModalOpen = false;
 		},
 	},
 	extraReducers: (builder) => {
@@ -142,5 +143,5 @@ export const vendorSlice = createSlice({
 	},
 });
 
-export const { setSelectedVendor, setFilters, setFormModalOpen, setKeyModalOpen, clearGeneratedApiKey } = vendorSlice.actions;
+export const { setSelectedVendor, setFilters, setPagination, setFormModalOpen, setKeyModalOpen } = vendorSlice.actions;
 export default vendorSlice.reducer;

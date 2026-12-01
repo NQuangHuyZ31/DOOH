@@ -7,10 +7,6 @@ export const roleApi = {
 		return http.get<ApiResponse<RoleItem[]> | PaginatedResponse<RoleItem>>('/user/role', { params });
 	},
 
-	getRole(id: number) {
-		return http.get<ApiResponse<RoleItem>>(`/user/role/${id}`);
-	},
-
 	createRole(payload: RoleFormData) {
 		return http.post<ApiResponse<RoleItem>>('/user/role', payload);
 	},

@@ -16,10 +16,6 @@ export const permissionApi = {
 		});
 	},
 
-	getPermission(id: number) {
-		return http.get<ApiResponse<PermissionItem>>(`/user/permission/${id}`);
-	},
-
 	createPermission(payload: PermissionFormData) {
 		return http.post<ApiResponse<PermissionItem>>('/user/permission', payload);
 	},
