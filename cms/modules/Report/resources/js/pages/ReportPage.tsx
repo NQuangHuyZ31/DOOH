@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Button, Card, Dropdown, Space, Tabs } from 'antd';
+import { Alert, Button, Card, Dropdown, Input, Space, Tabs } from 'antd';
 import { DownOutlined, DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
 import { ListLayout } from '@core/components/ListLayout';
 import { Table } from '@core/components/Table';
@@ -9,6 +9,15 @@ import { ReportFilterBar } from '../components/ReportFilterBar';
 import { ReportSummaryCards } from '../components/ReportSummaryCards';
 import { useReportData } from '../hooks/useReportData';
 import type { ReportGroupBy } from '../types/report';
+
+const SEARCH_PLACEHOLDERS: Record<ReportGroupBy, string> = {
+	line_item: 'Search line item code or name...',
+	campaign: 'Search campaign code or name...',
+	venue: 'Search venue code or name...',
+	screen: 'Search screen code or name...',
+	city: 'Search city...',
+	creative: 'Search creative...',
+};
 
 export const ReportPage: React.FC = () => {
 	const rpt = useReportData();
@@ -23,24 +32,7 @@ export const ReportPage: React.FC = () => {
 			<ListLayout
 				title="Delivery & Impression Reports"
 				description="Aggregated daily & hourly Proof-of-Play impressions, completes, growth, and target pacing"
-				filterBar={
-					<ReportFilterBar
-						dateRange={rpt.dateRange}
-						onDateRangeChange={rpt.setDateRange}
-						campaigns={rpt.campaigns}
-						lineItems={rpt.lineItems}
-						venues={rpt.venues}
-						screens={rpt.screens}
-						campaignId={rpt.campaignId}
-						lineItemId={rpt.lineItemId}
-						venueId={rpt.venueId}
-						screenId={rpt.screenId}
-						onCampaignChange={rpt.handleCampaignChange}
-						onLineItemChange={rpt.setLineItemId}
-						onVenueChange={rpt.handleVenueChange}
-						onScreenChange={rpt.setScreenId}
-					/>
-				}
+				filterBar={<ReportFilterBar dateRange={rpt.dateRange} onDateRangeChange={rpt.setDateRange} campaigns={rpt.campaigns} campaignId={rpt.campaignId} onCampaignChange={rpt.setCampaignId} />}
 				extraActions={
 					<>
 						<Button icon={<ReloadOutlined />} onClick={rpt.reloadReport} loading={rpt.loadingOverview || rpt.loadingBreakdown}>
@@ -62,7 +54,12 @@ export const ReportPage: React.FC = () => {
 						<ReportSummaryCards summary={rpt.summary} loading={rpt.loadingOverview} />
 						<DailyTrendChart dailyData={rpt.dailyTrend} hourlyData={rpt.hourlyTrend} loading={rpt.loadingOverview} />
 						<Card size="small" styles={{ body: { padding: '0 12px 12px' } }}>
-							<Tabs activeKey={rpt.groupBy} onChange={(key) => rpt.handleGroupChange(key as ReportGroupBy)} items={REPORT_GROUP_TABS} />
+							<Tabs
+								activeKey={rpt.groupBy}
+								onChange={(key) => rpt.handleGroupChange(key as ReportGroupBy)}
+								items={REPORT_GROUP_TABS}
+								tabBarExtraContent={<Input.Search allowClear value={rpt.tableSearch} onChange={(e) => rpt.setTableSearch(e.target.value)} placeholder={SEARCH_PLACEHOLDERS[rpt.groupBy]} style={{ width: 260 }} />}
+							/>
 							<Table
 								rowKey="id"
 								columns={getReportBreakdownColumns(rpt.groupBy)}

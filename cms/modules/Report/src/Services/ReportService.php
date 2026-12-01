@@ -172,6 +172,9 @@ class ReportService
 		if (!empty($filters['screen_id'])) {
 			MongoFilterHelper::narrowFilterIds($query, 'screen_ids', [(int) $filters['screen_id']]);
 		}
+		if (!empty($filters['search'])) {
+			$this->applySearchFilter($query, trim((string) $filters['search']), (string) ($filters['group_by'] ?? 'line_item'));
+		}
 
 		MongoFilterHelper::applyRoleScope(
 			$query,
@@ -183,6 +186,27 @@ class ReportService
 		);
 
 		return [$query, $dateFrom, $dateTo];
+	}
+
+	protected function applySearchFilter(array &$query, string $search, string $groupBy): void
+	{
+		if ($search === '') {
+			return;
+		}
+		if ($groupBy === 'screen') {
+			$ids = $this->screenRepo->all(['id'], ['search' => $search])->pluck('id')->map(fn ($v) => (int) $v)->all();
+			MongoFilterHelper::narrowFilterIds($query, 'screen_ids', $ids);
+		} elseif ($groupBy === 'campaign') {
+			$campaignIds = $this->campaignRepo->all(['id'], ['search' => $search])->pluck('id')->all();
+			$liIds = empty($campaignIds) ? [] : $this->lineItemRepo->all(['id', 'campaign_id'])->whereIn('campaign_id', $campaignIds)->pluck('id')->map(fn ($v) => (int) $v)->all();
+			MongoFilterHelper::narrowFilterIds($query, 'line_item_ids', $liIds);
+		} elseif ($groupBy === 'venue') {
+			$ids = $this->venueRepo->all(['id'], ['search' => $search])->pluck('id')->map(fn ($v) => (int) $v)->all();
+			MongoFilterHelper::narrowFilterIds($query, 'venue_ids', $ids);
+		} else {
+			$ids = $this->lineItemRepo->all(['id'], ['search' => $search])->pluck('id')->map(fn ($v) => (int) $v)->all();
+			MongoFilterHelper::narrowFilterIds($query, 'line_item_ids', $ids);
+		}
 	}
 
 	protected function calcRate(int $completes, int $impressions): float
