@@ -32,7 +32,7 @@ export const ReportPage: React.FC = () => {
 			<ListLayout
 				title="Delivery & Impression Reports"
 				description="Aggregated daily & hourly Proof-of-Play impressions, completes, growth, and target pacing"
-				filterBar={<ReportFilterBar dateRange={rpt.dateRange} onDateRangeChange={rpt.setDateRange} campaigns={rpt.campaigns} campaignId={rpt.campaignId} onCampaignChange={rpt.setCampaignId} />}
+				filterBar={<ReportFilterBar dateRange={rpt.dateRange} onDateRangeChange={rpt.setDateRange} campaignId={rpt.campaignId} onCampaignChange={rpt.setCampaignId} />}
 				extraActions={
 					<>
 						<Button icon={<ReloadOutlined />} onClick={rpt.reloadReport} loading={rpt.loadingOverview || rpt.loadingBreakdown}>

@@ -1,14 +1,19 @@
-import React from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { Form, Input, Select, Switch, TimePicker } from 'antd';
+import { RemoteSearchSelect, type RemoteOption } from '@core/components/RemoteSearchSelect';
+import type { UserItem } from '@modules/User/resources/js/types/user';
 
 interface VenueOperationsTabProps {
 	is247: boolean;
 	statusOptions: Array<{ label: string; value: string }>;
 	isSuperAdminOrAdmin: boolean;
-	mediaOwners: Array<{ id: number; name: string; email: string }>;
+	initialMediaOwner?: RemoteOption | null;
 }
 
-export const VenueOperationsTab: React.FC<VenueOperationsTabProps> = ({ is247, statusOptions, isSuperAdminOrAdmin, mediaOwners }) => {
+export const VenueOperationsTab: React.FC<VenueOperationsTabProps> = ({ is247, statusOptions, isSuperAdminOrAdmin, initialMediaOwner = null }) => {
+	const extraParams = useMemo(() => ({ role: 'media_owner' }), []);
+	const mapOwner = useCallback((u: UserItem) => ({ value: u.id, label: `${u.name} (${u.email})` }), []);
+
 	return (
 		<>
 			<Form.Item name="is_24_7" label="Continuous 24/7 Playback" valuePropName="checked" style={{ marginBottom: 12 }}>
@@ -39,14 +44,7 @@ export const VenueOperationsTab: React.FC<VenueOperationsTabProps> = ({ is247, s
 
 			{isSuperAdminOrAdmin && (
 				<Form.Item name="media_owner_id" label="Media Owner / Asset Partner">
-					<Select
-						allowClear
-						placeholder="Select Media Owner"
-						options={mediaOwners.map((owner) => ({
-							value: owner.id,
-							label: `${owner.name} (${owner.email})`,
-						}))}
-					/>
+					<RemoteSearchSelect<UserItem> allowClear placeholder="Search Media Owner" endpoint="/user" extraParams={extraParams} mapOption={mapOwner} initialOption={initialMediaOwner} />
 				</Form.Item>
 			)}
 		</>

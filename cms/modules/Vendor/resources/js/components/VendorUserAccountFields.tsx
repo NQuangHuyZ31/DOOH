@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Form, Input, Radio, Row, Col, Select, Card, type FormInstance } from 'antd';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Form, Input, Radio, Row, Col, Card, type FormInstance } from 'antd';
 import { UserOutlined, PlusOutlined, LinkOutlined, DisconnectOutlined } from '@ant-design/icons';
-import { useAppDispatch, useAppSelector } from '@core/store/hooks';
-import { fetchUsers } from '@modules/User/resources/js/store/userThunk';
+import { RemoteSearchSelect } from '@core/components/RemoteSearchSelect';
+import type { UserItem } from '@modules/User/resources/js/types/user';
 
 type AccountMode = 'none' | 'create' | 'link';
 
@@ -13,9 +13,9 @@ interface VendorUserAccountFieldsProps {
 
 export const VendorUserAccountFields: React.FC<VendorUserAccountFieldsProps> = ({ form, open }) => {
 	const [mode, setMode] = useState<AccountMode>('none');
-	const dispatch = useAppDispatch();
-	const users = useAppSelector((state) => state.user?.users || []);
-	const loading = useAppSelector((state) => state.user?.loading || false);
+	const extraParams = useMemo(() => ({ role: 'media_owner' }), []);
+	const filterUnlinked = useCallback((u: UserItem) => !u.vendor && !u.vendor_id, []);
+	const mapUser = useCallback((u: UserItem) => ({ label: `${u.name} (${u.email})`, value: u.id }), []);
 
 	useEffect(() => {
 		if (open) {
@@ -23,21 +23,6 @@ export const VendorUserAccountFields: React.FC<VendorUserAccountFieldsProps> = (
 			form.setFieldsValue({ create_user: false, user_id: undefined });
 		}
 	}, [open, form]);
-
-	useEffect(() => {
-		if (mode === 'link' && users.length === 0) {
-			dispatch(fetchUsers({ role: 'media_owner', per_page: 100 }));
-		}
-	}, [mode, users.length, dispatch]);
-
-	const userOptions = useMemo(() => {
-		const isMediaOwner = (r: unknown) => (typeof r === 'string' ? r === 'media_owner' : (r as { name?: string })?.name === 'media_owner');
-		const unlinkedMediaOwners = users.filter((u) => isMediaOwner(u.role) && !u.vendor && !u.vendor_id);
-		return unlinkedMediaOwners.map((u) => ({
-			label: `${u.name} (${u.email})`,
-			value: u.id,
-		}));
-	}, [users]);
 
 	const handleModeChange = (newMode: AccountMode) => {
 		setMode(newMode);
@@ -66,12 +51,12 @@ export const VendorUserAccountFields: React.FC<VendorUserAccountFieldsProps> = (
 
 			{mode === 'link' && (
 				<Form.Item name="user_id" label="Select Existing Media Owner (Unlinked)" rules={[{ required: true, message: 'Please select an unlinked user' }]}>
-					<Select
+					<RemoteSearchSelect<UserItem>
 						placeholder="Search and select unlinked Media Owner account"
-						options={userOptions}
-						loading={loading}
-						showSearch
-						filterOption={(input, opt) => (opt?.label ?? '').toLowerCase().includes(input.toLowerCase())}
+						endpoint="/user"
+						extraParams={extraParams}
+						filterItem={filterUnlinked}
+						mapOption={mapUser}
 						allowClear
 					/>
 				</Form.Item>

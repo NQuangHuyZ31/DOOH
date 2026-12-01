@@ -1,9 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Form, Tabs, message } from 'antd';
 import dayjs from 'dayjs';
 import { CustomModal } from '@core/components/CustomModal';
-import { useAppDispatch, useAppSelector } from '@core/store/hooks';
-import { fetchUsers } from '@modules/User/resources/js/store/userThunk';
+import { useAppSelector } from '@core/store/hooks';
 import { venueApi } from '../Action/venueApi';
 import type { VenueItem } from '../types/venue';
 import { VenueGeneralLocationTab } from './VenueGeneralLocationTab';
@@ -18,34 +17,20 @@ interface VenueFormModalProps {
 }
 
 export const VenueFormModal: React.FC<VenueFormModalProps> = ({ open, initialValues, loading, onCancel, onSubmit }) => {
-	const dispatch = useAppDispatch();
 	const [form] = Form.useForm();
 	const [generating, setGenerating] = useState(false);
-	const usersLoadedRef = useRef(false);
-	const users = useAppSelector((state) => state.user.users || []);
 	const metadata = useAppSelector((state) => state.metadata.data);
 	const currentUser = useAppSelector((state) => state.auth.user);
 	const isSuperAdminOrAdmin = currentUser?.role === 'super_admin' || currentUser?.role === 'admin';
 	const is247 = Form.useWatch('is_24_7', form);
 
-	const mediaOwners = useMemo(
-		() =>
-			users.filter((u) => {
-				const roleName = typeof u.role === 'string' ? u.role : u.role?.name;
-				return roleName === 'media_owner' || (Array.isArray(u.roles) && u.roles.includes('media_owner'));
-			}),
-		[users],
-	);
-
 	const venueTypeOptions = metadata?.enums?.venue_types || [];
 	const statusOptions = metadata?.statuses?.venue || [];
-
-	useEffect(() => {
-		if (open && isSuperAdminOrAdmin && users.length === 0 && !usersLoadedRef.current) {
-			usersLoadedRef.current = true;
-			dispatch(fetchUsers({ per_page: 200 }));
-		}
-	}, [open, isSuperAdminOrAdmin, users.length, dispatch]);
+	const initialMediaOwner = initialValues?.media_owner
+		? { value: initialValues.media_owner.id, label: initialValues.media_owner.name }
+		: !initialValues && currentUser
+			? { value: currentUser.id, label: `${currentUser.name} (${currentUser.email})` }
+			: null;
 
 	useEffect(() => {
 		if (open) {
@@ -94,16 +79,8 @@ export const VenueFormModal: React.FC<VenueFormModalProps> = ({ open, initialVal
 			const values = await form.validateFields();
 			const payload: Partial<VenueItem> = {
 				...values,
-				opening_time: values.is_24_7
-					? '00:00:00'
-					: values.opening_time && dayjs.isDayjs(values.opening_time)
-						? values.opening_time.format('HH:mm:ss')
-						: values.opening_time,
-				closing_time: values.is_24_7
-					? '23:59:59'
-					: values.closing_time && dayjs.isDayjs(values.closing_time)
-						? values.closing_time.format('HH:mm:ss')
-						: values.closing_time,
+				opening_time: values.is_24_7 ? '00:00:00' : values.opening_time && dayjs.isDayjs(values.opening_time) ? values.opening_time.format('HH:mm:ss') : values.opening_time,
+				closing_time: values.is_24_7 ? '23:59:59' : values.closing_time && dayjs.isDayjs(values.closing_time) ? values.closing_time.format('HH:mm:ss') : values.closing_time,
 			};
 			await onSubmit(payload);
 		} catch {
@@ -125,7 +102,7 @@ export const VenueFormModal: React.FC<VenueFormModalProps> = ({ open, initialVal
 						{
 							key: 'operations',
 							label: 'Operations & Contact',
-							children: <VenueOperationsTab is247={Boolean(is247)} statusOptions={statusOptions} isSuperAdminOrAdmin={isSuperAdminOrAdmin} mediaOwners={mediaOwners} />,
+							children: <VenueOperationsTab is247={Boolean(is247)} statusOptions={statusOptions} isSuperAdminOrAdmin={isSuperAdminOrAdmin} initialMediaOwner={initialMediaOwner} />,
 						},
 					]}
 				/>

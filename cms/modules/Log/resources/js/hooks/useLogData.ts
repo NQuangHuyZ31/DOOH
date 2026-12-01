@@ -1,12 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { message } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { extractErrorMessage } from '@core/utils/error';
 import { downloadBlob } from '@core/utils/fileDownload';
-import { fetchCreatives } from '@modules/Creative/resources/js/store/creativeThunk';
-import { fetchLineItems } from '@modules/Delivery/resources/js/store/deliveryThunk';
-import { fetchScreens } from '@modules/Venue/resources/js/store/venueThunk';
 import { logApi } from '../Action/logApi';
 import { fetchTrackingLogs } from '../store/logThunk';
 import type { TrackingEventType, TrackingLogFilters } from '../types/log';
@@ -14,9 +11,6 @@ import type { TrackingEventType, TrackingLogFilters } from '../types/log';
 export const useLogData = () => {
 	const dispatch = useAppDispatch();
 	const log = useAppSelector((s) => s.log);
-	const lineItems = useAppSelector((s) => s.delivery.lineItems || []);
-	const screens = useAppSelector((s) => s.venue.screens || []);
-	const creatives = useAppSelector((s) => s.creative.creatives || []);
 
 	const [dateRange, setDateRange] = useState<[Dayjs, Dayjs]>([dayjs().subtract(6, 'day'), dayjs()]);
 	const [eventType, setEventType] = useState<TrackingEventType | undefined>(undefined);
@@ -26,16 +20,6 @@ export const useLogData = () => {
 	const [page, setPage] = useState(1);
 	const [perPage, setPerPage] = useState(25);
 	const [exporting, setExporting] = useState(false);
-	const bootstrappedRef = useRef(false);
-
-	// Bootstrap reference dropdown lists once per mount when store slices are empty
-	useEffect(() => {
-		if (bootstrappedRef.current) return;
-		bootstrappedRef.current = true;
-		if (lineItems.length === 0) dispatch(fetchLineItems({ per_page: 200 }));
-		if (screens.length === 0) dispatch(fetchScreens({ per_page: 200 }));
-		if (creatives.length === 0) dispatch(fetchCreatives({ per_page: 200 }));
-	}, [dispatch]);
 
 	const filters = useMemo<TrackingLogFilters>(
 		() => ({
@@ -64,12 +48,10 @@ export const useLogData = () => {
 		setPage(1);
 	};
 
-	const handleFilterChange =
-		<T>(setter: (val: T) => void) =>
-		(val: T) => {
-			setter(val);
-			setPage(1);
-		};
+	const handleFilterChange = <T,>(setter: (val: T) => void) => (val: T) => {
+		setter(val);
+		setPage(1);
+	};
 
 	const handleExportCsv = async () => {
 		setExporting(true);
@@ -85,9 +67,6 @@ export const useLogData = () => {
 
 	return {
 		...log,
-		lineItems,
-		screens,
-		creatives,
 		dateRange,
 		eventType,
 		lineItemId,

@@ -1,11 +1,12 @@
 import React, { useEffect, useCallback, useMemo, useState } from 'react';
-import { Button, Space, Select, message } from 'antd';
+import { Button, Space, message } from 'antd';
 import { PlusOutlined, ReloadOutlined, EyeOutlined } from '@ant-design/icons';
 import { DynamicFilterBar } from '@core/components/DynamicFilterBar';
+import { RemoteSearchSelect } from '@core/components/RemoteSearchSelect';
 import { Table } from '@core/components/Table';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { extractErrorMessage } from '@core/utils/error';
-import { fetchVenues, fetchScreens } from '@modules/Venue/resources/js/store/venueThunk';
+import type { ScreenItem } from '@modules/Venue/resources/js/types/venue';
 import { getLineItemColumns } from '../configs/lineItemColumns';
 import { getLineItemFilterConfigs } from '../configs/deliveryFilterConfigs';
 import { setLineItemFilters, setLineItemModalOpen, setSelectedLineItem, setPlaylistModalOpen } from '../store/deliverySlice';
@@ -17,8 +18,6 @@ import type { LineItem, DeliveryQueryParams } from '../types/delivery';
 export const LineItemTab: React.FC = () => {
 	const dispatch = useAppDispatch();
 	const { lineItems, lineItemPagination, lineItemFilters, loading, submitting, selectedLineItem, lineItemModalOpen, campaigns, playlistPreview, playlistModalOpen } = useAppSelector((state) => state.delivery);
-	const screens = useAppSelector((state) => state.venue?.screens || []);
-	const venues = useAppSelector((state) => state.venue?.venues || []);
 	const [previewScreenId, setPreviewScreenId] = useState<number | undefined>();
 
 	const campaignOptions = useMemo(() => campaigns.map((c) => ({ label: c.name, value: c.id })), [campaigns]);
@@ -31,9 +30,7 @@ export const LineItemTab: React.FC = () => {
 	useEffect(() => { loadData(); }, [loadData]);
 	useEffect(() => {
 		if (campaigns.length === 0) dispatch(fetchCampaigns({ per_page: 100 }));
-		if (venues.length === 0) dispatch(fetchVenues({ per_page: 100 }));
-		if (screens.length === 0) dispatch(fetchScreens({ per_page: 100 }));
-	}, [dispatch, campaigns.length, venues.length, screens.length]);
+	}, [dispatch, campaigns.length]);
 
 	const handleFilterChange = (filters: Record<string, any>) => {
 		dispatch(setLineItemFilters(filters as DeliveryQueryParams));
@@ -71,10 +68,10 @@ export const LineItemTab: React.FC = () => {
 		onDelete: handleDelete,
 	}), [dispatch]);
 
-	const screenOptions = useMemo(() => screens.map((s) => ({
+	const mapPreviewScreen = useCallback((s: ScreenItem) => ({
 		label: `${s.name} (${s.resolution_width}×${s.resolution_height} - ${s.orientation.toUpperCase()})`,
 		value: s.id,
-	})), [screens]);
+	}), []);
 
 	return (
 		<Space direction="vertical" size="middle" style={{ width: '100%', padding: '12px 0' }}>
@@ -86,7 +83,7 @@ export const LineItemTab: React.FC = () => {
 				</Space>
 			</div>
 			<div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-				<Select placeholder="Select screen to preview playlist" style={{ width: 340 }} allowClear value={previewScreenId} onChange={setPreviewScreenId} options={screenOptions} showSearch />
+				<RemoteSearchSelect<ScreenItem> placeholder="Search screen to preview playlist" style={{ width: 340 }} allowClear endpoint="/venue/screen" mapOption={mapPreviewScreen} value={previewScreenId} onChange={(val) => setPreviewScreenId(val as number | undefined)} />
 				<Button icon={<EyeOutlined />} onClick={handlePreviewPlaylist}>Preview Ad Loop</Button>
 			</div>
 			<Table<LineItem>
