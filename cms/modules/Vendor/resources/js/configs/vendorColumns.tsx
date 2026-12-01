@@ -1,6 +1,6 @@
 import React from 'react';
 import { Space, Button, Popconfirm, Tag, Tooltip } from 'antd';
-import { EditOutlined, DeleteOutlined, KeyOutlined, MailOutlined, PhoneOutlined } from '@ant-design/icons';
+import { EditOutlined, DeleteOutlined, KeyOutlined, MailOutlined, PhoneOutlined, UserAddOutlined } from '@ant-design/icons';
 import { StatusTag } from '@core/components/StatusTag';
 import type { VendorItem } from '../types/vendor';
 
@@ -36,9 +36,23 @@ export const getVendorColumns = ({ onEdit, onDelete, onRegenerateKey }: ColumnAc
 		width: 200,
 		render: (_: unknown, record: VendorItem) => (
 			<div style={{ fontSize: 12 }}>
-				{record.contact_name && <div><strong>{record.contact_name}</strong></div>}
-				{record.contact_phone && <div><PhoneOutlined style={{ marginRight: 4 }} />{record.contact_phone}</div>}
-				{record.contact_email && <div><MailOutlined style={{ marginRight: 4 }} />{record.contact_email}</div>}
+				{record.contact_name && (
+					<div>
+						<strong>{record.contact_name}</strong>
+					</div>
+				)}
+				{record.contact_phone && (
+					<div>
+						<PhoneOutlined style={{ marginRight: 4 }} />
+						{record.contact_phone}
+					</div>
+				)}
+				{record.contact_email && (
+					<div>
+						<MailOutlined style={{ marginRight: 4 }} />
+						{record.contact_email}
+					</div>
+				)}
 			</div>
 		),
 	},

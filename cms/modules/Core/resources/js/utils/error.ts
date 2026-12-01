@@ -8,10 +8,7 @@ interface ErrorWithResponse {
 	message?: string;
 }
 
-export function extractErrorMessage(
-	error: unknown,
-	fallback = 'An unexpected error occurred.',
-): string {
+export function extractErrorMessage(error: unknown, fallback = 'An unexpected error occurred.'): string {
 	if (typeof error === 'string' && error.trim().length > 0) {
 		return error;
 	}

@@ -42,23 +42,24 @@ export const VendorUserAccountFields: React.FC<VendorUserAccountFieldsProps> = (
 
 	return (
 		<Card size="small" style={{ marginBottom: 16, background: '#fafafa' }} title="Portal Account (Media Owner)">
-			<Form.Item name="create_user" hidden><Input /></Form.Item>
+			<Form.Item name="create_user" hidden>
+				<Input />
+			</Form.Item>
 			<Radio.Group value={mode} onChange={(e) => handleModeChange(e.target.value)} style={{ marginBottom: 16 }}>
-				<Radio value="none"><DisconnectOutlined /> No User Account</Radio>
-				<Radio value="create"><PlusOutlined /> Create New User</Radio>
-				<Radio value="link"><LinkOutlined /> Link Existing User</Radio>
+				<Radio value="none">
+					<DisconnectOutlined /> No User Account
+				</Radio>
+				<Radio value="create">
+					<PlusOutlined /> Create New User
+				</Radio>
+				<Radio value="link">
+					<LinkOutlined /> Link Existing User
+				</Radio>
 			</Radio.Group>
 
 			{mode === 'link' && (
 				<Form.Item name="user_id" label="Select Existing Media Owner (Unlinked)" rules={[{ required: true, message: 'Please select an unlinked user' }]}>
-					<RemoteSearchSelect<UserItem>
-						placeholder="Search and select unlinked Media Owner account"
-						endpoint="/user"
-						extraParams={extraParams}
-						filterItem={filterUnlinked}
-						mapOption={mapUser}
-						allowClear
-					/>
+					<RemoteSearchSelect<UserItem> placeholder="Search and select unlinked Media Owner account" endpoint="/user" extraParams={extraParams} filterItem={filterUnlinked} mapOption={mapUser} allowClear />
 				</Form.Item>
 			)}
 
@@ -70,12 +71,26 @@ export const VendorUserAccountFields: React.FC<VendorUserAccountFieldsProps> = (
 						</Form.Item>
 					</Col>
 					<Col span={8}>
-						<Form.Item name="user_email" label="Login Email" rules={[{ required: true, message: 'Email is required' }, { type: 'email', message: 'Invalid email' }]}>
+						<Form.Item
+							name="user_email"
+							label="Login Email"
+							rules={[
+								{ required: true, message: 'Email is required' },
+								{ type: 'email', message: 'Invalid email' },
+							]}
+						>
 							<Input placeholder="user@company.com" />
 						</Form.Item>
 					</Col>
 					<Col span={8}>
-						<Form.Item name="user_password" label="Initial Password" rules={[{ required: true, message: 'Password is required' }, { min: 6, message: 'Min 6 chars' }]}>
+						<Form.Item
+							name="user_password"
+							label="Initial Password"
+							rules={[
+								{ required: true, message: 'Password is required' },
+								{ min: 6, message: 'Min 6 chars' },
+							]}
+						>
 							<Input.Password placeholder="Min 6 characters" />
 						</Form.Item>
 					</Col>
