@@ -1,0 +1,160 @@
+services:
+    mysql:
+        image: mysql:8.0
+        container_name: dooh-mysql
+        restart: unless-stopped
+        environment:
+            TZ: Asia/Ho_Chi_Minh
+            MYSQL_DATABASE: ${DB_DATABASE:-dooh}
+            MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-secret}
+        ports:
+            - "${DB_PORT:-3306}:3306"
+        volumes:
+            - mysql_data:/var/lib/mysql
+        healthcheck:
+            test:
+                [
+                    "CMD-SHELL",
+                    "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD",
+                ]
+            interval: 10s
+            timeout: 5s
+            retries: 6
+            start_period: 25s
+        networks:
+            - dooh-net
+
+    redis:
+        image: redis:7-alpine
+        container_name: dooh-redis
+        restart: unless-stopped
+        command: ["redis-server", "--appendonly", "yes"]
+        environment:
+            TZ: Asia/Ho_Chi_Minh
+        ports:
+            - "${REDIS_PORT:-6379}:6379"
+        volumes:
+            - redis_data:/data
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+        networks:
+            - dooh-net
+
+    cms:
+        build:
+            context: ./cms
+            dockerfile: Dockerfile
+            target: app
+        image: dooh-cms:latest
+        container_name: dooh-cms
+        restart: unless-stopped
+        env_file:
+            - ./cms/.env
+        environment:
+            DB_CONNECTION: mysql
+            DB_HOST: mysql
+            DB_PORT: 3306
+            DB_DATABASE: ${DB_DATABASE:-dooh}
+            DB_USERNAME: root
+            DB_PASSWORD: ${DB_PASSWORD:-secret}
+            REDIS_CLIENT: predis
+            REDIS_HOST: redis
+            REDIS_PORT: 6379
+            REDIS_PASSWORD: ""
+        volumes:
+            - cms_storage:/var/www/html/storage/app/public
+        extra_hosts:
+            - "host.docker.internal:host-gateway"
+        depends_on:
+            mysql:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+        networks:
+            - dooh-net
+
+    nginx:
+        build:
+            context: ./cms
+            dockerfile: Dockerfile
+            target: web
+        image: dooh-nginx:latest
+        container_name: dooh-nginx
+        restart: unless-stopped
+        ports:
+            - "${CMS_PORT:-8000}:80"
+        volumes:
+            - cms_storage:/var/www/html/storage/app/public:ro
+        depends_on:
+            cms:
+                condition: service_started
+        networks:
+            - dooh-net
+
+    cms-scheduler:
+        image: dooh-cms:latest
+        container_name: dooh-cms-scheduler
+        restart: unless-stopped
+        command: ["php", "artisan", "schedule:work"]
+        env_file:
+            - ./cms/.env
+        environment:
+            DB_CONNECTION: mysql
+            DB_HOST: mysql
+            DB_PORT: 3306
+            DB_DATABASE: ${DB_DATABASE:-dooh}
+            DB_USERNAME: root
+            DB_PASSWORD: ${DB_PASSWORD:-secret}
+            REDIS_CLIENT: predis
+            REDIS_HOST: redis
+            REDIS_PORT: 6379
+            REDIS_PASSWORD: ""
+        extra_hosts:
+            - "host.docker.internal:host-gateway"
+        depends_on:
+            mysql:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+            cms:
+                condition: service_started
+        networks:
+            - dooh-net
+
+    api:
+        build:
+            context: ./api
+            dockerfile: Dockerfile
+        image: dooh-api:latest
+        container_name: dooh-api
+        restart: unless-stopped
+        env_file:
+            - ./api/.env
+        environment:
+            REDIS_HOST: redis
+            REDIS_PORT: 6379
+            REDIS_PASSWORD: ""
+            CMS_BASE_URL: http://nginx
+        ports:
+            - "${API_PORT:-3000}:3000"
+        extra_hosts:
+            - "host.docker.internal:host-gateway"
+        depends_on:
+            redis:
+                condition: service_healthy
+            nginx:
+                condition: service_started
+        networks:
+            - dooh-net
+
+volumes:
+    mysql_data:
+    redis_data:
+    cms_storage:
+
+networks:
+    dooh-net:
+        driver: bridge
