@@ -19,7 +19,7 @@ class VendorController extends BaseController
 	public function index(Request $request): JsonResponse
 	{
 		$perPage = $request->integer('per_page', $this->getDefaultPerPage(15));
-		$filters = $request->only(['search', 'status', 'user_id']);
+		$filters = $request->only(['search', 'status', 'user_id', 'unlinked']);
 
 		$vendors = $this->vendorService->listVendors($filters, $perPage);
 

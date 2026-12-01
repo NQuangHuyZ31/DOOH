@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { Form } from 'antd';
 import { RemoteSearchSelect } from '@core/components/RemoteSearchSelect';
 import type { VendorItem } from '@modules/Vendor/resources/js/types/vendor';
@@ -14,6 +14,7 @@ export const UserVendorField: React.FC<UserVendorFieldProps> = ({ roles, initial
 	const selectedRole = roles.find((r) => r.id === roleId);
 	const isMediaOwner = selectedRole?.name === 'media_owner';
 
+	const extraParams = useMemo(() => ({ unlinked: 1 }), []);
 	const mapVendor = useCallback((v: VendorItem) => ({ label: `${v.name} (${v.code})`, value: v.id }), []);
 	const initialOption = initialVendor ? { value: initialVendor.id, label: `${initialVendor.name} (${initialVendor.code})` } : null;
 
@@ -22,8 +23,8 @@ export const UserVendorField: React.FC<UserVendorFieldProps> = ({ roles, initial
 	}
 
 	return (
-		<Form.Item name="vendor_id" label="Linked Media Owner / Vendor" tooltip="Associate this user with an existing registered Vendor">
-			<RemoteSearchSelect<VendorItem> placeholder="Search and select Vendor" allowClear endpoint="/vendor" mapOption={mapVendor} initialOption={initialOption} />
+		<Form.Item name="vendor_id" label="Linked Media Owner / Vendor" tooltip="Associate this user with an existing unlinked Vendor">
+			<RemoteSearchSelect<VendorItem> placeholder="Search and select unlinked Vendor" allowClear endpoint="/vendor" extraParams={extraParams} mapOption={mapVendor} initialOption={initialOption} />
 		</Form.Item>
 	);
 };

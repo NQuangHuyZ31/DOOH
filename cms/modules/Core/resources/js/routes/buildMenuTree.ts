@@ -2,18 +2,12 @@ import type { AuthUser } from '../types/auth';
 import { hasRoutePermission } from '../utils/permission';
 import { isMenuVisibleRoute, type AppRoute } from './types';
 
-function normalizeSubMenu(
-	children?: AppRoute[],
-	user?: AuthUser | null,
-): AppRoute[] {
+function normalizeSubMenu(children?: AppRoute[], user?: AuthUser | null): AppRoute[] {
 	if (!children || children.length === 0) return [];
 	return children
 		.filter(isMenuVisibleRoute)
 		.map((child) => {
-			const normalizedChildren = normalizeSubMenu(
-				child.subMenu ?? child.children,
-				user,
-			);
+			const normalizedChildren = normalizeSubMenu(child.subMenu ?? child.children, user);
 			return {
 				...child,
 				label: child.label || child.title,
@@ -23,17 +17,13 @@ function normalizeSubMenu(
 		.filter((child) => {
 			if (user === undefined) return true;
 			const hasDirectAccess = hasRoutePermission(user, child);
-			const hasChildAccess =
-				Array.isArray(child.subMenu) && child.subMenu.length > 0;
+			const hasChildAccess = Array.isArray(child.subMenu) && child.subMenu.length > 0;
 			return hasDirectAccess || hasChildAccess;
 		})
 		.sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
 }
 
-export function buildMenuTree(
-	routes: readonly AppRoute[],
-	user?: AuthUser | null,
-): AppRoute[] {
+export function buildMenuTree(routes: readonly AppRoute[], user?: AuthUser | null): AppRoute[] {
 	const menuOnly = routes.filter(isMenuVisibleRoute);
 
 	const itemMap = new Map<string, AppRoute>();
@@ -48,11 +38,7 @@ export function buildMenuTree(
 	}
 
 	for (const node of itemMap.values()) {
-		if (
-			node.parentPath &&
-			node.parentPath !== node.path &&
-			itemMap.has(node.parentPath)
-		) {
+		if (node.parentPath && node.parentPath !== node.path && itemMap.has(node.parentPath)) {
 			const parent = itemMap.get(node.parentPath)!;
 			parent.subMenu = parent.subMenu ?? [];
 			if (!parent.subMenu.some((c) => c.path === node.path)) {
@@ -70,8 +56,7 @@ export function buildMenuTree(
 				const filteredSubMenu = root.subMenu.filter((child) => {
 					if (user === undefined) return true;
 					const hasDirectAccess = hasRoutePermission(user, child);
-					const hasChildAccess =
-						Array.isArray(child.subMenu) && child.subMenu.length > 0;
+					const hasChildAccess = Array.isArray(child.subMenu) && child.subMenu.length > 0;
 					return hasDirectAccess || hasChildAccess;
 				});
 				return {
@@ -84,8 +69,7 @@ export function buildMenuTree(
 		.filter((root) => {
 			if (user === undefined) return true;
 			const hasDirectAccess = hasRoutePermission(user, root);
-			const hasChildAccess =
-				Array.isArray(root.subMenu) && root.subMenu.length > 0;
+			const hasChildAccess = Array.isArray(root.subMenu) && root.subMenu.length > 0;
 			return hasDirectAccess || hasChildAccess;
 		})
 		.sort((a, b) => (a.order ?? 100) - (b.order ?? 100));

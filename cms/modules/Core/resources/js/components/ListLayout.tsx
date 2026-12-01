@@ -15,20 +15,8 @@ export interface ListLayoutProps {
 	children: React.ReactNode;
 }
 
-export const ListLayout: React.FC<ListLayoutProps> = ({
-	title,
-	description,
-	extraActions,
-	filters,
-	onFilterChange,
-	filterBar,
-	children,
-}) => {
-	const renderedFilter = filters && filters.length > 0 ? (
-		<DynamicFilterBar filters={filters} onChange={onFilterChange || (() => {})} />
-	) : (
-		filterBar
-	);
+export const ListLayout: React.FC<ListLayoutProps> = ({ title, description, extraActions, filters, onFilterChange, filterBar, children }) => {
+	const renderedFilter = filters && filters.length > 0 ? <DynamicFilterBar filters={filters} onChange={onFilterChange || (() => {})} /> : filterBar;
 
 	return (
 		<Space direction="vertical" size="middle" style={{ width: '100%' }}>
