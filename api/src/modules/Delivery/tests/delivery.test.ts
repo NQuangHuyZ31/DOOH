@@ -143,20 +143,13 @@ describe('Delivery Module - Playlist, Daily Cap & Log Tracking URLs', () => {
 		assert.equal(crossRes.status, 403);
 	});
 
-	it('returns empty playlist with 200 when cache misses and falls back to venue playlist when screen cache absent', async () => {
-		const venuePlaylist: CachedPlaylist = {
-			venue_id: 20,
-			playlist: [{ line_item_id: 201, type: 'image', media_url: 'https://cdn.test/v.jpg', duration: 10 }],
-		};
-		const store = createMemoryStore({ [RedisKeyHelper.playlist(20)]: venuePlaylist });
+	it('returns empty playlist with 200 when screen cache misses and no fallback exists', async () => {
+		const store = createMemoryStore();
 		const service = new DeliveryService({
 			store,
+			fallback: {},
 			trackingUrlBuilder: (input) => buildTrackingUrls(input, { appUrl: 'https://api.dooh.test', apiPrefix: '/api/v1', appKey: TEST_APP_KEY }),
 		});
-
-		const venueFallback = await service.getPlaylist({ type: 'screen', screen: { screen_id: 77, venue_id: 20, vendor_id: 1, code: 'S-77', secret_key: 'k', status: 'active' } }, {});
-		assert.equal(venueFallback.ok, true);
-		if (venueFallback.ok) assert.equal(venueFallback.data.slots_count, 1);
 
 		const emptyMiss = await service.getPlaylist({ type: 'screen', screen: { screen_id: 88, venue_id: 99, vendor_id: 1, code: 'S-88', secret_key: 'k', status: 'active' } }, {});
 		assert.equal(emptyMiss.ok, true);

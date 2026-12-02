@@ -67,13 +67,11 @@ class VenueService
     protected function evictVenueAndChildScreens(int|string $venueId, ?Venue $venue): void
     {
         if (!$venue) {
-            PlaylistCacheHelper::evictVenue($venueId);
-
             return;
         }
 
         $screens = $venue->screens()->get(['id', 'code']);
-        PlaylistCacheHelper::evictTargets([$venueId], $screens->pluck('id')->all(), $screens->pluck('code')->all());
+        PlaylistCacheHelper::evictTargets([], $screens->pluck('id')->all(), $screens->pluck('code')->all());
     }
 
     public function generateUniqueCode(?string $city, string $name): string

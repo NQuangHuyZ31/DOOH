@@ -20,11 +20,6 @@ class PlaylistCacheHelper
 		}
 	}
 
-	public static function evictVenue(int|string $venueId): void
-	{
-		self::evictKeys(["playlist:venue:{$venueId}"]);
-	}
-
 	public static function evictVendorAuth(?string $apiKeyHash): void
 	{
 		if (!empty($apiKeyHash)) {
@@ -35,9 +30,6 @@ class PlaylistCacheHelper
 	public static function evictTargets(array $venueIds = [], array $screenIds = [], array $screenCodes = [], array $vendorHashes = []): void
 	{
 		$keys = [];
-		foreach (array_filter($venueIds) as $id) {
-			$keys[] = "playlist:venue:{$id}";
-		}
 		foreach (array_filter($screenIds) as $id) {
 			$keys[] = "playlist:screen:{$id}";
 		}
