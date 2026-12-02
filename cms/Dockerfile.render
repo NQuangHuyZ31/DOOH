@@ -54,6 +54,7 @@ WORKDIR /var/www/html
 COPY . .
 COPY --from=frontend /app/public/modules ./public/modules
 COPY --from=frontend /app/public/mix-manifest.json ./public/mix-manifest.json
+COPY --from=frontend /app/public/entrypoints.json ./public/entrypoints.json
 
 RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
 	&& composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader \
