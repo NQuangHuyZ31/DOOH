@@ -34,6 +34,13 @@ class DynamicRouteResovle
                     });
                 });
         }
+
+        // Public Route
+        Route::get('/health', function () {
+            return response()->json([
+                'status' => 'ok',
+            ]);
+        })->name('health');
     }
 
     protected static function dispatch(
