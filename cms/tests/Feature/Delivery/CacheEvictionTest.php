@@ -144,17 +144,15 @@ class CacheEvictionTest extends TestCase
 		]);
 
 		$this->assertContains("playlist:screen:{$screenA->id}", $this->evictedKeys);
-		$this->assertContains("playlist:venue:{$venue->id}", $this->evictedKeys);
 		$this->assertNotContains("playlist:screen:{$screenB->id}", $this->evictedKeys);
 
-		// Approving the creative dispatches CreativeChanged -> evicts only Screen A & Venue, NOT Screen B
+		// Approving the creative dispatches CreativeChanged -> evicts only Screen A, NOT Screen B
 		$this->evictedKeys = [];
 		/** @var CreativeService $creativeService */
 		$creativeService = app(CreativeService::class);
 		$creativeService->reviewCreative($creative->id, 'approved');
 
 		$this->assertContains("playlist:screen:{$screenA->id}", $this->evictedKeys);
-		$this->assertContains("playlist:venue:{$venue->id}", $this->evictedKeys);
 		$this->assertNotContains("playlist:screen:{$screenB->id}", $this->evictedKeys);
 	}
 }

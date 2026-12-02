@@ -83,7 +83,7 @@ export class DeliveryService {
 		};
 	}
 
-	private async resolveTarget(auth: AuthContext, query: { screenCode?: string | null }): Promise<{ ok: true; screenId?: number; venueId: number } | { ok: false; code: number; message: string }> {
+	private async resolveTarget(auth: AuthContext, query: { screenCode?: string | null }): Promise<{ ok: true; screenId: number; venueId: number } | { ok: false; code: number; message: string }> {
 		if (auth.type === 'screen') {
 			return { ok: true, screenId: auth.screen.screen_id, venueId: auth.screen.venue_id };
 		}
@@ -109,18 +109,14 @@ export class DeliveryService {
 		return { ok: false, code: 400, message: 'Missing required screen_code parameter' };
 	}
 
-	private async readPlaylist(screenId: number | undefined, venueId: number): Promise<CachedPlaylist | null> {
-		if (screenId) {
-			const byScreen = await readCacheJson<CachedPlaylist>(this.store, RedisKeyHelper.playlistScreen(screenId));
-			if (byScreen) return byScreen;
-		}
-		const byVenue = await readCacheJson<CachedPlaylist>(this.store, RedisKeyHelper.playlist(venueId));
-		if (byVenue) return byVenue;
+	private async readPlaylist(screenId: number, venueId: number): Promise<CachedPlaylist | null> {
+		const cacheKey = RedisKeyHelper.playlistScreen(screenId);
+		const cached = await readCacheJson<CachedPlaylist>(this.store, cacheKey);
+		if (cached) return cached;
 
 		if (!this.fallback.fetchPlaylist) return null;
 		const fresh = await this.fallback.fetchPlaylist({ screenId, venueId });
 		if (fresh) {
-			const cacheKey = screenId ? RedisKeyHelper.playlistScreen(screenId) : RedisKeyHelper.playlist(venueId);
 			await writeCacheJson(this.store, cacheKey, config.cache.playlistTtlSeconds, fresh);
 		}
 		return fresh;

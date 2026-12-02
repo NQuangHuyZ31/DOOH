@@ -22,10 +22,10 @@ export const VenueOperationsTab: React.FC<VenueOperationsTabProps> = ({ is247, s
 
 			<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
 				<Form.Item name="opening_time" label="Opening Time (Display On)">
-					<TimePicker format="HH:mm" style={{ width: '100%' }} disabled={is247} placeholder="06:00" />
+					<TimePicker format="HH:mm" needConfirm={false} style={{ width: '100%' }} disabled={is247} placeholder="06:00" />
 				</Form.Item>
 				<Form.Item name="closing_time" label="Closing Time (Display Off)">
-					<TimePicker format="HH:mm" style={{ width: '100%' }} disabled={is247} placeholder="23:00" />
+					<TimePicker format="HH:mm" needConfirm={false} style={{ width: '100%' }} disabled={is247} placeholder="23:00" />
 				</Form.Item>
 			</div>
 

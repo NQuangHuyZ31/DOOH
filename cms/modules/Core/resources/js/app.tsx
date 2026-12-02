@@ -1,10 +1,14 @@
 import React from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { ConfigProvider } from 'antd';
+import dayjs from 'dayjs';
+import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { Provider } from 'react-redux';
 import { doohTheme } from './configs/theme';
 import { store } from './store/store';
 import { AppRouter } from './routes/AppRouter';
+
+dayjs.extend(customParseFormat);
 
 const App: React.FC = () => (
 	<Provider store={store}>
