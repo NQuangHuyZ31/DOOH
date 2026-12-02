@@ -14,7 +14,7 @@ export interface VenueItem {
 	opening_time?: string;
 	closing_time?: string;
 	is_24_7?: boolean;
-	daily_traffic?: number;
+	daily_traffic?: number | null;
 	contact_name?: string;
 	contact_phone?: string;
 	status: 'active' | 'inactive' | 'maintenance';

@@ -68,8 +68,8 @@ export const getLineItemColumns = ({ onEdit, onDelete }: LineItemColumnActions) 
 		width: 160,
 		render: (_: unknown, record: LineItem) => (
 			<div style={{ fontSize: 12 }}>
-				<div>Daily: <strong>{record.daily_impression_cap.toLocaleString()}</strong></div>
-				<div>Total: {record.target_impressions.toLocaleString()}</div>
+				<div>Daily: <strong>{record.daily_impression_cap != null ? record.daily_impression_cap.toLocaleString() : 'Unlimited'}</strong></div>
+				<div>Total: {record.target_impressions != null ? record.target_impressions.toLocaleString() : 'Unlimited'}</div>
 			</div>
 		),
 	},
