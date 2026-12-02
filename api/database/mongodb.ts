@@ -8,9 +8,10 @@ let dnsFallbackApplied = false;
 
 const connectClient = async (): Promise<MongoClient> => {
 	const client = new MongoClient(config.mongodb.uri, {
-		maxPoolSize: 50,
-		minPoolSize: 5,
-		serverSelectionTimeoutMS: 3000,
+		maxPoolSize: 20,
+		minPoolSize: 1,
+		serverSelectionTimeoutMS: 10000,
+		connectTimeoutMS: 10000,
 	});
 	try {
 		await client.connect();
@@ -54,7 +55,10 @@ export const checkMongoHealth = async (): Promise<boolean> => {
 		const db = await getMongoDb();
 		const res = await db.command({ ping: 1 });
 		return res.ok === 1;
-	} catch {
+	} catch (err: unknown) {
+		if (!config.isTest) {
+			console.error('[MongoDB] Health check failed:', err instanceof Error ? err.message : err);
+		}
 		return false;
 	}
 };
