@@ -3,6 +3,7 @@
 namespace Modules\Core\Providers;
 
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Modules\Core\Support\ModuleRegistry;
 
@@ -33,6 +34,10 @@ class CoreServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if (str_starts_with((string) config('app.url'), 'https://')) {
+            URL::forceScheme('https');
+        }
+
         $corePath = dirname(__DIR__, 2);    // cms/modules/Core
         $modulesPath = dirname(__DIR__, 3); // cms/modules
 
