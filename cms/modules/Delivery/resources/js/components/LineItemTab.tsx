@@ -11,18 +11,32 @@ import type { ScreenItem } from '@modules/Venue/resources/js/types/venue';
 import { getLineItemColumns } from '../configs/lineItemColumns';
 import { getLineItemFilterConfigs } from '../configs/deliveryFilterConfigs';
 import { setLineItemFilters, setLineItemPagination, setLineItemModalOpen, setSelectedLineItem, setPlaylistModalOpen } from '../store/deliverySlice';
-import { fetchLineItems, createLineItem, updateLineItem, deleteLineItem, fetchPlaylistPreview, fetchCampaigns } from '../store/deliveryThunk';
+import { fetchLineItems, createLineItem, updateLineItem, deleteLineItem, fetchPlaylistPreview } from '../store/deliveryThunk';
 import { LineItemFormModal } from './LineItemFormModal';
 import { PlaylistPreviewModal } from './PlaylistPreviewModal';
-import type { LineItem, DeliveryQueryParams } from '../types/delivery';
+import type { CampaignItem, LineItem, DeliveryQueryParams } from '../types/delivery';
 
 export const LineItemTab: React.FC = () => {
 	const dispatch = useAppDispatch();
-	const { lineItems, lineItemPagination, lineItemFilters, loading, submitting, selectedLineItem, lineItemModalOpen, campaigns, playlistPreview, playlistModalOpen } = useAppSelector((state) => state.delivery);
+	const { lineItems, lineItemPagination, lineItemFilters, loading, submitting, selectedLineItem, lineItemModalOpen, playlistPreview, playlistModalOpen } = useAppSelector((state) => state.delivery);
 	const [previewScreenId, setPreviewScreenId] = useState<number | undefined>();
 
-	const campaignOptions = useMemo(() => campaigns.map((c) => ({ label: c.name, value: c.id })), [campaigns]);
-	const filterConfigs = useMemo(() => getLineItemFilterConfigs(campaignOptions), [campaignOptions]);
+	const mapCampaign = useCallback((c: CampaignItem) => ({ label: c.name, value: c.id }), []);
+	const filterConfigs = useMemo(
+		() =>
+			getLineItemFilterConfigs((val, onChange) => (
+				<RemoteSearchSelect<CampaignItem>
+					allowClear
+					placeholder="Filter Campaign"
+					style={{ width: 200 }}
+					endpoint="/delivery/campaign"
+					mapOption={mapCampaign}
+					value={val as number | undefined}
+					onChange={(v) => onChange(v)}
+				/>
+			)),
+		[mapCampaign],
+	);
 
 	const loadData = useCallback(() => {
 		dispatch(fetchLineItems({ ...lineItemFilters, page: lineItemPagination.current || 1, per_page: lineItemPagination.pageSize || 15 }));
@@ -31,11 +45,8 @@ export const LineItemTab: React.FC = () => {
 	useEffect(() => {
 		loadData();
 	}, [loadData]);
-	useEffect(() => {
-		if (campaigns.length === 0) dispatch(fetchCampaigns({ per_page: 100 }));
-	}, [dispatch, campaigns.length]);
 
-	const handleFilterChange = (filters: Record<string, any>) => {
+	const handleFilterChange = (filters: Record<string, unknown>) => {
 		dispatch(setLineItemFilters(filters as DeliveryQueryParams));
 	};
 

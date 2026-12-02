@@ -36,20 +36,22 @@ export const getCampaignFilterConfigs = (): FilterFieldConfig[] => [
 	},
 ];
 
-export const getLineItemFilterConfigs = (campaignOptions: FilterSelectOption[] = []): FilterFieldConfig[] => [
+export const getLineItemFilterConfigs = (renderCampaign?: FilterFieldConfig['render']): FilterFieldConfig[] => [
 	{
 		name: 'search',
 		type: 'search',
 		placeholder: 'Search line item name, code...',
 		width: 240,
 	},
-	{
-		name: 'campaign_id',
-		type: 'select',
-		placeholder: 'Campaign',
-		width: 180,
-		options: campaignOptions,
-	},
+	...(renderCampaign
+		? [
+				{
+					name: 'campaign_id',
+					type: 'custom' as const,
+					render: renderCampaign,
+				},
+			]
+		: []),
 	{
 		name: 'pacing_mode',
 		type: 'select',

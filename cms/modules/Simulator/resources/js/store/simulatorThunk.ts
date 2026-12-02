@@ -1,15 +1,19 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
+import type { PaginatedResponse } from '@core/types/api';
 import { extractErrorMessage } from '@core/utils/error';
 import { simulatorApi } from '../Action/simulatorApi';
 import type { BatchSyncResult, CreateLocalScreenPayload, SimulatorPlaylistData, SimulatorScreenItem } from '../types/simulator';
 
-export const fetchSimulatorScreens = createAsyncThunk<SimulatorScreenItem[], void, { rejectValue: string }>('simulator/fetchScreens', async (_, { rejectWithValue }) => {
-	try {
-		return await simulatorApi.listScreens();
-	} catch (err: unknown) {
-		return rejectWithValue(extractErrorMessage(err, 'Failed to load simulator screens.'));
-	}
-});
+export const fetchSimulatorScreens = createAsyncThunk<PaginatedResponse<SimulatorScreenItem>, { page?: number; per_page?: number; search?: string } | undefined, { rejectValue: string }>(
+	'simulator/fetchScreens',
+	async (params, { rejectWithValue }) => {
+		try {
+			return await simulatorApi.listScreens(params);
+		} catch (err: unknown) {
+			return rejectWithValue(extractErrorMessage(err, 'Failed to load simulator screens.'));
+		}
+	},
+);
 
 export const createLocalSimulatorScreen = createAsyncThunk<SimulatorScreenItem, CreateLocalScreenPayload, { rejectValue: string }>(
 	'simulator/createLocalScreen',

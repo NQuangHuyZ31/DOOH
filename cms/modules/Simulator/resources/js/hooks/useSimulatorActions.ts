@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { message } from 'antd';
+import { useDebounce } from '@core/hooks/useDebounce';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { extractErrorMessage } from '@core/utils/error';
 import { batchSyncSimulatorScreensToCms, createLocalSimulatorScreen, deleteLocalSimulatorScreen, fetchNodeDeliveryPlaylist, fetchSimulatorScreens, syncSimulatorScreenToCms } from '../store/simulatorThunk';
-import { appendBeaconLog, clearBeaconLogs, setSelectedSimulatorScreen } from '../store/simulatorSlice';
+import { appendBeaconLog, clearBeaconLogs, setScreenPagination, setScreenSearch, setSelectedSimulatorScreen } from '../store/simulatorSlice';
 import type { CreateLocalScreenPayload, SimulatorScreenItem } from '../types/simulator';
 
 const makeNow = (): string => new Date().toLocaleTimeString('en-GB', { hour12: false });
@@ -13,13 +14,14 @@ export const useSimulatorActions = () => {
 	const state = useAppSelector((s) => s.simulator);
 	const [createModalOpen, setCreateModalOpen] = useState(false);
 	const [syncTargets, setSyncTargets] = useState<SimulatorScreenItem[]>([]);
+	const debouncedSearch = useDebounce(state.screenSearch.trim(), 350);
 
 	useEffect(() => {
-		dispatch(fetchSimulatorScreens());
-	}, [dispatch]);
+		dispatch(fetchSimulatorScreens({ page: state.screenPagination.current, per_page: state.screenPagination.pageSize, ...(debouncedSearch ? { search: debouncedSearch } : {}) }));
+	}, [dispatch, state.screenPagination.current, state.screenPagination.pageSize, debouncedSearch]);
 
 	const syncedScreens = state.localScreens.filter((s) => s.sync_status === 'synced');
-	const selectedScreen = syncedScreens.find((s) => s.id === state.selectedScreenId) || null;
+	const selectedScreen = syncedScreens.find((s) => s.id === state.selectedScreenId) || (state.selectedScreen?.sync_status === 'synced' ? state.selectedScreen : null);
 
 	const handleFetchNodePlaylist = useCallback(
 		async (target: SimulatorScreenItem | null = selectedScreen) => {
@@ -88,6 +90,9 @@ export const useSimulatorActions = () => {
 		...state,
 		syncedScreens,
 		selectedScreen,
+		search: state.screenSearch,
+		setSearch: (val: string) => dispatch(setScreenSearch(val)),
+		handlePageChange: (current: number, pageSize: number) => dispatch(setScreenPagination({ current, pageSize })),
 		createModalOpen,
 		setCreateModalOpen,
 		syncTargets,

@@ -42,34 +42,30 @@ const COLUMNS: ColumnsType<CreativeItem> = [
 ];
 
 export const CreativeLibraryModal: React.FC<CreativeLibraryModalProps> = ({ open, alreadyAttachedIds = [], targetOrientation, onCancel, onConfirm }) => {
-	const [items, setItems] = useState<CreativeItem[]>([]);
-	const [loading, setLoading] = useState(false);
-	const [page, setPage] = useState(1);
-	const [total, setTotal] = useState(0);
-	const [search, setSearch] = useState('');
-	const [typeFilter, setTypeFilter] = useState<string | undefined>();
+	const [list, setList] = useState<{ items: CreativeItem[]; loading: boolean; total: number }>({ items: [], loading: false, total: 0 });
+	const [query, setQuery] = useState<{ page: number; search: string; type?: string }>({ page: 1, search: '' });
 	const [selectedKeys, setSelectedKeys] = useState<React.Key[]>([]);
 	const selectedMapRef = useRef<Map<number, CreativeItem>>(new Map());
-	const debouncedSearch = useDebounce(search.trim(), 350);
+	const debouncedSearch = useDebounce(query.search.trim(), 350);
 
 	useEffect(() => {
 		if (open) {
-			setPage(1);
+			setQuery((prev) => ({ ...prev, page: 1 }));
 			setSelectedKeys(alreadyAttachedIds);
 		}
 	}, [open, alreadyAttachedIds]);
 
 	useEffect(() => {
-		setPage(1);
-	}, [debouncedSearch, typeFilter, targetOrientation]);
+		setQuery((prev) => ({ ...prev, page: 1 }));
+	}, [debouncedSearch, query.type, targetOrientation]);
 
 	useEffect(() => {
 		if (!open) return;
 		let cancelled = false;
-		setLoading(true);
-		const params: Record<string, unknown> = { status: 'approved', page, per_page: PAGE_SIZE };
+		setList((prev) => ({ ...prev, loading: true }));
+		const params: Record<string, unknown> = { status: 'approved', page: query.page, per_page: PAGE_SIZE };
 		if (debouncedSearch) params.search = debouncedSearch;
-		if (typeFilter) params.type = typeFilter;
+		if (query.type) params.type = query.type;
 		if (targetOrientation && targetOrientation !== 'custom') params.orientation = targetOrientation;
 
 		http.get<PaginatedResponse<CreativeItem>>('/creative', { params })
@@ -77,17 +73,13 @@ export const CreativeLibraryModal: React.FC<CreativeLibraryModalProps> = ({ open
 				if (cancelled) return;
 				const rows = res.data?.data || [];
 				rows.forEach((c) => selectedMapRef.current.set(c.id, c));
-				setItems(rows);
-				setTotal(res.data?.pagination?.total ?? rows.length);
+				setList({ items: rows, loading: false, total: res.data?.pagination?.total ?? rows.length });
 			})
 			.catch(() => {
-				if (!cancelled) setItems([]);
-			})
-			.finally(() => {
-				if (!cancelled) setLoading(false);
+				if (!cancelled) setList((prev) => ({ ...prev, items: [], loading: false }));
 			});
 		return () => { cancelled = true; };
-	}, [open, page, debouncedSearch, typeFilter, targetOrientation]);
+	}, [open, query.page, debouncedSearch, query.type, targetOrientation]);
 
 	const handleOk = () => {
 		const chosen = selectedKeys
@@ -112,14 +104,14 @@ export const CreativeLibraryModal: React.FC<CreativeLibraryModalProps> = ({ open
 			]}
 		>
 			<Space style={{ marginBottom: 16, width: '100%', justifyContent: 'space-between' }}>
-				<Input placeholder="Search creative by name or code..." prefix={<SearchOutlined />} value={search} onChange={(e) => setSearch(e.target.value)} allowClear style={{ width: 320 }} />
+				<Input placeholder="Search creative by name or code..." prefix={<SearchOutlined />} value={query.search} onChange={(e) => setQuery((p) => ({ ...p, search: e.target.value }))} allowClear style={{ width: 320 }} />
 				<Space>
 					{targetOrientation && <Tag color="geekblue">{`Orientation Locked: ${targetOrientation.toUpperCase()}`}</Tag>}
 					<Select
 						placeholder="Filter by Type"
 						allowClear
-						value={typeFilter}
-						onChange={setTypeFilter}
+						value={query.type}
+						onChange={(type) => setQuery((p) => ({ ...p, type }))}
 						style={{ width: 140 }}
 						options={[{ label: 'All Types', value: '' }, { label: 'Video', value: 'video' }, { label: 'Image', value: 'image' }, { label: 'HTML5', value: 'html5' }, { label: 'VAST', value: 'vast' }]}
 					/>
@@ -129,9 +121,9 @@ export const CreativeLibraryModal: React.FC<CreativeLibraryModalProps> = ({ open
 				rowKey="id"
 				size="small"
 				columns={COLUMNS}
-				dataSource={items}
-				loading={loading}
-				pagination={{ current: page, pageSize: PAGE_SIZE, total, showSizeChanger: false, onChange: (p) => setPage(p) }}
+				dataSource={list.items}
+				loading={list.loading}
+				pagination={{ current: query.page, pageSize: PAGE_SIZE, total: list.total, showSizeChanger: false, onChange: (page) => setQuery((p) => ({ ...p, page })) }}
 				rowSelection={{ selectedRowKeys: selectedKeys, preserveSelectedRowKeys: true, onChange: (keys) => setSelectedKeys(keys) }}
 				scroll={{ y: 340 }}
 			/>

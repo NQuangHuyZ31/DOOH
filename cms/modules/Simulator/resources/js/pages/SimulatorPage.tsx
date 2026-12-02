@@ -31,10 +31,14 @@ export const SimulatorPage: React.FC = () => {
 			/>
 			<PartnerScreenList
 				screens={sim.localScreens}
+				pagination={sim.screenPagination}
+				search={sim.search}
 				selectedScreenId={sim.selectedScreenId}
 				syncingScreenId={sim.syncingScreenId}
 				batchSyncing={sim.batchSyncing}
 				loading={sim.loadingScreens}
+				onSearchChange={sim.setSearch}
+				onPageChange={sim.handlePageChange}
 				onSyncToCms={(screen) => sim.setSyncTargets([screen])}
 				onBatchSyncAll={(unsynced) => sim.setSyncTargets(unsynced)}
 				onLoadPlayer={sim.handleLoadScreen}

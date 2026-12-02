@@ -1,43 +1,51 @@
 import React from 'react';
-import { Button, Card, Empty, List, Popconfirm, Space, Tag, Typography } from 'antd';
+import { Button, Card, Empty, Input, List, Popconfirm, Space, Tag, Typography } from 'antd';
 import { DeleteOutlined, PlayCircleOutlined, SyncOutlined } from '@ant-design/icons';
 import type { SimulatorScreenItem } from '../types/simulator';
 
 interface PartnerScreenListProps {
 	screens: SimulatorScreenItem[];
+	pagination: { current: number; pageSize: number; total: number };
+	search: string;
 	selectedScreenId: number | null;
 	syncingScreenId: number | null;
 	batchSyncing: boolean;
 	loading: boolean;
+	onSearchChange: (val: string) => void;
+	onPageChange: (page: number, pageSize: number) => void;
 	onSyncToCms: (screen: SimulatorScreenItem) => void;
 	onBatchSyncAll: (unsynced: SimulatorScreenItem[]) => void;
 	onLoadPlayer: (screen: SimulatorScreenItem) => void;
 	onDelete: (id: number) => void;
 }
 
-export const PartnerScreenList: React.FC<PartnerScreenListProps> = ({ screens, selectedScreenId, syncingScreenId, batchSyncing, loading, onSyncToCms, onBatchSyncAll, onLoadPlayer, onDelete }) => {
+export const PartnerScreenList: React.FC<PartnerScreenListProps> = ({ screens, pagination, search, selectedScreenId, syncingScreenId, batchSyncing, loading, onSearchChange, onPageChange, onSyncToCms, onBatchSyncAll, onLoadPlayer, onDelete }) => {
 	const unsyncedScreens = screens.filter((s) => s.sync_status !== 'synced');
 
 	return (
 		<Card
 			size="small"
-			title={`Partner Screen Inventory (${screens.length})`}
-			loading={loading}
+			title={`Partner Screen Inventory (${pagination.total})`}
 			extra={
-				unsyncedScreens.length > 0 && (
-					<Button size="small" type="primary" icon={<SyncOutlined />} loading={batchSyncing} onClick={() => onBatchSyncAll(unsyncedScreens)}>
-						{`Sync All Unsynced (${unsyncedScreens.length})`}
-					</Button>
-				)
+				<Space size={8}>
+					<Input.Search allowClear size="small" placeholder="Search screen, location, code..." value={search} onChange={(e) => onSearchChange(e.target.value)} style={{ width: 240 }} />
+					{unsyncedScreens.length > 0 && (
+						<Button size="small" type="primary" icon={<SyncOutlined />} loading={batchSyncing} onClick={() => onBatchSyncAll(unsyncedScreens)}>
+							{`Sync All Unsynced (${unsyncedScreens.length})`}
+						</Button>
+					)}
+				</Space>
 			}
-			styles={{ body: { padding: 8, maxHeight: 220, overflowY: 'auto' } }}
+			styles={{ body: { padding: 8 } }}
 		>
-			{screens.length === 0 ? (
+			{screens.length === 0 && !loading ? (
 				<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description='Click "Add Local Screen" to register a physical screen, then Sync to CMS' />
 			) : (
 				<List
 					size="small"
+					loading={loading}
 					dataSource={screens}
+					pagination={{ current: pagination.current, pageSize: pagination.pageSize, total: pagination.total, size: 'small', hideOnSinglePage: true, onChange: onPageChange }}
 					renderItem={(screen) => {
 						const isSynced = screen.sync_status === 'synced';
 						const isSelected = screen.id === selectedScreenId;

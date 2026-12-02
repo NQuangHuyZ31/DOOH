@@ -18,17 +18,14 @@ import { setScreenFilters, setScreenPagination, setVenueFilters, setVenuePaginat
 import { fetchVenues, fetchScreens, createVenue, updateVenue, deleteVenue, createScreen, updateScreen, deleteScreen } from '../store/venueThunk';
 import type { VenueItem, ScreenItem, VenueQueryParams, ScreenQueryParams } from '../types/venue';
 
+type VenueModalState = { type: 'venue'; item: VenueItem | null } | { type: 'screen'; item: ScreenItem | null } | { type: 'credentials'; screenId: number } | { type: 'map' } | null;
+
 export const VenueListPage: React.FC = () => {
 	const dispatch = useAppDispatch();
 	const { venues, venuePagination, venueFilters, screens, screenPagination, screenFilters, loading, submitting } = useAppSelector((state) => state.venue);
 	const metadata = useAppSelector((state) => state.metadata.data);
 	const [activeTab, setActiveTab] = useState<'screens' | 'venues'>('screens');
-	const [venueModalOpen, setVenueModalOpen] = useState(false);
-	const [screenModalOpen, setScreenModalOpen] = useState(false);
-	const [editingVenue, setEditingVenue] = useState<VenueItem | null>(null);
-	const [editingScreen, setEditingScreen] = useState<ScreenItem | null>(null);
-	const [credentialsScreenId, setCredentialsScreenId] = useState<number | null>(null);
-	const [mapModalOpen, setMapModalOpen] = useState(false);
+	const [modal, setModal] = useState<VenueModalState>(null);
 
 	const loadVenues = useCallback(() => {
 		dispatch(fetchVenues({ ...venueFilters, page: venuePagination.current || 1, per_page: venuePagination.pageSize || 15 }));
@@ -42,14 +39,14 @@ export const VenueListPage: React.FC = () => {
 	useEffect(() => { loadScreens(); }, [loadScreens]);
 
 	const { handleSave: handleSaveVenue, handleDelete: handleDeleteVenue } = useCrudHandlers<VenueItem, Partial<VenueItem>>({
-		entityName: 'Venue', editingItem: editingVenue, createThunk: createVenue, updateThunk: updateVenue, deleteThunk: deleteVenue,
-		onSaved: () => { setVenueModalOpen(false); loadVenues(); },
+		entityName: 'Venue', editingItem: modal?.type === 'venue' ? modal.item : null, createThunk: createVenue, updateThunk: updateVenue, deleteThunk: deleteVenue,
+		onSaved: () => { setModal(null); loadVenues(); },
 	});
 
 	const { handleSave: handleSaveScreen, handleDelete: handleDeleteScreen } = useCrudHandlers<ScreenItem, Partial<ScreenItem>>({
-		entityName: 'Screen', editingItem: editingScreen, createThunk: createScreen, updateThunk: updateScreen, deleteThunk: deleteScreen,
+		entityName: 'Screen', editingItem: modal?.type === 'screen' ? modal.item : null, createThunk: createScreen, updateThunk: updateScreen, deleteThunk: deleteScreen,
 		createSuccessMessage: 'Screen registered successfully.',
-		onSaved: () => { setScreenModalOpen(false); loadScreens(); },
+		onSaved: () => { setModal(null); loadScreens(); },
 	});
 
 	const screenFilterConfigs = useMemo(() => getScreenFilterConfigs({
@@ -65,9 +62,9 @@ export const VenueListPage: React.FC = () => {
 
 	const renderActions = (
 		<Space>
-			<Button icon={<CompassOutlined />} onClick={() => setMapModalOpen(true)}>View on Map</Button>
+			<Button icon={<CompassOutlined />} onClick={() => setModal({ type: 'map' })}>View on Map</Button>
 			<Button icon={<ReloadOutlined />} onClick={() => { loadVenues(); loadScreens(); }}>Refresh</Button>
-			<Button type="primary" icon={<PlusOutlined />} onClick={() => { activeTab === 'screens' ? (setEditingScreen(null), setScreenModalOpen(true)) : (setEditingVenue(null), setVenueModalOpen(true)); }}>
+			<Button type="primary" icon={<PlusOutlined />} onClick={() => setModal({ type: activeTab === 'screens' ? 'screen' : 'venue', item: null })}>
 				{activeTab === 'screens' ? 'Register Screen' : 'Add Venue'}
 			</Button>
 		</Space>
@@ -80,7 +77,7 @@ export const VenueListPage: React.FC = () => {
 			children: (
 				<Space direction="vertical" size="middle" style={{ width: '100%', padding: '12px 0' }}>
 					<DynamicFilterBar filters={screenFilterConfigs} onChange={(f) => dispatch(setScreenFilters(f as ScreenQueryParams))} />
-					<ScreenTable data={screens} loading={loading} pagination={{ ...screenPagination, onChange: (page, pageSize) => dispatch(setScreenPagination({ current: page, pageSize })) }} onEdit={(item) => { setEditingScreen(item); setScreenModalOpen(true); }} onDelete={handleDeleteScreen} onPreview={(item) => message.info(`Launch Simulator for ${item.name} (${item.code})`)} onShowCredentials={(item) => setCredentialsScreenId(item.id)} />
+					<ScreenTable data={screens} loading={loading} pagination={{ ...screenPagination, onChange: (page, pageSize) => dispatch(setScreenPagination({ current: page, pageSize })) }} onEdit={(item) => setModal({ type: 'screen', item })} onDelete={handleDeleteScreen} onPreview={(item) => message.info(`Launch Simulator for ${item.name} (${item.code})`)} onShowCredentials={(item) => setModal({ type: 'credentials', screenId: item.id })} />
 				</Space>
 			),
 		},
@@ -90,7 +87,7 @@ export const VenueListPage: React.FC = () => {
 			children: (
 				<Space direction="vertical" size="middle" style={{ width: '100%', padding: '12px 0' }}>
 					<DynamicFilterBar filters={venueFilterConfigs} onChange={(f) => dispatch(setVenueFilters(f as VenueQueryParams))} />
-					<VenueTable data={venues} loading={loading} pagination={{ ...venuePagination, onChange: (page, pageSize) => dispatch(setVenuePagination({ current: page, pageSize })) }} onEdit={(item) => { setEditingVenue(item); setVenueModalOpen(true); }} onDelete={handleDeleteVenue} />
+					<VenueTable data={venues} loading={loading} pagination={{ ...venuePagination, onChange: (page, pageSize) => dispatch(setVenuePagination({ current: page, pageSize })) }} onEdit={(item) => setModal({ type: 'venue', item })} onDelete={handleDeleteVenue} />
 				</Space>
 			),
 		},
@@ -100,10 +97,10 @@ export const VenueListPage: React.FC = () => {
 		<ListLayout title="DOOH Screen & Venue Hub" description="Manage physical locations, screen display specs, Edge Player credentials and telemetry" extraActions={renderActions}>
 			<VenueStatsBar venues={venues} screens={screens} />
 			<Tabs activeKey={activeTab} onChange={(k) => setActiveTab(k as 'screens' | 'venues')} items={tabItems} />
-			<VenueFormModal open={venueModalOpen} initialValues={editingVenue} loading={submitting} onCancel={() => setVenueModalOpen(false)} onSubmit={handleSaveVenue} />
-			<ScreenFormModal open={screenModalOpen} venues={venues} initialValues={editingScreen} loading={submitting} onCancel={() => setScreenModalOpen(false)} onSubmit={handleSaveScreen} />
-			<ScreenCredentialsModal open={credentialsScreenId !== null} screenId={credentialsScreenId} onClose={() => setCredentialsScreenId(null)} />
-			<VenueMapModal open={mapModalOpen} venues={venues} onCancel={() => setMapModalOpen(false)} />
+			<VenueFormModal open={modal?.type === 'venue'} initialValues={modal?.type === 'venue' ? modal.item : null} loading={submitting} onCancel={() => setModal(null)} onSubmit={handleSaveVenue} />
+			<ScreenFormModal open={modal?.type === 'screen'} venues={venues} initialValues={modal?.type === 'screen' ? modal.item : null} loading={submitting} onCancel={() => setModal(null)} onSubmit={handleSaveScreen} />
+			<ScreenCredentialsModal open={modal?.type === 'credentials'} screenId={modal?.type === 'credentials' ? modal.screenId : null} onClose={() => setModal(null)} />
+			<VenueMapModal open={modal?.type === 'map'} venues={venues} onCancel={() => setModal(null)} />
 		</ListLayout>
 	);
 };
