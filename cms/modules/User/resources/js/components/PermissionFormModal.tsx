@@ -12,13 +12,7 @@ export interface PermissionFormModalProps {
 	onSubmit: (values: PermissionFormData) => Promise<void>;
 }
 
-export const PermissionFormModal: React.FC<PermissionFormModalProps> = ({
-	open,
-	editingPermission,
-	submitting,
-	onCancel,
-	onSubmit,
-}) => {
+export const PermissionFormModal: React.FC<PermissionFormModalProps> = ({ open, editingPermission, submitting, onCancel, onSubmit }) => {
 	const [form] = Form.useForm();
 	const metadata = useAppSelector((state) => state.metadata.data);
 	const selectedModule = Form.useWatch('module', form);
@@ -29,7 +23,10 @@ export const PermissionFormModal: React.FC<PermissionFormModalProps> = ({
 	// Auto-format slug: ${module}.${action} when creating
 	useEffect(() => {
 		if (!editingPermission && selectedModule) {
-			const cleanAction = (actionKey || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+			const cleanAction = (actionKey || '')
+				.trim()
+				.toLowerCase()
+				.replace(/[^a-z0-9_-]/g, '');
 			form.setFieldsValue({ name: cleanAction ? `${selectedModule}.${cleanAction}` : '' });
 		}
 	}, [selectedModule, actionKey, editingPermission, form]);
@@ -61,14 +58,7 @@ export const PermissionFormModal: React.FC<PermissionFormModalProps> = ({
 	};
 
 	return (
-		<Modal
-			open={open}
-			title={editingPermission ? `Edit Permission: ${editingPermission.name}` : 'Create New Permission'}
-			confirmLoading={submitting}
-			onOk={handleOk}
-			onCancel={onCancel}
-			destroyOnClose
-		>
+		<Modal open={open} title={editingPermission ? `Edit Permission: ${editingPermission.name}` : 'Create New Permission'} confirmLoading={submitting} onOk={handleOk} onCancel={onCancel} destroyOnHidden>
 			<Form form={form} layout="vertical" preserve={false}>
 				<Form.Item name="module" label="Target Module" rules={[{ required: true, message: 'Please select a module' }]}>
 					<Select placeholder="Select module" options={moduleOptions} disabled={Boolean(editingPermission)} />
@@ -98,12 +88,7 @@ export const PermissionFormModal: React.FC<PermissionFormModalProps> = ({
 						{ pattern: /^[a-z0-9_-]+\.[a-z0-9_-]+$/, message: 'Must match module.action format' },
 					]}
 				>
-					<Input
-						placeholder="Auto-generated e.g. venue.export"
-						disabled
-						prefix={<KeyOutlined style={{ color: '#1890ff' }} />}
-						style={{ backgroundColor: '#f9f9f9', color: '#1890ff', fontWeight: 600 }}
-					/>
+					<Input placeholder="Auto-generated e.g. venue.export" disabled prefix={<KeyOutlined style={{ color: '#1890ff' }} />} style={{ backgroundColor: '#f9f9f9', color: '#1890ff', fontWeight: 600 }} />
 				</Form.Item>
 
 				<Form.Item

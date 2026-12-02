@@ -1,49 +1,36 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { Form, Input, InputNumber, Select, DatePicker, Row, Col } from 'antd';
-import type { FormInstance } from 'antd';
-import type { VenueItem, ScreenItem } from '@modules/Venue/resources/js/types/venue';
+import { RemoteSearchSelect, type RemoteOption } from '@core/components/RemoteSearchSelect';
+import type { ScreenItem } from '@modules/Venue/resources/js/types/venue';
 import type { CampaignItem } from '../types/delivery';
 import { LINE_ITEM_STATUS_OPTIONS, PACING_MODE_OPTIONS } from '../configs/deliveryFilterConfigs';
 
 interface LineItemFormFieldsProps {
-	form: FormInstance;
-	campaigns: CampaignItem[];
-	venues: VenueItem[];
-	screens: ScreenItem[];
 	currentOrientation: string;
 	orientationOptions: Array<{ label: string; value: string }>;
+	initialCampaignOption?: RemoteOption | null;
+	initialScreenOptions?: RemoteOption[];
 	onOrientationChange: (val: string) => void;
+	onScreensLoaded?: (items: ScreenItem[]) => void;
 }
 
-export const LineItemFormFields: React.FC<LineItemFormFieldsProps> = ({ campaigns, venues, screens, currentOrientation, orientationOptions, onOrientationChange }) => {
-	const campaignOptions = useMemo(() => campaigns.map((c) => ({ label: `${c.name} (${c.code})`, value: c.id })), [campaigns]);
-
-	const screenGroupOptions = useMemo(() => {
-		const byVenue: Record<number, { venueName: string; screens: ScreenItem[] }> = {};
-		venues.forEach((v) => { byVenue[v.id] = { venueName: v.name, screens: [] }; });
-		screens.forEach((s) => {
-			if (!byVenue[s.venue_id]) {
-				const v = venues.find((x) => x.id === s.venue_id);
-				byVenue[s.venue_id] = { venueName: v ? v.name : `Venue #${s.venue_id}`, screens: [] };
-			}
-			byVenue[s.venue_id].screens.push(s);
-		});
-		return Object.values(byVenue).filter((g) => g.screens.length > 0).map((g) => ({
-			label: g.venueName,
-			options: g.screens.map((s) => ({
-				label: `${s.name} (${s.resolution_width}×${s.resolution_height} - ${s.orientation.toUpperCase()})`,
-				value: s.id,
-				disabled: currentOrientation !== 'custom' && s.orientation !== currentOrientation && s.orientation !== 'custom',
-			})),
-		}));
-	}, [venues, screens, currentOrientation]);
+export const LineItemFormFields: React.FC<LineItemFormFieldsProps> = ({ currentOrientation, orientationOptions, initialCampaignOption = null, initialScreenOptions = [], onOrientationChange, onScreensLoaded }) => {
+	const mapCampaign = useCallback((c: CampaignItem) => ({ label: `${c.name} (${c.code})`, value: c.id }), []);
+	const mapScreen = useCallback(
+		(s: ScreenItem) => ({
+			label: `${s.name}${s.venue?.name ? ` — ${s.venue.name}` : ''} (${s.resolution_width}×${s.resolution_height} - ${s.orientation.toUpperCase()})`,
+			value: s.id,
+		}),
+		[],
+	);
+	const screenParams = useMemo(() => (currentOrientation !== 'custom' ? { orientation: currentOrientation } : undefined), [currentOrientation]);
 
 	return (
 		<>
 			<Row gutter={16}>
 				<Col span={7}>
 					<Form.Item name="campaign_id" label="Campaign" rules={[{ required: true, message: 'Please select a campaign' }]}>
-						<Select placeholder="Select Campaign" options={campaignOptions} showSearch filterOption={(i, o) => (o?.label ?? '').toLowerCase().includes(i.toLowerCase())} />
+						<RemoteSearchSelect<CampaignItem> placeholder="Search and select Campaign" endpoint="/delivery/campaign" mapOption={mapCampaign} initialOption={initialCampaignOption} />
 					</Form.Item>
 				</Col>
 				<Col span={7}>
@@ -79,13 +66,13 @@ export const LineItemFormFields: React.FC<LineItemFormFieldsProps> = ({ campaign
 					</Form.Item>
 				</Col>
 				<Col span={4}>
-					<Form.Item name="daily_impression_cap" label="Daily Cap (imps)" rules={[{ required: true }]}>
-						<InputNumber min={1} step={500} style={{ width: '100%' }} />
+					<Form.Item name="daily_impression_cap" label="Daily Cap (imps)">
+						<InputNumber min={1} step={500} placeholder="Unlimited" style={{ width: '100%' }} />
 					</Form.Item>
 				</Col>
 				<Col span={4}>
-					<Form.Item name="target_impressions" label="Total Cap (Lifetime)" rules={[{ required: true }]}>
-						<InputNumber min={1} step={1000} style={{ width: '100%' }} />
+					<Form.Item name="target_impressions" label="Total Cap (Lifetime)">
+						<InputNumber min={1} step={1000} placeholder="Unlimited" style={{ width: '100%' }} />
 					</Form.Item>
 				</Col>
 				<Col span={4}>
@@ -94,8 +81,18 @@ export const LineItemFormFields: React.FC<LineItemFormFieldsProps> = ({ campaign
 					</Form.Item>
 				</Col>
 			</Row>
-			<Form.Item name="screen_ids" label="Target Screens (Grouped by Venue - Incompatible screens disabled)" rules={[{ required: true, message: 'Please select target screens' }]}>
-				<Select mode="multiple" placeholder="Select Target Screens" allowClear options={screenGroupOptions} maxTagCount="responsive" />
+			<Form.Item name="screen_ids" label="Target Screens (Filtered by Orientation)" rules={[{ required: true, message: 'Please select target screens' }]}>
+				<RemoteSearchSelect<ScreenItem>
+					mode="multiple"
+					placeholder="Search and select Target Screens"
+					allowClear
+					maxTagCount="responsive"
+					endpoint="/venue/screen"
+					extraParams={screenParams}
+					mapOption={mapScreen}
+					initialOptions={initialScreenOptions}
+					onItemsLoaded={onScreensLoaded}
+				/>
 			</Form.Item>
 		</>
 	);

@@ -2,6 +2,7 @@
 
 namespace Modules\Creative\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -63,5 +64,19 @@ class Creative extends Model
 	public function approver(): BelongsTo
 	{
 		return $this->belongsTo(User::class, 'approved_by');
+	}
+
+	public function filterOrientation(Builder $query, mixed $value): void
+	{
+		$w = 'COALESCE(NULLIF(width, 0), 1920)';
+		$h = 'COALESCE(NULLIF(height, 0), 1080)';
+
+		match (strtolower(trim((string) $value))) {
+			'square' => $query->whereRaw("{$w} >= {$h} * 0.92 AND {$h} >= {$w} * 0.92"),
+			'ribbon' => $query->whereRaw("{$w} >= {$h} * 2.8"),
+			'landscape' => $query->whereRaw("{$h} < {$w} * 0.92 AND {$w} < {$h} * 2.8"),
+			'portrait' => $query->whereRaw("{$w} < {$h} * 0.92"),
+			default => null,
+		};
 	}
 }

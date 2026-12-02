@@ -105,7 +105,7 @@ export const VenueMapModal: React.FC<VenueMapModalProps> = ({ open, venues, onCa
 			afterOpenChange={(isOpen) => setModalReady(isOpen)}
 			footer={null}
 			width={1000}
-			destroyOnClose
+			destroyOnHidden
 		>
 			<style>{`
 				.leaflet-pane, .leaflet-tile, .leaflet-marker-icon, .leaflet-marker-shadow,

@@ -432,4 +432,19 @@ class CreativeApiTest extends TestCase
 			->assertJsonPath('data.duration_seconds', 10)
 			->assertJsonPath('data.aspect_ratio', '16:9');
 	}
+
+	public function test_list_creatives_filters_by_orientation(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$landscape = Creative::create(['code' => 'CR-ORI-L', 'name' => 'Landscape Ad', 'type' => 'image', 'status' => 'approved', 'media_url' => 'https://example.com/l.jpg', 'width' => 1920, 'height' => 1080]);
+		$portrait = Creative::create(['code' => 'CR-ORI-P', 'name' => 'Portrait Ad', 'type' => 'image', 'status' => 'approved', 'media_url' => 'https://example.com/p.jpg', 'width' => 1080, 'height' => 1920]);
+		$square = Creative::create(['code' => 'CR-ORI-S', 'name' => 'Square Ad', 'type' => 'image', 'status' => 'approved', 'media_url' => 'https://example.com/s.jpg', 'width' => 1080, 'height' => 1080]);
+		$ribbon = Creative::create(['code' => 'CR-ORI-R', 'name' => 'Ribbon Ad', 'type' => 'image', 'status' => 'approved', 'media_url' => 'https://example.com/r.jpg', 'width' => 3840, 'height' => 1080]);
+
+		$this->getJson('/admin/api/creative?orientation=landscape')->assertStatus(200)->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $landscape->id);
+		$this->getJson('/admin/api/creative?orientation=portrait')->assertStatus(200)->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $portrait->id);
+		$this->getJson('/admin/api/creative?orientation=square')->assertStatus(200)->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $square->id);
+		$this->getJson('/admin/api/creative?orientation=ribbon')->assertStatus(200)->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $ribbon->id);
+	}
 }

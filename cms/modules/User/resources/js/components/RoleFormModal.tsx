@@ -53,7 +53,7 @@ export const RoleFormModal: React.FC<RoleFormModalProps> = ({ open, editingRole,
 	};
 
 	return (
-		<Modal open={open} title={editingRole ? `Edit Role: ${editingRole.display_name}` : 'Create New Role'} confirmLoading={submitting} onOk={handleOk} onCancel={onCancel} destroyOnClose>
+		<Modal open={open} title={editingRole ? `Edit Role: ${editingRole.display_name}` : 'Create New Role'} confirmLoading={submitting} onOk={handleOk} onCancel={onCancel} destroyOnHidden>
 			<Form form={form} layout="vertical" preserve={false}>
 				{isSuperAdmin && <Alert type="info" showIcon message="Super Admin Role" description="Super admin has unrestricted access to all modules and bypasses permission checks." style={{ marginBottom: 16 }} />}
 

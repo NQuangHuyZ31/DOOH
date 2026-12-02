@@ -27,7 +27,7 @@ export const DynamicFilterBar: React.FC<DynamicFilterBarProps> = ({ filters, onC
 	const debouncedOnChange = useDebouncedCallback(onChange, debounceDelay);
 
 	const handleFieldChange = useCallback(
-		(name: string, val: any, isDebounced: boolean = false) => {
+		(name: string, val: unknown, isDebounced: boolean = false) => {
 			setValues((prev) => {
 				const next = { ...prev, [name]: val };
 				if (isDebounced) {
@@ -42,7 +42,7 @@ export const DynamicFilterBar: React.FC<DynamicFilterBarProps> = ({ filters, onC
 	);
 
 	const handleReset = useCallback(() => {
-		const empty: Record<string, any> = {};
+		const empty: Record<string, unknown> = {};
 		for (const f of filters) {
 			empty[f.name] = f.defaultValue !== undefined ? f.defaultValue : undefined;
 		}

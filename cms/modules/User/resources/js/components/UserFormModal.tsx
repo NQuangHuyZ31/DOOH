@@ -67,7 +67,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ open, editingUser,
 	};
 
 	return (
-		<Modal open={open} title={editingUser ? 'Edit User' : 'Add New User'} confirmLoading={submitting} onOk={handleOk} onCancel={onCancel} destroyOnClose>
+		<Modal open={open} title={editingUser ? 'Edit User' : 'Add New User'} confirmLoading={submitting} onOk={handleOk} onCancel={onCancel} destroyOnHidden>
 			<Form form={form} layout="vertical" preserve={false}>
 				<Form.Item
 					name="name"
