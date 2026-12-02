@@ -13,7 +13,7 @@ export interface FilterFieldConfig {
 	label?: string;
 	placeholder?: string;
 	width?: number | string;
-	defaultValue?: any;
+	defaultValue?: unknown;
 	options?: FilterSelectOption[];
-	render?: (value: any, onChange: (val: any) => void) => ReactNode;
+	render?: (value: unknown, onChange: (val: unknown) => void) => ReactNode;
 }

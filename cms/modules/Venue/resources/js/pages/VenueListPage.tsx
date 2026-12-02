@@ -38,78 +38,36 @@ export const VenueListPage: React.FC = () => {
 		dispatch(fetchScreens({ ...screenFilters, page: screenPagination.current || 1, per_page: screenPagination.pageSize || 15 }));
 	}, [dispatch, screenFilters, screenPagination.current, screenPagination.pageSize]);
 
-	useEffect(() => {
-		loadVenues();
-	}, [loadVenues]);
-	useEffect(() => {
-		loadScreens();
-	}, [loadScreens]);
+	useEffect(() => { loadVenues(); }, [loadVenues]);
+	useEffect(() => { loadScreens(); }, [loadScreens]);
 
 	const { handleSave: handleSaveVenue, handleDelete: handleDeleteVenue } = useCrudHandlers<VenueItem, Partial<VenueItem>>({
-		entityName: 'Venue',
-		editingItem: editingVenue,
-		createThunk: createVenue,
-		updateThunk: updateVenue,
-		deleteThunk: deleteVenue,
-		onSaved: () => {
-			setVenueModalOpen(false);
-			loadVenues();
-		},
+		entityName: 'Venue', editingItem: editingVenue, createThunk: createVenue, updateThunk: updateVenue, deleteThunk: deleteVenue,
+		onSaved: () => { setVenueModalOpen(false); loadVenues(); },
 	});
 
 	const { handleSave: handleSaveScreen, handleDelete: handleDeleteScreen } = useCrudHandlers<ScreenItem, Partial<ScreenItem>>({
-		entityName: 'Screen',
-		editingItem: editingScreen,
-		createThunk: createScreen,
-		updateThunk: updateScreen,
-		deleteThunk: deleteScreen,
+		entityName: 'Screen', editingItem: editingScreen, createThunk: createScreen, updateThunk: updateScreen, deleteThunk: deleteScreen,
 		createSuccessMessage: 'Screen registered successfully.',
-		onSaved: () => {
-			setScreenModalOpen(false);
-			loadScreens();
-		},
+		onSaved: () => { setScreenModalOpen(false); loadScreens(); },
 	});
 
-	const screenFilterConfigs = useMemo(
-		() =>
-			getScreenFilterConfigs({
-				venueOptions: venues.map((v) => ({ label: `${v.name} (${v.code})`, value: v.id })),
-				screenTypeOptions: metadata?.enums?.screen_types,
-				statusOptions: metadata?.statuses?.common || metadata?.statuses?.venue,
-			}),
-		[venues, metadata],
-	);
+	const screenFilterConfigs = useMemo(() => getScreenFilterConfigs({
+		venueOptions: venues.map((v) => ({ label: `${v.name} (${v.code})`, value: v.id })),
+		screenTypeOptions: metadata?.enums?.screen_types,
+		statusOptions: metadata?.statuses?.common || metadata?.statuses?.venue,
+	}), [venues, metadata]);
 
-	const venueFilterConfigs = useMemo(
-		() =>
-			getVenueFilterConfigs({
-				venueTypeOptions: metadata?.enums?.venue_types,
-				statusOptions: metadata?.statuses?.venue,
-			}),
-		[metadata],
-	);
+	const venueFilterConfigs = useMemo(() => getVenueFilterConfigs({
+		venueTypeOptions: metadata?.enums?.venue_types,
+		statusOptions: metadata?.statuses?.venue,
+	}), [metadata]);
 
 	const renderActions = (
 		<Space>
-			<Button icon={<CompassOutlined />} onClick={() => setMapModalOpen(true)}>
-				View on Map
-			</Button>
-			<Button
-				icon={<ReloadOutlined />}
-				onClick={() => {
-					loadVenues();
-					loadScreens();
-				}}
-			>
-				Refresh
-			</Button>
-			<Button
-				type="primary"
-				icon={<PlusOutlined />}
-				onClick={() => {
-					activeTab === 'screens' ? (setEditingScreen(null), setScreenModalOpen(true)) : (setEditingVenue(null), setVenueModalOpen(true));
-				}}
-			>
+			<Button icon={<CompassOutlined />} onClick={() => setMapModalOpen(true)}>View on Map</Button>
+			<Button icon={<ReloadOutlined />} onClick={() => { loadVenues(); loadScreens(); }}>Refresh</Button>
+			<Button type="primary" icon={<PlusOutlined />} onClick={() => { activeTab === 'screens' ? (setEditingScreen(null), setScreenModalOpen(true)) : (setEditingVenue(null), setVenueModalOpen(true)); }}>
 				{activeTab === 'screens' ? 'Register Screen' : 'Add Venue'}
 			</Button>
 		</Space>
@@ -122,18 +80,7 @@ export const VenueListPage: React.FC = () => {
 			children: (
 				<Space direction="vertical" size="middle" style={{ width: '100%', padding: '12px 0' }}>
 					<DynamicFilterBar filters={screenFilterConfigs} onChange={(f) => dispatch(setScreenFilters(f as ScreenQueryParams))} />
-					<ScreenTable
-						data={screens}
-						loading={loading}
-						pagination={{ ...screenPagination, onChange: (page, pageSize) => dispatch(setScreenPagination({ current: page, pageSize })) }}
-						onEdit={(item) => {
-							setEditingScreen(item);
-							setScreenModalOpen(true);
-						}}
-						onDelete={handleDeleteScreen}
-						onPreview={(item) => message.info(`Launch Simulator for ${item.name} (${item.code})`)}
-						onShowCredentials={(item) => setCredentialsScreenId(item.id)}
-					/>
+					<ScreenTable data={screens} loading={loading} pagination={{ ...screenPagination, onChange: (page, pageSize) => dispatch(setScreenPagination({ current: page, pageSize })) }} onEdit={(item) => { setEditingScreen(item); setScreenModalOpen(true); }} onDelete={handleDeleteScreen} onPreview={(item) => message.info(`Launch Simulator for ${item.name} (${item.code})`)} onShowCredentials={(item) => setCredentialsScreenId(item.id)} />
 				</Space>
 			),
 		},
@@ -143,16 +90,7 @@ export const VenueListPage: React.FC = () => {
 			children: (
 				<Space direction="vertical" size="middle" style={{ width: '100%', padding: '12px 0' }}>
 					<DynamicFilterBar filters={venueFilterConfigs} onChange={(f) => dispatch(setVenueFilters(f as VenueQueryParams))} />
-					<VenueTable
-						data={venues}
-						loading={loading}
-						pagination={{ ...venuePagination, onChange: (page, pageSize) => dispatch(setVenuePagination({ current: page, pageSize })) }}
-						onEdit={(item) => {
-							setEditingVenue(item);
-							setVenueModalOpen(true);
-						}}
-						onDelete={handleDeleteVenue}
-					/>
+					<VenueTable data={venues} loading={loading} pagination={{ ...venuePagination, onChange: (page, pageSize) => dispatch(setVenuePagination({ current: page, pageSize })) }} onEdit={(item) => { setEditingVenue(item); setVenueModalOpen(true); }} onDelete={handleDeleteVenue} />
 				</Space>
 			),
 		},

@@ -80,7 +80,7 @@ export const CreativePreviewModal: React.FC<CreativePreviewModalProps> = ({ open
 					</Space>
 				</div>
 			}
-			destroyOnClose
+			destroyOnHidden
 		>
 			<div style={{ background: '#0f172a', borderRadius: 8, padding: 12, marginBottom: 16, display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 260 }}>
 				{videoUrl ? (

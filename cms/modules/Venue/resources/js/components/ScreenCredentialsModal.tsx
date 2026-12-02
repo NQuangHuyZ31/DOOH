@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Button, Space, Typography, message } from 'antd';
 import { CopyOutlined, KeyOutlined, ReloadOutlined } from '@ant-design/icons';
 import { CustomModal } from '@core/components/CustomModal';
+import { UREKA_COLORS } from '@core/configs/theme';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { extractErrorMessage } from '@core/utils/error';
 import { regenerateScreenKey } from '../store/venueThunk';
@@ -43,7 +44,7 @@ export const ScreenCredentialsModal: React.FC<ScreenCredentialsModalProps> = ({ 
 			open={open}
 			title={
 				<Space>
-					<KeyOutlined style={{ color: '#1677ff' }} />
+					<KeyOutlined style={{ color: UREKA_COLORS.info }} />
 					<span>Edge Player Credentials: {screen?.code || 'Screen'}</span>
 				</Space>
 			}

@@ -28,7 +28,7 @@ export const VendorApiKeyModal: React.FC<VendorApiKeyModalProps> = ({ open, apiK
 					I Have Stored the Key
 				</Button>,
 			]}
-			destroyOnClose
+			destroyOnHidden
 		>
 			<Alert
 				type="warning"

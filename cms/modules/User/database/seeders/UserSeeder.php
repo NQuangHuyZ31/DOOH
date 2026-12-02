@@ -8,9 +8,6 @@ use Modules\User\Services\UserService;
 
 class UserSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         $userService = app(UserService::class);

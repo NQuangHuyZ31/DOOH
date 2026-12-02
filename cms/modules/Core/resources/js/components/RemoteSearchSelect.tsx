@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Select, Spin, type SelectProps } from 'antd';
 import { http } from '@core/Action/api';
 import { useDebouncedCallback } from '@core/hooks/useDebounce';
@@ -9,7 +9,7 @@ export interface RemoteOption {
 	label: string;
 }
 
-export interface RemoteSearchSelectProps<T> extends Omit<SelectProps<number | string>, 'options' | 'onSearch' | 'filterOption'> {
+export interface RemoteSearchSelectProps<T> extends Omit<SelectProps<number | string | (number | string)[]>, 'options' | 'onSearch' | 'filterOption'> {
 	endpoint: string;
 	mapOption: (item: T) => RemoteOption;
 	filterItem?: (item: T) => boolean;
@@ -17,9 +17,10 @@ export interface RemoteSearchSelectProps<T> extends Omit<SelectProps<number | st
 	pageSize?: number;
 	initialOption?: RemoteOption | null;
 	initialOptions?: RemoteOption[];
+	onItemsLoaded?: (items: T[]) => void;
 }
 
-export function RemoteSearchSelect<T>({ endpoint, mapOption, filterItem, extraParams, pageSize = 20, initialOption = null, initialOptions = [], ...rest }: RemoteSearchSelectProps<T>) {
+export function RemoteSearchSelect<T>({ endpoint, mapOption, filterItem, extraParams, pageSize = 20, initialOption = null, initialOptions = [], onItemsLoaded, ...rest }: RemoteSearchSelectProps<T>) {
 	const [options, setOptions] = useState<RemoteOption[]>([]);
 	const [loading, setLoading] = useState(false);
 	const [hasLoaded, setHasLoaded] = useState(false);
@@ -27,6 +28,15 @@ export function RemoteSearchSelect<T>({ endpoint, mapOption, filterItem, extraPa
 	const lastPageRef = useRef(1);
 	const keywordRef = useRef('');
 	const requestIdRef = useRef(0);
+	const paramsKey = useMemo(() => JSON.stringify(extraParams ?? {}), [extraParams]);
+
+	useEffect(() => {
+		setOptions([]);
+		setHasLoaded(false);
+		pageRef.current = 1;
+		lastPageRef.current = 1;
+		keywordRef.current = '';
+	}, [endpoint, paramsKey]);
 
 	const loadPage = useCallback(
 		async (page: number, keyword: string, append: boolean) => {
@@ -38,6 +48,7 @@ export function RemoteSearchSelect<T>({ endpoint, mapOption, filterItem, extraPa
 				if (reqId !== requestIdRef.current) return;
 
 				const rawItems = res.data?.data || [];
+				onItemsLoaded?.(rawItems);
 				const mapped = (filterItem ? rawItems.filter(filterItem) : rawItems).map(mapOption);
 				pageRef.current = res.data?.pagination?.current_page ?? page;
 				lastPageRef.current = res.data?.pagination?.last_page ?? 1;
@@ -54,7 +65,7 @@ export function RemoteSearchSelect<T>({ endpoint, mapOption, filterItem, extraPa
 				if (reqId === requestIdRef.current) setLoading(false);
 			}
 		},
-		[endpoint, mapOption, filterItem, extraParams, pageSize],
+		[endpoint, mapOption, filterItem, extraParams, pageSize, onItemsLoaded],
 	);
 
 	const debouncedSearch = useDebouncedCallback((raw: string) => {

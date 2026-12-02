@@ -16,10 +16,7 @@ export function useDebounce<T>(value: T, delay: number = 400): T {
 	return debouncedValue;
 }
 
-export function useDebouncedCallback<T extends (...args: any[]) => any>(
-	callback: T,
-	delay: number = 400,
-): (...args: Parameters<T>) => void {
+export function useDebouncedCallback<T extends (...args: never[]) => unknown>(callback: T, delay: number = 400): (...args: Parameters<T>) => void {
 	const callbackRef = useRef<T>(callback);
 	const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 

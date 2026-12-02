@@ -126,7 +126,7 @@ export const LineItemTab: React.FC = () => {
 					onChange: (page, pageSize) => dispatch(setLineItemPagination({ current: page, pageSize })),
 				}}
 			/>
-			<LineItemFormModal open={lineItemModalOpen} campaigns={campaigns} initialValues={selectedLineItem} loading={submitting} onCancel={() => dispatch(setLineItemModalOpen(false))} onSubmit={handleSave} />
+			<LineItemFormModal open={lineItemModalOpen} initialValues={selectedLineItem} loading={submitting} onCancel={() => dispatch(setLineItemModalOpen(false))} onSubmit={handleSave} />
 			<PlaylistPreviewModal open={playlistModalOpen} data={playlistPreview} loading={loading} onClose={() => dispatch(setPlaylistModalOpen(false))} />
 		</Space>
 	);
