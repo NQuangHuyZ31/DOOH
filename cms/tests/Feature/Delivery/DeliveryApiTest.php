@@ -451,4 +451,55 @@ class DeliveryApiTest extends TestCase
 		$response->assertStatus(422)
 				 ->assertJsonValidationErrors(['creatives']);
 	}
+
+	public function test_line_item_caps_remain_null_when_omitted_or_cleared(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$campaign = Campaign::create([
+			'code' => 'CMP-UNLIMITED',
+			'name' => 'Unlimited Caps Campaign',
+			'start_date' => '2026-01-01',
+			'end_date' => '2026-12-31',
+			'status' => 'active',
+		]);
+
+		$createRes = $this->postJson('/admin/api/delivery/line-item', [
+			'campaign_id' => $campaign->id,
+			'name' => 'Unlimited Line Item',
+			'start_date' => '2026-02-01',
+			'end_date' => '2026-02-28',
+		]);
+
+		$createRes->assertStatus(201)
+			->assertJsonPath('data.target_impressions', null)
+			->assertJsonPath('data.daily_impression_cap', null);
+
+		$lineItemId = $createRes->json('data.id');
+		$this->assertDatabaseHas('line_items', ['id' => $lineItemId, 'target_impressions' => null, 'daily_impression_cap' => null]);
+
+		$this->putJson("/admin/api/delivery/line-item/{$lineItemId}", [
+			'campaign_id' => $campaign->id,
+			'name' => 'Unlimited Line Item',
+			'start_date' => '2026-02-01',
+			'end_date' => '2026-02-28',
+			'target_impressions' => 5000,
+			'daily_impression_cap' => 500,
+		])->assertStatus(200);
+
+		$clearRes = $this->putJson("/admin/api/delivery/line-item/{$lineItemId}", [
+			'campaign_id' => $campaign->id,
+			'name' => 'Unlimited Line Item',
+			'start_date' => '2026-02-01',
+			'end_date' => '2026-02-28',
+			'target_impressions' => null,
+			'daily_impression_cap' => null,
+		]);
+
+		$clearRes->assertStatus(200)
+			->assertJsonPath('data.target_impressions', null)
+			->assertJsonPath('data.daily_impression_cap', null);
+
+		$this->assertDatabaseHas('line_items', ['id' => $lineItemId, 'target_impressions' => null, 'daily_impression_cap' => null]);
+	}
 }

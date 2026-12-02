@@ -14,7 +14,7 @@ class CampaignResource extends JsonResource
 			'code' => $this->code,
 			'name' => $this->name,
 			'description' => $this->description,
-			'total_budget' => $this->total_budget ? (float) $this->total_budget : null,
+			'total_budget' => $this->total_budget !== null ? (float) $this->total_budget : null,
 			'start_date' => $this->start_date ? $this->start_date->toDateString() : null,
 			'end_date' => $this->end_date ? $this->end_date->toDateString() : null,
 			'status' => $this->status,

@@ -8,31 +8,34 @@ import { logApi } from '../Action/logApi';
 import { fetchTrackingLogs } from '../store/logThunk';
 import type { TrackingEventType, TrackingLogFilters } from '../types/log';
 
+interface LogQueryState {
+	dateRange: [Dayjs, Dayjs];
+	eventType?: TrackingEventType;
+	lineItemId?: number;
+	screenId?: number;
+	creativeId?: number;
+	page: number;
+	perPage: number;
+}
+
 export const useLogData = () => {
 	const dispatch = useAppDispatch();
 	const log = useAppSelector((s) => s.log);
-
-	const [dateRange, setDateRange] = useState<[Dayjs, Dayjs]>([dayjs().subtract(6, 'day'), dayjs()]);
-	const [eventType, setEventType] = useState<TrackingEventType | undefined>(undefined);
-	const [lineItemId, setLineItemId] = useState<number | undefined>(undefined);
-	const [screenId, setScreenId] = useState<number | undefined>(undefined);
-	const [creativeId, setCreativeId] = useState<number | undefined>(undefined);
-	const [page, setPage] = useState(1);
-	const [perPage, setPerPage] = useState(25);
+	const [query, setQuery] = useState<LogQueryState>({ dateRange: [dayjs().subtract(6, 'day'), dayjs()], page: 1, perPage: 25 });
 	const [exporting, setExporting] = useState(false);
 
 	const filters = useMemo<TrackingLogFilters>(
 		() => ({
-			date_from: dateRange[0].format('YYYY-MM-DD'),
-			date_to: dateRange[1].format('YYYY-MM-DD'),
-			...(eventType ? { event_type: eventType } : {}),
-			...(lineItemId ? { line_item_id: lineItemId } : {}),
-			...(screenId ? { screen_id: screenId } : {}),
-			...(creativeId ? { creative_id: creativeId } : {}),
-			page,
-			per_page: perPage,
+			date_from: query.dateRange[0].format('YYYY-MM-DD'),
+			date_to: query.dateRange[1].format('YYYY-MM-DD'),
+			...(query.eventType ? { event_type: query.eventType } : {}),
+			...(query.lineItemId ? { line_item_id: query.lineItemId } : {}),
+			...(query.screenId ? { screen_id: query.screenId } : {}),
+			...(query.creativeId ? { creative_id: query.creativeId } : {}),
+			page: query.page,
+			per_page: query.perPage,
 		}),
-		[dateRange, eventType, lineItemId, screenId, creativeId, page, perPage],
+		[query],
 	);
 
 	const reloadLogs = useCallback(() => {
@@ -43,14 +46,8 @@ export const useLogData = () => {
 		reloadLogs();
 	}, [reloadLogs]);
 
-	const handleDateRangeChange = (range: [Dayjs, Dayjs]) => {
-		setDateRange(range);
-		setPage(1);
-	};
-
-	const handleFilterChange = <T,>(setter: (val: T) => void) => (val: T) => {
-		setter(val);
-		setPage(1);
+	const patchQuery = <K extends keyof LogQueryState>(key: K) => (val: LogQueryState[K]) => {
+		setQuery((prev) => ({ ...prev, [key]: val, page: 1 }));
 	};
 
 	const handleExportCsv = async () => {
@@ -67,22 +64,19 @@ export const useLogData = () => {
 
 	return {
 		...log,
-		dateRange,
-		eventType,
-		lineItemId,
-		screenId,
-		creativeId,
+		dateRange: query.dateRange,
+		eventType: query.eventType,
+		lineItemId: query.lineItemId,
+		screenId: query.screenId,
+		creativeId: query.creativeId,
 		exporting,
 		reloadLogs,
-		handleDateRangeChange,
-		handleEventTypeChange: handleFilterChange(setEventType),
-		handleLineItemChange: handleFilterChange(setLineItemId),
-		handleScreenChange: handleFilterChange(setScreenId),
-		handleCreativeChange: handleFilterChange(setCreativeId),
-		handlePageChange: (nextPage: number, nextPerPage: number) => {
-			setPage(nextPage);
-			setPerPage(nextPerPage);
-		},
+		handleDateRangeChange: patchQuery('dateRange'),
+		handleEventTypeChange: patchQuery('eventType'),
+		handleLineItemChange: patchQuery('lineItemId'),
+		handleScreenChange: patchQuery('screenId'),
+		handleCreativeChange: patchQuery('creativeId'),
+		handlePageChange: (page: number, perPage: number) => setQuery((prev) => ({ ...prev, page, perPage })),
 		handleExportCsv,
 	};
 };

@@ -4,7 +4,10 @@ import { batchSyncSimulatorScreensToCms, createLocalSimulatorScreen, deleteLocal
 
 export interface SimulatorState {
 	localScreens: SimulatorScreenItem[];
+	screenPagination: { current: number; pageSize: number; total: number };
+	screenSearch: string;
 	selectedScreenId: number | null;
+	selectedScreen: SimulatorScreenItem | null;
 	playlistData: SimulatorPlaylistData | null;
 	loadingScreens: boolean;
 	submitting: boolean;
@@ -18,7 +21,10 @@ export interface SimulatorState {
 
 const initialState: SimulatorState = {
 	localScreens: [],
+	screenPagination: { current: 1, pageSize: 10, total: 0 },
+	screenSearch: '',
 	selectedScreenId: null,
+	selectedScreen: null,
 	playlistData: null,
 	loadingScreens: false,
 	submitting: false,
@@ -34,8 +40,17 @@ export const simulatorSlice = createSlice({
 	name: 'simulator',
 	initialState,
 	reducers: {
+		setScreenPagination(state, action: PayloadAction<{ current: number; pageSize: number }>) {
+			state.screenPagination.current = action.payload.current;
+			state.screenPagination.pageSize = action.payload.pageSize;
+		},
+		setScreenSearch(state, action: PayloadAction<string>) {
+			state.screenSearch = action.payload;
+			state.screenPagination.current = 1;
+		},
 		setSelectedSimulatorScreen(state, action: PayloadAction<number | null>) {
 			state.selectedScreenId = action.payload;
+			state.selectedScreen = action.payload !== null ? state.localScreens.find((s) => s.id === action.payload) || state.selectedScreen : null;
 			state.playlistData = null;
 			state.error = null;
 			state.beaconStats = {};
@@ -73,7 +88,14 @@ export const simulatorSlice = createSlice({
 			})
 			.addCase(fetchSimulatorScreens.fulfilled, (state, action) => {
 				state.loadingScreens = false;
-				state.localScreens = action.payload;
+				state.localScreens = action.payload.data || [];
+				if (action.payload.pagination) {
+					state.screenPagination = {
+						current: action.payload.pagination.current_page,
+						pageSize: action.payload.pagination.per_page,
+						total: action.payload.pagination.total,
+					};
+				}
 			})
 			.addCase(fetchSimulatorScreens.rejected, (state, action) => {
 				state.loadingScreens = false;
@@ -86,6 +108,7 @@ export const simulatorSlice = createSlice({
 			.addCase(createLocalSimulatorScreen.fulfilled, (state, action) => {
 				state.submitting = false;
 				state.localScreens = [action.payload, ...state.localScreens];
+				state.screenPagination.total += 1;
 			})
 			.addCase(createLocalSimulatorScreen.rejected, (state, action) => {
 				state.submitting = false;
@@ -99,6 +122,7 @@ export const simulatorSlice = createSlice({
 				state.syncingScreenId = null;
 				state.localScreens = state.localScreens.map((s) => (s.id === action.payload.id ? action.payload : s));
 				state.selectedScreenId = action.payload.id;
+				state.selectedScreen = action.payload;
 			})
 			.addCase(syncSimulatorScreenToCms.rejected, (state, action) => {
 				state.syncingScreenId = null;
@@ -122,8 +146,10 @@ export const simulatorSlice = createSlice({
 			})
 			.addCase(deleteLocalSimulatorScreen.fulfilled, (state, action) => {
 				state.localScreens = state.localScreens.filter((s) => s.id !== action.payload);
+				state.screenPagination.total = Math.max(0, state.screenPagination.total - 1);
 				if (state.selectedScreenId === action.payload) {
 					state.selectedScreenId = null;
+					state.selectedScreen = null;
 					state.playlistData = null;
 				}
 			})
@@ -142,5 +168,5 @@ export const simulatorSlice = createSlice({
 	},
 });
 
-export const { setSelectedSimulatorScreen, appendBeaconLog, clearBeaconLogs } = simulatorSlice.actions;
+export const { setScreenPagination, setScreenSearch, setSelectedSimulatorScreen, appendBeaconLog, clearBeaconLogs } = simulatorSlice.actions;
 export default simulatorSlice.reducer;

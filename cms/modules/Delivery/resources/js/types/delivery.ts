@@ -57,8 +57,8 @@ export interface LineItem {
 	orientation: 'landscape' | 'portrait' | 'custom';
 	start_date: string;
 	end_date: string;
-	target_impressions: number;
-	daily_impression_cap: number;
+	target_impressions: number | null;
+	daily_impression_cap: number | null;
 	status: 'draft' | 'active' | 'paused' | 'completed';
 	campaign?: {
 		id: number;

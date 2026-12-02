@@ -1,4 +1,5 @@
 import { http } from '@core/Action/api';
+import type { PaginatedResponse } from '@core/types/api';
 import { calcOrientation } from '@core/utils/mediaExtractor';
 import type { BatchSyncFailedItem, BatchSyncResult, CreateLocalScreenPayload, ParsedVastResult, SimulatorPlaylistData, SimulatorScreenItem, SimulatorScreenMeta, VastMediaFile } from '../types/simulator';
 
@@ -75,9 +76,9 @@ export const toScreenMeta = (s: SimulatorScreenItem): SimulatorScreenMeta => ({
 });
 
 export const simulatorApi = {
-	listScreens: async (): Promise<SimulatorScreenItem[]> => {
-		const res = await http.get<ApiEnvelope<SimulatorScreenItem[]>>('/simulator/screen', { params: { per_page: 100 } });
-		return res.data.data || [];
+	listScreens: async (params?: { page?: number; per_page?: number; search?: string }): Promise<PaginatedResponse<SimulatorScreenItem>> => {
+		const res = await http.get<PaginatedResponse<SimulatorScreenItem>>('/simulator/screen', { params: { per_page: 10, ...params } });
+		return res.data;
 	},
 
 	createLocalScreen: async (payload: CreateLocalScreenPayload): Promise<SimulatorScreenItem> => {

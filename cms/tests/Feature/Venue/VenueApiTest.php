@@ -251,4 +251,25 @@ class VenueApiTest extends TestCase
                  ->assertJsonCount(1, 'data')
                  ->assertJsonPath('data.0.code', 'SGN-OWNER-A');
     }
+
+	public function test_venue_daily_traffic_remains_null_when_omitted_or_cleared(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$createRes = $this->postJson('/admin/api/venue', [
+			'code' => 'SGN-NULL-TRAFFIC',
+			'name' => 'No Traffic Data Venue',
+			'status' => 'active',
+		]);
+
+		$createRes->assertStatus(201)->assertJsonPath('data.daily_traffic', null);
+		$venueId = $createRes->json('data.id');
+		$this->assertDatabaseHas('venues', ['id' => $venueId, 'daily_traffic' => null]);
+
+		$this->putJson("/admin/api/venue/{$venueId}", ['code' => 'SGN-NULL-TRAFFIC', 'name' => 'No Traffic Data Venue', 'daily_traffic' => 50000])->assertStatus(200);
+
+		$clearRes = $this->putJson("/admin/api/venue/{$venueId}", ['code' => 'SGN-NULL-TRAFFIC', 'name' => 'No Traffic Data Venue', 'daily_traffic' => null]);
+		$clearRes->assertStatus(200)->assertJsonPath('data.daily_traffic', null);
+		$this->assertDatabaseHas('venues', ['id' => $venueId, 'daily_traffic' => null]);
+	}
 }
