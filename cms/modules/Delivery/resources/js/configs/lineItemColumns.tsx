@@ -31,21 +31,33 @@ export const getLineItemColumns = ({ onEdit, onDelete }: LineItemColumnActions) 
 	{
 		title: 'Creatives',
 		key: 'creative',
-		width: 170,
+		width: 185,
 		render: (_: unknown, record: LineItem) => {
 			const list = record.creatives?.length ? record.creatives : record.creative ? [record.creative] : [];
 			if (list.length === 0) return <Tag color="default">No Creative</Tag>;
+			const unapprovedCount = list.filter((c) => 'status' in c && c.status && c.status !== 'approved').length;
+			const approvedCount = list.length - unapprovedCount;
 			if (list.length === 1) {
+				const item = list[0];
+				const status = 'status' in item ? item.status : undefined;
 				return (
-					<Tooltip title={`Media: ${list[0].media_url}`}>
-						<Tag color="geekblue">{list[0].name} ({list[0].type.toUpperCase()})</Tag>
-					</Tooltip>
+					<Space direction="vertical" size={2}>
+						<Tooltip title={`Media: ${item.media_url}`}>
+							<Tag color="geekblue">
+								{item.name} ({item.type.toUpperCase()})
+							</Tag>
+						</Tooltip>
+						{status && status !== 'approved' && <StatusTag status={status} />}
+					</Space>
 				);
 			}
 			return (
-				<Tooltip title={list.map((c) => `${c.name} (${c.type})`).join(', ')}>
-					<Tag color="purple">{`${list.length} Creatives (N-N)`}</Tag>
-				</Tooltip>
+				<Space direction="vertical" size={2}>
+					<Tooltip title={list.map((c) => `${c.name} (${c.type}${'status' in c && c.status ? ` - ${c.status}` : ''})`).join(', ')}>
+						<Tag color="purple">{`${list.length} Creatives (N-N)`}</Tag>
+					</Tooltip>
+					{unapprovedCount > 0 && <Tag color="warning">{`${approvedCount}/${list.length} approved`}</Tag>}
+				</Space>
 			);
 		},
 	},
@@ -55,9 +67,7 @@ export const getLineItemColumns = ({ onEdit, onDelete }: LineItemColumnActions) 
 		width: 160,
 		render: (_: unknown, record: LineItem) => (
 			<Space direction="vertical" size={2}>
-				<Tag color={record.pacing_mode === 'asap' ? 'orange' : 'cyan'}>
-					Pacing: {record.pacing_mode.toUpperCase()}
-				</Tag>
+				<Tag color={record.pacing_mode === 'asap' ? 'orange' : 'cyan'}>Pacing: {record.pacing_mode.toUpperCase()}</Tag>
 				<Tag color="purple">Priority: {record.priority}/10</Tag>
 			</Space>
 		),
@@ -68,7 +78,9 @@ export const getLineItemColumns = ({ onEdit, onDelete }: LineItemColumnActions) 
 		width: 160,
 		render: (_: unknown, record: LineItem) => (
 			<div style={{ fontSize: 12 }}>
-				<div>Daily: <strong>{record.daily_impression_cap != null ? record.daily_impression_cap.toLocaleString() : 'Unlimited'}</strong></div>
+				<div>
+					Daily: <strong>{record.daily_impression_cap != null ? record.daily_impression_cap.toLocaleString() : 'Unlimited'}</strong>
+				</div>
 				<div>Total: {record.target_impressions != null ? record.target_impressions.toLocaleString() : 'Unlimited'}</div>
 			</div>
 		),
@@ -82,7 +94,9 @@ export const getLineItemColumns = ({ onEdit, onDelete }: LineItemColumnActions) 
 			const isLand = (record.orientation || 'landscape') === 'landscape';
 			return (
 				<Space direction="vertical" size={2}>
-					<Tag color="green">{count} screen{count !== 1 ? 's' : ''}</Tag>
+					<Tag color="green">
+						{count} screen{count !== 1 ? 's' : ''}
+					</Tag>
 					<Tag color={isLand ? 'cyan' : 'magenta'}>{(record.orientation || 'landscape').toUpperCase()}</Tag>
 				</Space>
 			);
