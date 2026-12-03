@@ -9,12 +9,7 @@ import { useScreenHeartbeat } from './useScreenHeartbeat';
 
 const VIDEO_HARD_CUT_GRACE_SECONDS = 2;
 
-export const usePlayerEngine = (
-	playlistData: SimulatorPlaylistData | null,
-	onAutoRefresh: () => void,
-	selectedScreen: SimulatorScreenItem | null = null,
-	globalCommand: GlobalPlaybackCommand | null = null,
-) => {
+export const usePlayerEngine = (playlistData: SimulatorPlaylistData | null, onAutoRefresh: () => void, selectedScreen: SimulatorScreenItem | null = null, globalCommand: GlobalPlaybackCommand | null = null) => {
 	const dispatch = useAppDispatch();
 	const [activePlaylist, setActivePlaylist] = useState<SimulatorPlaylistData | null>(playlistData);
 	const [controls, setControls] = useState({ isPlaying: false, isMuted: true, isOffline: false });

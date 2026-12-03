@@ -1,15 +1,19 @@
 import React from 'react';
-import { Button, Card, Descriptions, Empty, List, Space, Tag, Typography } from 'antd';
+import { Button, Card, Descriptions, Empty, List, Select, Space, Tag, Typography } from 'antd';
 import { ClearOutlined } from '@ant-design/icons';
-import type { BeaconLogEntry, SimulatorPlaylistData } from '../types/simulator';
+import type { BeaconLogEntry, SimulatorPlaylistData, SimulatorScreenItem } from '../types/simulator';
 
 interface EventDebugPanelProps {
+	activeScreens: SimulatorScreenItem[];
+	playlistsByScreenId: Record<number, SimulatorPlaylistData | null>;
+	focusedScreenId: number | null;
 	playlistData: SimulatorPlaylistData | null;
 	activeIndex: number;
 	remainingSeconds: number;
 	refreshCountdown: number;
 	offlineQueuedCount: number;
 	beaconLogs: BeaconLogEntry[];
+	onFocusScreen: (screenId: number) => void;
 	onSelectSlot: (idx: number) => void;
 	onClearLogs: () => void;
 }
@@ -20,25 +24,61 @@ const getStatusColor = (status: BeaconLogEntry['statusCode']): string => {
 	return 'error';
 };
 
-export const EventDebugPanel: React.FC<EventDebugPanelProps> = ({ playlistData, activeIndex, remainingSeconds, refreshCountdown, offlineQueuedCount, beaconLogs, onSelectSlot, onClearLogs }) => {
+export const EventDebugPanel: React.FC<EventDebugPanelProps> = ({
+	activeScreens,
+	playlistsByScreenId,
+	focusedScreenId,
+	playlistData,
+	activeIndex,
+	remainingSeconds,
+	refreshCountdown,
+	offlineQueuedCount,
+	beaconLogs,
+	onFocusScreen,
+	onSelectSlot,
+	onClearLogs,
+}) => {
 	const slots = playlistData?.playlist || [];
+	const currentSlot = slots.length > 0 ? slots[activeIndex % slots.length] : null;
+	const displayRemaining = remainingSeconds > 0 ? remainingSeconds : currentSlot?.duration || 0;
 
 	return (
 		<Space direction="vertical" size={14} style={{ width: '100%' }}>
-			<Card size="small" title="Playback Telemetry">
+			<Card
+				size="small"
+				title="Playback Telemetry"
+				extra={
+					activeScreens.length > 1 && (
+						<Select
+							size="small"
+							style={{ width: 175 }}
+							value={focusedScreenId ?? undefined}
+							onChange={onFocusScreen}
+							options={activeScreens.map((s) => {
+								const count = playlistsByScreenId[s.id]?.slots_count ?? 0;
+								return { value: s.id, label: `${s.name} (${count})` };
+							})}
+						/>
+					)
+				}
+			>
 				{playlistData ? (
 					<Descriptions size="small" column={1} bordered styles={{ label: { width: 120, whiteSpace: 'nowrap' }, content: { wordBreak: 'break-word' } }}>
 						<Descriptions.Item label="Source">
-							<Tag color="success" style={{ margin: 0 }}>Node API Live</Tag>
+							<Tag color="success" style={{ margin: 0 }}>
+								Node API Live
+							</Tag>
 						</Descriptions.Item>
 						<Descriptions.Item label="Screen">{playlistData.screen.code}</Descriptions.Item>
 						<Descriptions.Item label="Resolution">{`${playlistData.screen.resolution_width}×${playlistData.screen.resolution_height}`}</Descriptions.Item>
 						<Descriptions.Item label="Slots / Loop">{`${playlistData.slots_count} slots (${playlistData.total_duration_seconds}s)`}</Descriptions.Item>
-						<Descriptions.Item label="Slot Remaining">{`${remainingSeconds}s`}</Descriptions.Item>
+						<Descriptions.Item label="Slot Remaining">{`${displayRemaining}s`}</Descriptions.Item>
 						<Descriptions.Item label="Next Sync">{`${refreshCountdown}s`}</Descriptions.Item>
 						{offlineQueuedCount > 0 && (
 							<Descriptions.Item label="Offline Queue">
-								<Tag color="warning" style={{ margin: 0 }}>{offlineQueuedCount} beacon(s) pending replay</Tag>
+								<Tag color="warning" style={{ margin: 0 }}>
+									{offlineQueuedCount} beacon(s) pending replay
+								</Tag>
 							</Descriptions.Item>
 						)}
 					</Descriptions>
