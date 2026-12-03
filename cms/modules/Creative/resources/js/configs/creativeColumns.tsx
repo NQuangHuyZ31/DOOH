@@ -61,8 +61,8 @@ export const getCreativeColumns = ({ typeOptions = [], onPreview, onEdit, onDele
 		width: 140,
 		render: (_, record) => (
 			<div>
-				<div>{`${record.width}×${record.height}`}</div>
-				<Tag style={{ fontSize: 11, margin: 0 }}>{record.aspect_ratio || 'Custom'}</Tag>
+				<div>{record.width && record.height ? `${record.width}×${record.height}` : 'Dynamic'}</div>
+				<Tag style={{ fontSize: 11, margin: 0 }}>{record.aspect_ratio || 'Auto'}</Tag>
 			</div>
 		),
 	},
