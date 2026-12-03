@@ -10,8 +10,8 @@ trait ValidatesCreativeMediaUrl
 	{
 		$normalized = strtolower(trim($mediaUrl));
 
-		if ($type === 'image' && !preg_match('/\.(jpg|jpeg|png|webp)(\?.*)?$/i', $normalized)) {
-			$validator->errors()->add($field, "{$labelPrefix}Image creative must have a valid image URL (.jpg, .jpeg, .png, .webp).");
+		if ($type === 'image' && !preg_match('/\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i', $normalized)) {
+			$validator->errors()->add($field, "{$labelPrefix}Image creative must have a valid image URL (.jpg, .jpeg, .png, .webp, .gif).");
 		}
 
 		if ($type === 'video' && !preg_match('/\.(mp4|mov|avi)(\?.*)?$/i', $normalized)) {
