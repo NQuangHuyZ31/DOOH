@@ -9,6 +9,8 @@ interface LineItemColumnActions {
 	onDelete: (id: number) => void;
 }
 
+const ORIENT_COLORS: Record<string, string> = { landscape: 'cyan', portrait: 'magenta', square: 'blue', ribbon: 'purple', custom: 'default' };
+
 export const getLineItemColumns = ({ onEdit, onDelete }: LineItemColumnActions) => [
 	{
 		title: 'Code',
@@ -25,6 +27,9 @@ export const getLineItemColumns = ({ onEdit, onDelete }: LineItemColumnActions) 
 			<div>
 				<strong>{name}</strong>
 				{record.campaign && <div style={{ fontSize: 12, color: '#1890ff' }}>Campaign: {record.campaign.name}</div>}
+				{(record.start_date || record.end_date) && (
+					<div style={{ fontSize: 11, color: '#8c8c8c' }}>{`${record.start_date || '—'} → ${record.end_date || '—'}`}</div>
+				)}
 			</div>
 		),
 	},
@@ -91,13 +96,13 @@ export const getLineItemColumns = ({ onEdit, onDelete }: LineItemColumnActions) 
 		width: 140,
 		render: (_: unknown, record: LineItem) => {
 			const count = record.screens?.length || record.venues?.length || 0;
-			const isLand = (record.orientation || 'landscape') === 'landscape';
+			const orient = record.orientation || 'landscape';
 			return (
 				<Space direction="vertical" size={2}>
 					<Tag color="green">
 						{count} screen{count !== 1 ? 's' : ''}
 					</Tag>
-					<Tag color={isLand ? 'cyan' : 'magenta'}>{(record.orientation || 'landscape').toUpperCase()}</Tag>
+					<Tag color={ORIENT_COLORS[orient] || 'default'}>{orient.toUpperCase()}</Tag>
 				</Space>
 			);
 		},
