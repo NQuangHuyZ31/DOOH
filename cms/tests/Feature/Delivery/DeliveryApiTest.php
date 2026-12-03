@@ -568,4 +568,36 @@ class DeliveryApiTest extends TestCase
 			->assertStatus(200)
 			->assertJsonPath('data.slots_count', 0);
 	}
+
+	public function test_create_line_item_supports_square_and_ribbon_orientations(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$campaign = Campaign::create(['code' => 'CMP-ORIENT', 'name' => 'Multi Orient Campaign', 'start_date' => '2026-01-01', 'end_date' => '2026-12-31', 'status' => 'active']);
+		$venue = Venue::create(['code' => 'VN-ORIENT', 'name' => 'Orient Venue', 'status' => 'active']);
+		$squareScreen = Screen::create(['venue_id' => $venue->id, 'code' => 'SCR-SQ-01', 'name' => 'Square Kiosk', 'resolution_width' => 1080, 'resolution_height' => 1080, 'orientation' => 'square', 'status' => 'active']);
+		$ribbonScreen = Screen::create(['venue_id' => $venue->id, 'code' => 'SCR-RB-01', 'name' => 'Ribbon Banner', 'resolution_width' => 3840, 'resolution_height' => 600, 'orientation' => 'ribbon', 'status' => 'active']);
+		$squareCr = Creative::create(['code' => 'CR-SQ-01', 'name' => 'Square Ad', 'type' => 'image', 'media_url' => 'https://cdn.example.com/sq.jpg', 'width' => 1080, 'height' => 1080, 'status' => 'approved']);
+		$ribbonCr = Creative::create(['code' => 'CR-RB-01', 'name' => 'Ribbon Ad', 'type' => 'image', 'media_url' => 'https://cdn.example.com/rb.jpg', 'width' => 3840, 'height' => 600, 'status' => 'approved']);
+
+		$this->postJson('/admin/api/delivery/line-item', [
+			'campaign_id' => $campaign->id,
+			'name' => 'Square Line Item',
+			'orientation' => 'square',
+			'start_date' => '2026-02-01',
+			'end_date' => '2026-02-28',
+			'screen_ids' => [$squareScreen->id],
+			'creative_ids' => [$squareCr->id],
+		])->assertStatus(201)->assertJsonPath('data.orientation', 'square');
+
+		$this->postJson('/admin/api/delivery/line-item', [
+			'campaign_id' => $campaign->id,
+			'name' => 'Ribbon Line Item',
+			'orientation' => 'ribbon',
+			'start_date' => '2026-02-01',
+			'end_date' => '2026-02-28',
+			'screen_ids' => [$ribbonScreen->id],
+			'creative_ids' => [$ribbonCr->id],
+		])->assertStatus(201)->assertJsonPath('data.orientation', 'ribbon');
+	}
 }

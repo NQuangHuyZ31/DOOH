@@ -28,7 +28,7 @@ export interface LineItemScreenItem {
 	venue_id: number;
 	name: string;
 	code: string;
-	orientation: 'landscape' | 'portrait' | 'custom';
+	orientation: 'landscape' | 'portrait' | 'square' | 'ribbon' | 'custom';
 	resolution_width?: number;
 	resolution_height?: number;
 }
@@ -54,7 +54,7 @@ export interface LineItem {
 	name: string;
 	priority: number;
 	pacing_mode: 'evenly' | 'asap';
-	orientation: 'landscape' | 'portrait' | 'custom';
+	orientation: 'landscape' | 'portrait' | 'square' | 'ribbon' | 'custom';
 	start_date: string;
 	end_date: string;
 	target_impressions: number | null;

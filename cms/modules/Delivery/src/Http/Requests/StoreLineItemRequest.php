@@ -4,6 +4,7 @@ namespace Modules\Delivery\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Modules\Core\Services\MetadataService;
 use Modules\Delivery\Http\Requests\Concerns\ValidatesLineItemConstraints;
 
 class StoreLineItemRequest extends FormRequest
@@ -28,7 +29,7 @@ class StoreLineItemRequest extends FormRequest
 			'name' => ['required', 'string', 'max:255'],
 			'priority' => ['nullable', 'integer', 'between:1,10'],
 			'pacing_mode' => ['nullable', 'in:evenly,asap'],
-			'orientation' => ['nullable', 'in:landscape,portrait,custom'],
+			'orientation' => ['nullable', Rule::in(MetadataService::enumValues('orientations'))],
 			'start_date' => ['required', 'date'],
 			'end_date' => ['required', 'date', 'after_or_equal:start_date'],
 			'target_impressions' => ['nullable', 'integer', 'min:1'],
