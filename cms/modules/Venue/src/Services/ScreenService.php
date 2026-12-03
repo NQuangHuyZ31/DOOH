@@ -63,7 +63,7 @@ class ScreenService
             });
         }
 
-        PlaylistCacheHelper::evictTargets([$screen->venue_id], [$screen->id]);
+        PlaylistCacheHelper::evictTargets([$screen->id]);
 
         return $screen;
     }
@@ -87,7 +87,7 @@ class ScreenService
         $updated = $this->screenRepo->update($id, $data);
         if ($updated) {
             $screen = $this->getScreen($id);
-            PlaylistCacheHelper::evictTargets([$existing?->venue_id, $screen?->venue_id], [$id], [$existing?->code, $screen?->code]);
+            PlaylistCacheHelper::evictTargets([$id], [$existing?->code, $screen?->code]);
         }
 
         return $updated;
@@ -98,7 +98,7 @@ class ScreenService
         $screen = $this->getScreen($id);
         $deleted = $this->screenRepo->delete($id);
         if ($deleted && $screen) {
-            PlaylistCacheHelper::evictTargets([$screen->venue_id], [$screen->id], [$screen->code]);
+            PlaylistCacheHelper::evictTargets([$screen->id], [$screen->code]);
         }
 
         return $deleted;
@@ -113,7 +113,7 @@ class ScreenService
 
         $newKey = HmacKeyUtil::generateScopedKey('screen', $screen->code, config('venue.screen_master_secret'));
         $this->screenRepo->update($id, ['secret_key' => $newKey]);
-        PlaylistCacheHelper::evictTargets([$screen->venue_id], [$screen->id], [$screen->code]);
+        PlaylistCacheHelper::evictTargets([$screen->id], [$screen->code]);
 
         return $newKey;
     }

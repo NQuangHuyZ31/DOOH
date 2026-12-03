@@ -16,16 +16,11 @@ class InternalPlaylistController
 	public function show(Request $request): JsonResponse
 	{
 		$screenId = (int) $request->query('screen_id', 0);
-		$venueId = (int) $request->query('venue_id', 0);
 
 		if ($screenId > 0) {
 			return $this->respondSuccess($this->playlistService->generatePlaylistForScreen($screenId));
 		}
 
-		if ($venueId > 0) {
-			return $this->respondSuccess($this->playlistService->generatePlaylistForVenue($venueId));
-		}
-
-		return $this->respondError('Missing required screen_id or venue_id parameter', 422);
+		return $this->respondError('Missing required screen_id parameter', 422);
 	}
 }

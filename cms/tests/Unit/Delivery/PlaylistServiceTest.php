@@ -56,12 +56,13 @@ class PlaylistServiceTest extends TestCase
 		$activeItem = $this->makeLineItem(202, 2, 'Active Item', 5, [$approvedCr, $inactivePivotCr], 1000, 500);
 
 		$lineItemRepo = Mockery::mock(LineItemRepositoryInterface::class);
-		$lineItemRepo->shouldReceive('getActiveLineItemsForVenue')->once()->with(3)->andReturn([$cappedItem, $activeItem]);
+		$lineItemRepo->shouldReceive('getActiveLineItemsForScreen')->once()->with(3)->andReturn([$cappedItem, $activeItem]);
 
 		$screenService = Mockery::mock(ScreenService::class);
+		$screenService->shouldReceive('getScreen')->once()->with(3)->andReturn(new Screen(['venue_id' => 1, 'orientation' => 'landscape']));
 
 		$service = new PlaylistService($lineItemRepo, $screenService);
-		$result = $service->generatePlaylistForVenue(3);
+		$result = $service->generatePlaylistForScreen(3);
 
 		$this->assertSame(1, $result['slots_count']);
 		$this->assertSame(202, $result['playlist'][0]['line_item_id']);
@@ -77,12 +78,13 @@ class PlaylistServiceTest extends TestCase
 		$itemB = $this->makeLineItem(302, 20, 'Campaign B', 7, [$crB]);
 
 		$lineItemRepo = Mockery::mock(LineItemRepositoryInterface::class);
-		$lineItemRepo->shouldReceive('getActiveLineItemsForVenue')->once()->with(7)->andReturn([$itemA, $itemB]);
+		$lineItemRepo->shouldReceive('getActiveLineItemsForScreen')->once()->with(7)->andReturn([$itemA, $itemB]);
 
 		$screenService = Mockery::mock(ScreenService::class);
+		$screenService->shouldReceive('getScreen')->once()->with(7)->andReturn(new Screen(['venue_id' => 2, 'orientation' => 'landscape']));
 
 		$service = new PlaylistService($lineItemRepo, $screenService);
-		$result = $service->generatePlaylistForVenue(7);
+		$result = $service->generatePlaylistForScreen(7);
 
 		$this->assertSame(4, $result['slots_count']);
 		$this->assertSame([10, 20, 10, 20], array_column($result['playlist'], 'campaign_id'));

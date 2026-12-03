@@ -47,7 +47,7 @@ class VenueService
         $venue = $this->getVenue($id);
         $updated = $this->venueRepo->update($id, $data);
         if ($updated) {
-            $this->evictVenueAndChildScreens($id, $venue);
+            $this->evictChildScreens($venue);
         }
 
         return $updated;
@@ -58,20 +58,20 @@ class VenueService
         $venue = $this->getVenue($id);
         $deleted = $this->venueRepo->delete($id);
         if ($deleted) {
-            $this->evictVenueAndChildScreens($id, $venue);
+            $this->evictChildScreens($venue);
         }
 
         return $deleted;
     }
 
-    protected function evictVenueAndChildScreens(int|string $venueId, ?Venue $venue): void
+    protected function evictChildScreens(?Venue $venue): void
     {
         if (!$venue) {
             return;
         }
 
         $screens = $venue->screens()->get(['id', 'code']);
-        PlaylistCacheHelper::evictTargets([], $screens->pluck('id')->all(), $screens->pluck('code')->all());
+        PlaylistCacheHelper::evictTargets($screens->pluck('id')->all(), $screens->pluck('code')->all());
     }
 
     public function generateUniqueCode(?string $city, string $name): string

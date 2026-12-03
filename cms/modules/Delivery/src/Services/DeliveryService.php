@@ -47,8 +47,7 @@ class DeliveryService
 
 		$updated = $this->campaignRepo->update($id, $data);
 		if ($updated) {
-			[$venueIds, $screenIds] = $this->extractCampaignTargets($this->campaignRepo->find($id));
-			PlaylistCacheHelper::evictTargets($venueIds, $screenIds);
+			PlaylistCacheHelper::evictTargets($this->extractCampaignScreenIds($this->campaignRepo->find($id)));
 		}
 
 		return $updated ? $this->getCampaign($id) : null;
@@ -56,11 +55,11 @@ class DeliveryService
 
 	public function deleteCampaign(int|string $id): bool
 	{
-		[$venueIds, $screenIds] = $this->extractCampaignTargets($this->campaignRepo->find($id));
+		$screenIds = $this->extractCampaignScreenIds($this->campaignRepo->find($id));
 
 		$deleted = $this->campaignRepo->delete($id);
 		if ($deleted) {
-			PlaylistCacheHelper::evictTargets($venueIds, $screenIds);
+			PlaylistCacheHelper::evictTargets($screenIds);
 		}
 
 		return $deleted;
@@ -102,7 +101,7 @@ class DeliveryService
 				$this->lineItemRepo->syncCreatives($lineItem->id, $creativeIds);
 			}
 
-			DB::afterCommit(fn () => PlaylistCacheHelper::evictTargets($venueIds, $screenIds));
+			DB::afterCommit(fn () => PlaylistCacheHelper::evictTargets($screenIds));
 
 			return $this->lineItemRepo->find($lineItem->id);
 		});
@@ -124,15 +123,12 @@ class DeliveryService
 			unset($data['venue_ids'], $data['screen_ids'], $data['creative_ids'], $data['creatives']);
 
 			$existing = $this->lineItemRepo->find($id);
-			$previousVenues = $existing ? $existing->venues->pluck('id')->all() : [];
 			$previousScreens = $existing ? $existing->screens->pluck('id')->all() : [];
 
 			$this->lineItemRepo->update($id, $data);
 
-			$affectedVenues = $previousVenues;
 			if ($hasVenues) {
 				$this->lineItemRepo->syncVenues((int) $id, $venueIds);
-				$affectedVenues = array_unique(array_merge($previousVenues, $venueIds));
 			}
 
 			$affectedScreens = $previousScreens;
@@ -145,7 +141,7 @@ class DeliveryService
 				$this->lineItemRepo->syncCreatives((int) $id, $creativeIds);
 			}
 
-			DB::afterCommit(fn () => PlaylistCacheHelper::evictTargets($affectedVenues, $affectedScreens));
+			DB::afterCommit(fn () => PlaylistCacheHelper::evictTargets($affectedScreens));
 
 			return $this->getLineItem($id);
 		});
@@ -164,27 +160,23 @@ class DeliveryService
 	public function deleteLineItem(int|string $id): bool
 	{
 		$item = $this->lineItemRepo->find($id);
-		$venueIds = $item ? $item->venues->pluck('id')->all() : [];
 		$screenIds = $item ? $item->screens->pluck('id')->all() : [];
 
 		$deleted = $this->lineItemRepo->delete($id);
 		if ($deleted) {
-			PlaylistCacheHelper::evictTargets($venueIds, $screenIds);
+			PlaylistCacheHelper::evictTargets($screenIds);
 		}
 
 		return $deleted;
 	}
 
-	protected function extractCampaignTargets(?Campaign $campaign): array
+	protected function extractCampaignScreenIds(?Campaign $campaign): array
 	{
 		if (!$campaign) {
-			return [[], []];
+			return [];
 		}
 
-		$venueIds = $campaign->lineItems->flatMap(fn ($li) => $li->venues->pluck('id'))->unique()->all();
-		$screenIds = $campaign->lineItems->flatMap(fn ($li) => $li->screens->pluck('id'))->unique()->all();
-
-		return [$venueIds, $screenIds];
+		return $campaign->lineItems->flatMap(fn ($li) => $li->screens->pluck('id'))->unique()->all();
 	}
 
 	protected function generateUniqueCode(string $prefix, string $name): string

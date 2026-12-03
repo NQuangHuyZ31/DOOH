@@ -50,22 +50,6 @@ class LineItemRepository extends BaseRepository implements LineItemRepositoryInt
 		$item->creatives()->sync($sync);
 	}
 
-	public function getActiveLineItemsForVenue(int $venueId, ?string $date = null): array
-	{
-		$targetDate = $date ?? now()->toDateString();
-
-		return $this->newQuery()
-			->where('status', 'active')
-			->where('start_date', '<=', $targetDate)
-			->where('end_date', '>=', $targetDate)
-			->whereHas('venues', fn ($q) => $q->where('venues.id', $venueId))
-			->whereHas('campaign', fn ($q) => $q->where('status', 'active'))
-			->with(['creative', 'creatives'])
-			->orderByDesc('priority')
-			->get()
-			->all();
-	}
-
 	public function getActiveLineItemsForScreen(int $screenId, ?string $date = null): array
 	{
 		$targetDate = $date ?? now()->toDateString();
@@ -82,11 +66,11 @@ class LineItemRepository extends BaseRepository implements LineItemRepositoryInt
 			->all();
 	}
 
-	public function getAffectedTargetsByCreativeIds(array $creativeIds): array
+	public function getAffectedScreenIdsByCreativeIds(array $creativeIds): array
 	{
 		$ids = array_values(array_unique(array_filter(array_map('intval', $creativeIds))));
 		if (empty($ids)) {
-			return ['venue_ids' => [], 'screen_ids' => []];
+			return [];
 		}
 
 		$items = $this->newQuery()
@@ -94,12 +78,9 @@ class LineItemRepository extends BaseRepository implements LineItemRepositoryInt
 				$query->whereIn('creative_id', $ids)
 					->orWhereHas('creatives', fn ($q) => $q->whereIn('creatives.id', $ids));
 			})
-			->with(['venues:id', 'screens:id'])
+			->with(['screens:id'])
 			->get(['id']);
 
-		return [
-			'venue_ids' => $items->flatMap(fn ($li) => $li->venues->pluck('id'))->unique()->values()->all(),
-			'screen_ids' => $items->flatMap(fn ($li) => $li->screens->pluck('id'))->unique()->values()->all(),
-		];
+		return $items->flatMap(fn ($li) => $li->screens->pluck('id'))->unique()->values()->all();
 	}
 }

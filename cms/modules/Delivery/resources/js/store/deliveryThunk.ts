@@ -101,10 +101,9 @@ export const deleteLineItem = createAsyncThunk(
 
 export const fetchPlaylistPreview = createAsyncThunk(
 	'delivery/fetchPlaylistPreview',
-	async (params: { venue_id?: number; screen_id?: number } | number, { rejectWithValue }) => {
+	async (params: { screen_id: number }, { rejectWithValue }) => {
 		try {
-			const query = typeof params === 'number' ? { venue_id: params } : params;
-			const res = await deliveryApi.getPlaylistPreview(query);
+			const res = await deliveryApi.getPlaylistPreview(params);
 			return res.data?.data as PlaylistPreviewData;
 		} catch (err: unknown) {
 			return rejectWithValue(extractErrorMessage(err, 'Failed to fetch playlist preview.'));

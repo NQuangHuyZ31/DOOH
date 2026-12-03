@@ -21,14 +21,6 @@ class PlaylistService
 		protected ScreenService $screenService
 	) {}
 
-	public function generatePlaylistForVenue(int $venueId): array
-	{
-		$items = $this->lineItemRepo->getActiveLineItemsForVenue($venueId);
-		$slots = $this->buildLoopSlots($items);
-
-		return $this->buildResponse($slots, ['venue_id' => $venueId]);
-	}
-
 	public function generatePlaylistForScreen(int $screenId): array
 	{
 		$screen = $this->screenService->getScreen($screenId);

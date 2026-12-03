@@ -231,6 +231,16 @@ class DeliveryApiTest extends TestCase
 			'height' => 1080,
 		]);
 
+		$screen = Screen::create([
+			'venue_id' => $venue->id,
+			'code' => 'SCR-PREVIEW-01',
+			'name' => 'Lotte Center Screen 01',
+			'resolution_width' => 1920,
+			'resolution_height' => 1080,
+			'orientation' => 'landscape',
+			'status' => 'active',
+		]);
+
 		$creative = Creative::create([
 			'code' => 'CR-PREVIEW-01',
 			'name' => 'Brand TVC 15s',
@@ -253,11 +263,12 @@ class DeliveryApiTest extends TestCase
 			'daily_impression_cap' => 500,
 			'status' => 'active',
 		]);
-		$lineItem->venues()->attach($venue->id);
+		$lineItem->screens()->attach($screen->id);
 
-		$response = $this->getJson("/admin/api/delivery/playlist/preview?venue_id={$venue->id}");
+		$response = $this->getJson("/admin/api/delivery/playlist/preview?screen_id={$screen->id}");
 		$response->assertStatus(200)
 				 ->assertJsonPath('status', 'success')
+				 ->assertJsonPath('data.screen_id', $screen->id)
 				 ->assertJsonPath('data.venue_id', $venue->id)
 				 ->assertJsonPath('data.slots_count', 1)
 				 ->assertJsonPath('data.playlist.0.line_item_id', $lineItem->id)
