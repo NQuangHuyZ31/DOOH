@@ -6,8 +6,7 @@ import { extractErrorMessage } from '@core/utils/error';
 import { batchSyncSimulatorScreensToCms, createLocalSimulatorScreen, deleteLocalSimulatorScreen, fetchNodeDeliveryPlaylist, fetchSimulatorScreens, syncSimulatorScreenToCms } from '../store/simulatorThunk';
 import { appendBeaconLog, clearBeaconLogs, setScreenPagination, setScreenSearch, setSelectedSimulatorScreen } from '../store/simulatorSlice';
 import type { CreateLocalScreenPayload, SimulatorScreenItem } from '../types/simulator';
-
-const makeNow = (): string => new Date().toLocaleTimeString('en-GB', { hour12: false });
+import { makeBeaconLog } from '../utils/beaconLog';
 
 export const useSimulatorActions = () => {
 	const dispatch = useAppDispatch();
@@ -28,10 +27,10 @@ export const useSimulatorActions = () => {
 			if (!target || target.sync_status !== 'synced') return;
 			try {
 				const res = await dispatch(fetchNodeDeliveryPlaylist(target)).unwrap();
-				dispatch(appendBeaconLog({ id: `${Date.now()}-pl`, timestamp: makeNow(), event: 'NODE_PLAYLIST', statusCode: res.statusCode, latencyMs: res.latencyMs, detail: `${res.data.slots_count} slot(s)` }));
+				dispatch(appendBeaconLog(makeBeaconLog({ event: 'NODE_PLAYLIST', statusCode: res.statusCode, latencyMs: res.latencyMs, detail: `${res.data.slots_count} slot(s)` })));
 			} catch (err: unknown) {
 				const msg = extractErrorMessage(err, 'Node Delivery API request failed.');
-				dispatch(appendBeaconLog({ id: `${Date.now()}-pl-err`, timestamp: makeNow(), event: 'NODE_PLAYLIST', statusCode: 'ERR', latencyMs: 0, detail: msg }));
+				dispatch(appendBeaconLog(makeBeaconLog({ event: 'NODE_PLAYLIST', statusCode: 'ERR', latencyMs: 0, detail: msg })));
 				message.error(msg);
 			}
 		},
@@ -44,14 +43,14 @@ export const useSimulatorActions = () => {
 		try {
 			if (syncTargets.length === 1) {
 				const synced = await dispatch(syncSimulatorScreenToCms({ screen: syncTargets[0], partnerApiKey })).unwrap();
-				dispatch(appendBeaconLog({ id: `${Date.now()}-cms`, timestamp: makeNow(), event: 'CMS_SYNC', statusCode: 201, latencyMs: Math.round(performance.now() - started), detail: `Registered ${synced.code}` }));
+				dispatch(appendBeaconLog(makeBeaconLog({ event: 'CMS_SYNC', statusCode: 201, latencyMs: Math.round(performance.now() - started), detail: `Registered ${synced.code}` })));
 				message.success(`Synced "${synced.name}" as ${synced.code}.`);
 				setSyncTargets([]);
 				await handleFetchNodePlaylist(synced);
 				return;
 			}
 			const res = await dispatch(batchSyncSimulatorScreensToCms({ screens: syncTargets, partnerApiKey })).unwrap();
-			dispatch(appendBeaconLog({ id: `${Date.now()}-batch`, timestamp: makeNow(), event: 'CMS_SYNC', statusCode: 200, latencyMs: Math.round(performance.now() - started), detail: `Batch ${res.synced_count}/${res.total} synced` }));
+			dispatch(appendBeaconLog(makeBeaconLog({ event: 'CMS_SYNC', statusCode: 200, latencyMs: Math.round(performance.now() - started), detail: `Batch ${res.synced_count}/${res.total} synced` })));
 			if (res.failed_count > 0) message.warning(`Synced ${res.synced_count}/${res.total} screens (${res.failed_count} failed).`);
 			else message.success(`Synced all ${res.synced_count} screens successfully.`);
 			setSyncTargets([]);

@@ -1,0 +1,23 @@
+import { useEffect } from 'react';
+import { useAppDispatch } from '@core/store/hooks';
+import { simulatorApi } from '../Action/simulatorApi';
+import { appendBeaconLog } from '../store/simulatorSlice';
+import type { SimulatorScreenItem } from '../types/simulator';
+import { makeBeaconLog } from '../utils/beaconLog';
+
+const HEARTBEAT_INTERVAL_MS = 60000;
+
+export const useScreenHeartbeat = (selectedScreen: SimulatorScreenItem | null, isOffline: boolean) => {
+	const dispatch = useAppDispatch();
+
+	useEffect(() => {
+		if (!selectedScreen || selectedScreen.sync_status !== 'synced' || !selectedScreen.code || isOffline) return;
+		const pingHeartbeat = async () => {
+			const { statusCode, latencyMs } = await simulatorApi.sendHeartbeat(selectedScreen);
+			dispatch(appendBeaconLog(makeBeaconLog({ event: 'HEARTBEAT', statusCode, latencyMs, detail: `${selectedScreen.code} → online` })));
+		};
+		pingHeartbeat();
+		const timer = window.setInterval(pingHeartbeat, HEARTBEAT_INTERVAL_MS);
+		return () => window.clearInterval(timer);
+	}, [selectedScreen, isOffline, dispatch]);
+};
