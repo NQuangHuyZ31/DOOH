@@ -8,7 +8,6 @@ import type { CreativeItem, CreativeType, CreativeStatus } from '../types/creati
 
 interface CreativeColumnsProps {
 	typeOptions?: MetadataOption[];
-	canReview?: boolean;
 	onPreview: (creative: CreativeItem) => void;
 	onEdit: (creative: CreativeItem) => void;
 	onDelete: (id: number) => void;

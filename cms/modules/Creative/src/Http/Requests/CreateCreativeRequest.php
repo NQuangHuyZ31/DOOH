@@ -3,50 +3,49 @@
 namespace Modules\Creative\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Modules\Creative\Http\Requests\Concerns\ValidatesCreativeMediaUrl;
 
 class CreateCreativeRequest extends FormRequest
 {
+	use ValidatesCreativeMediaUrl;
+
 	public function authorize(): bool
 	{
 		return true;
 	}
 
+	public static function itemRules(string $prefix = ''): array
+	{
+		$typeField = "{$prefix}type";
+
+		return [
+			"{$prefix}name" => ['required', 'string', 'max:255'],
+			"{$prefix}type" => ['required', 'in:video,image,html5,vast'],
+			"{$prefix}status" => ['nullable', 'in:draft,pending_review,approved,rejected'],
+			"{$prefix}media_url" => ['required', 'string'],
+			"{$prefix}thumbnail_url" => ['nullable', 'string'],
+			"{$prefix}width" => ["required_unless:{$typeField},vast", 'nullable', 'integer', 'min:100', 'max:10000'],
+			"{$prefix}height" => ["required_unless:{$typeField},vast", 'nullable', 'integer', 'min:100', 'max:10000'],
+			"{$prefix}duration_seconds" => ['nullable', 'integer', 'min:0', 'max:300'],
+			"{$prefix}file_size_bytes" => ['nullable', 'integer', 'min:0'],
+			"{$prefix}mime_type" => ['nullable', 'string', 'max:100'],
+		];
+	}
+
 	public function rules(): array
 	{
-		return [
-			'name' => ['required', 'string', 'max:255'],
-			'code' => ['nullable', 'string', 'max:64', 'unique:creatives,code'],
-			'type' => ['required', 'in:video,image,html5,vast'],
-			'status' => ['nullable', 'in:draft,pending_review,approved,rejected'],
-			'media_url' => ['required', 'string'],
-			'thumbnail_url' => ['nullable', 'string'],
-			'width' => ['required_unless:type,vast', 'nullable', 'integer', 'min:100', 'max:10000'],
-			'height' => ['required_unless:type,vast', 'nullable', 'integer', 'min:100', 'max:10000'],
-			'duration_seconds' => ['nullable', 'integer', 'min:0', 'max:300'],
+		return array_merge(self::itemRules(), [
+			'code' => ['nullable', 'string', 'max:64', Rule::unique('creatives', 'code')->whereNull('deleted_at')],
 			'aspect_ratio' => ['nullable', 'string', 'max:32'],
-			'file_size_bytes' => ['nullable', 'integer', 'min:0'],
-			'mime_type' => ['nullable', 'string', 'max:100'],
 			'metadata' => ['nullable', 'array'],
-		];
+		]);
 	}
 
 	public function withValidator($validator): void
 	{
 		$validator->after(function ($validator) {
-			$type = (string) $this->input('type');
-			$mediaUrl = strtolower((string) $this->input('media_url'));
-
-			if ($type === 'image' && !preg_match('/\.(jpg|jpeg|png|webp)(\?.*)?$/i', $mediaUrl)) {
-				$validator->errors()->add('media_url', 'Image creative must have a valid image URL (.jpg, .jpeg, .png, .webp).');
-			}
-
-			if ($type === 'video' && !preg_match('/\.(mp4|mov|avi)(\?.*)?$/i', $mediaUrl)) {
-				$validator->errors()->add('media_url', 'Video creative must have a valid video URL (.mp4, .mov, .avi).');
-			}
-
-			if ($type === 'html5' && !preg_match('/\.(zip)(\?.*)?$/i', $mediaUrl) && !str_starts_with($mediaUrl, 'https://')) {
-				$validator->errors()->add('media_url', 'HTML5 creative must be a .zip file or an HTTPS URL.');
-			}
+			$this->validateMediaUrlForType($validator, (string) $this->input('type'), (string) $this->input('media_url'));
 		});
 	}
 }

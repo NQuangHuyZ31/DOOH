@@ -447,4 +447,52 @@ class CreativeApiTest extends TestCase
 		$this->getJson('/admin/api/creative?orientation=square')->assertStatus(200)->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $square->id);
 		$this->getJson('/admin/api/creative?orientation=ribbon')->assertStatus(200)->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $ribbon->id);
 	}
+
+	public function test_update_creative_validates_media_url_for_type(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$creative = Creative::create([
+			'code' => 'CR-VAL-UPD',
+			'name' => 'Video Creative',
+			'type' => 'video',
+			'status' => 'pending_review',
+			'media_url' => 'https://example.com/valid.mp4',
+			'width' => 1920,
+			'height' => 1080,
+		]);
+
+		$this->putJson("/admin/api/creative/{$creative->id}", [
+			'media_url' => 'https://example.com/not-a-video.png',
+		])->assertStatus(422)->assertJsonValidationErrors(['media_url']);
+	}
+
+	public function test_updating_rejected_creative_resubmits_to_pending_review(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$creative = Creative::create([
+			'code' => 'CR-REJ-001',
+			'name' => 'Rejected Asset',
+			'type' => 'video',
+			'status' => 'rejected',
+			'rejection_reason' => 'Wrong title',
+			'media_url' => 'https://example.com/clip.mp4',
+			'width' => 1920,
+			'height' => 1080,
+		]);
+
+		$this->putJson("/admin/api/creative/{$creative->id}", [
+			'name' => 'Fixed Asset Name',
+		])->assertStatus(200)
+			->assertJsonPath('data.status', 'pending_review')
+			->assertJsonPath('data.rejection_reason', null);
+
+		$this->assertDatabaseHas('creatives', [
+			'id' => $creative->id,
+			'name' => 'Fixed Asset Name',
+			'status' => 'pending_review',
+			'rejection_reason' => null,
+		]);
+	}
 }

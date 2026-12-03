@@ -15,15 +15,15 @@ import { CreativeFormModal } from '../components/CreativeFormModal';
 import { CreativePreviewModal } from '../components/CreativePreviewModal';
 import type { CreativeItem, CreativeFormData, CreativeReviewPayload } from '../types/creative';
 
+type ActiveModal = { type: 'form'; item: CreativeItem | null } | { type: 'preview'; item: CreativeItem } | null;
+
 export const CreativeListPage: React.FC = () => {
 	const dispatch = useAppDispatch();
 	const { creatives, pagination, filters, loading, submitting } = useAppSelector((state) => state.creative);
 	const currentUser = useAppSelector((state) => state.auth.user);
 	const metadata = useAppSelector((state) => state.metadata.data);
 	const canReview = isSuperAdmin(currentUser) || hasRole(currentUser, ['admin', 'operator', 'ads_ops']);
-	const [formModalOpen, setFormModalOpen] = useState(false);
-	const [previewModalOpen, setPreviewModalOpen] = useState(false);
-	const [selectedCreative, setSelectedCreative] = useState<CreativeItem | null>(null);
+	const [modal, setModal] = useState<ActiveModal>(null);
 	const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
 
 	const loadData = useCallback(() => {
@@ -36,7 +36,7 @@ export const CreativeListPage: React.FC = () => {
 
 	const { handleDelete, run } = useCrudHandlers<CreativeItem, CreativeFormData>({
 		entityName: 'Creative',
-		editingItem: selectedCreative,
+		editingItem: modal?.item ?? null,
 		createThunk: createCreative,
 		updateThunk: updateCreative,
 		deleteThunk: deleteCreative,
@@ -45,17 +45,17 @@ export const CreativeListPage: React.FC = () => {
 
 	const handleSave = (items: CreativeFormData[]) => {
 		const onDone = () => {
-			setFormModalOpen(false);
+			setModal(null);
 			loadData();
 		};
-		if (selectedCreative) return run(updateCreative({ id: selectedCreative.id, payload: items[0] }), 'Creative asset updated successfully.', 'Failed to save creatives.', onDone);
+		if (modal?.type === 'form' && modal.item) return run(updateCreative({ id: modal.item.id, payload: items[0] }), 'Creative asset updated successfully.', 'Failed to save creatives.', onDone);
 		if (items.length === 1) return run(createCreative(items[0]), 'Creative registered successfully.', 'Failed to save creatives.', onDone);
 		return run(createBatchCreatives(items), `${items.length} creatives uploaded successfully.`, 'Failed to save creatives.', onDone);
 	};
 
 	const handleReview = (id: number, payload: CreativeReviewPayload) =>
 		run(reviewCreative({ id, payload }), `Creative status updated to ${payload.status}.`, 'Failed to update creative status.', () => {
-			setPreviewModalOpen(false);
+			setModal(null);
 			loadData();
 		});
 
@@ -71,14 +71,8 @@ export const CreativeListPage: React.FC = () => {
 		() =>
 			getCreativeColumns({
 				typeOptions: metadata?.enums?.creative_types || [],
-				onPreview: (item) => {
-					setSelectedCreative(item);
-					setPreviewModalOpen(true);
-				},
-				onEdit: (item) => {
-					setSelectedCreative(item);
-					setFormModalOpen(true);
-				},
+				onPreview: (item) => setModal({ type: 'preview', item }),
+				onEdit: (item) => setModal({ type: 'form', item }),
 				onDelete: handleDelete,
 			}),
 		[metadata, handleDelete],
@@ -86,13 +80,7 @@ export const CreativeListPage: React.FC = () => {
 
 	const filterConfigs = useMemo(() => getCreativeFilterConfigs(metadata?.enums?.creative_types || [], metadata?.statuses?.creative || []), [metadata]);
 
-	const rowSelection = canReview
-		? {
-				selectedRowKeys,
-				onChange: (keys: React.Key[]) => setSelectedRowKeys(keys),
-				getCheckboxProps: (r: CreativeItem) => ({ disabled: r.status !== 'pending_review' }),
-			}
-		: undefined;
+	const rowSelection = canReview ? { selectedRowKeys, onChange: (keys: React.Key[]) => setSelectedRowKeys(keys), getCheckboxProps: (r: CreativeItem) => ({ disabled: r.status !== 'pending_review' }) } : undefined;
 
 	const paginationConfig = {
 		current: pagination.current,
@@ -115,22 +103,15 @@ export const CreativeListPage: React.FC = () => {
 							{`Approve (${selectedRowKeys.length})`}
 						</Button>
 					)}
-					<Button
-						type="primary"
-						icon={<PlusOutlined />}
-						onClick={() => {
-							setSelectedCreative(null);
-							setFormModalOpen(true);
-						}}
-					>
+					<Button type="primary" icon={<PlusOutlined />} onClick={() => setModal({ type: 'form', item: null })}>
 						Upload Creatives
 					</Button>
 				</Space>
 			}
 		>
 			<Table rowKey="id" columns={columns} dataSource={creatives} loading={loading} rowSelection={rowSelection} pagination={paginationConfig} />
-			<CreativeFormModal open={formModalOpen} initialValues={selectedCreative} submitting={submitting} onCancel={() => setFormModalOpen(false)} onSave={handleSave} />
-			<CreativePreviewModal open={previewModalOpen} creative={selectedCreative} submitting={submitting} onCancel={() => setPreviewModalOpen(false)} onReview={handleReview} />
+			<CreativeFormModal open={modal?.type === 'form'} initialValues={modal?.type === 'form' ? modal.item : null} submitting={submitting} onCancel={() => setModal(null)} onSave={handleSave} />
+			<CreativePreviewModal open={modal?.type === 'preview'} creative={modal?.type === 'preview' ? modal.item : null} submitting={submitting} onCancel={() => setModal(null)} onReview={handleReview} />
 		</ListLayout>
 	);
 };
