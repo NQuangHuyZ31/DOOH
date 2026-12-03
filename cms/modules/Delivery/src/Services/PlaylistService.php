@@ -67,11 +67,7 @@ class PlaylistService
 
 	protected function resolveEligibleCreatives(LineItem $item, ?string $targetOrientation): Collection
 	{
-		$creatives = $item->creatives->isNotEmpty()
-			? $item->creatives
-			: ($item->creative ? collect([$item->creative]) : collect());
-
-		$approved = $creatives->filter(function (Creative $cr) {
+		$approved = $item->creatives->filter(function (Creative $cr) {
 			$pivotStatus = $cr->pivot?->status ?? 'active';
 
 			return $cr->status === 'approved' && $pivotStatus === 'active';

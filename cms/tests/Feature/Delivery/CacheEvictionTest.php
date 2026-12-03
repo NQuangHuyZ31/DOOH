@@ -138,7 +138,6 @@ class CacheEvictionTest extends TestCase
 			'start_date' => now()->subDay()->toDateString(),
 			'end_date' => now()->addWeek()->toDateString(),
 			'daily_impression_cap' => 500,
-			'venue_ids' => [$venue->id],
 			'screen_ids' => [$screenA->id],
 			'creative_ids' => [$creative->id],
 		]);

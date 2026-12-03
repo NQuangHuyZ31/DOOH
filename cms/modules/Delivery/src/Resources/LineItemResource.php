@@ -12,7 +12,6 @@ class LineItemResource extends JsonResource
 		return [
 			'id' => $this->id,
 			'campaign_id' => $this->campaign_id,
-			'creative_id' => $this->creative_id,
 			'code' => $this->code,
 			'name' => $this->name,
 			'priority' => (int) $this->priority,
@@ -31,14 +30,6 @@ class LineItemResource extends JsonResource
 				'code' => $this->campaign->code,
 				'status' => $this->campaign->status,
 			] : null,
-			'creative' => $this->relationLoaded('creative') && $this->creative ? [
-				'id' => $this->creative->id,
-				'name' => $this->creative->name,
-				'code' => $this->creative->code,
-				'type' => $this->creative->type,
-				'media_url' => $this->creative->media_url,
-				'duration_seconds' => $this->creative->duration_seconds,
-			] : null,
 			'creatives' => $this->relationLoaded('creatives') && $this->creatives ? $this->creatives->map(fn ($c) => [
 				'id' => $c->id,
 				'name' => $c->name,
@@ -50,13 +41,6 @@ class LineItemResource extends JsonResource
 				'height' => $c->height,
 				'duration_seconds' => $c->duration_seconds,
 				'weight' => (int) ($c->pivot?->weight ?? 1),
-			])->all() : [],
-			'venues' => $this->relationLoaded('venues') && $this->venues ? $this->venues->map(fn ($v) => [
-				'id' => $v->id,
-				'name' => $v->name,
-				'code' => $v->code,
-				'width' => $v->width,
-				'height' => $v->height,
 			])->all() : [],
 			'screens' => $this->relationLoaded('screens') && $this->screens ? $this->screens->map(fn ($s) => [
 				'id' => $s->id,

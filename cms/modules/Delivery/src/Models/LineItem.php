@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Modules\Core\Traits\Filterable;
 use Modules\Creative\Models\Creative;
 use Modules\Venue\Models\Screen;
-use Modules\Venue\Models\Venue;
 
 class LineItem extends Model
 {
@@ -19,7 +18,6 @@ class LineItem extends Model
 
 	protected $fillable = [
 		'campaign_id',
-		'creative_id',
 		'code',
 		'name',
 		'priority',
@@ -61,19 +59,9 @@ class LineItem extends Model
 		return $this->belongsTo(Campaign::class, 'campaign_id');
 	}
 
-	public function creative(): BelongsTo
-	{
-		return $this->belongsTo(Creative::class, 'creative_id');
-	}
-
 	public function creatives(): BelongsToMany
 	{
 		return $this->belongsToMany(Creative::class, 'line_item_creatives', 'line_item_id', 'creative_id')->withPivot(['weight', 'status'])->withTimestamps();
-	}
-
-	public function venues(): BelongsToMany
-	{
-		return $this->belongsToMany(Venue::class, 'line_item_venues', 'line_item_id', 'venue_id');
 	}
 
 	public function screens(): BelongsToMany

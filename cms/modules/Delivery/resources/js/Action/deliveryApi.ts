@@ -23,11 +23,11 @@ export const deliveryApi = {
 		return http.get<PaginatedResponse<LineItem>>('/delivery/line-item', { params });
 	},
 
-	createLineItem(payload: Partial<LineItem> & { venue_ids?: number[]; screen_ids?: number[]; creative_ids?: number[]; creatives?: Array<{ id: number; weight?: number }> }) {
+	createLineItem(payload: Partial<LineItem> & { screen_ids?: number[]; creative_ids?: number[]; creatives?: Array<{ id: number; weight?: number }> }) {
 		return http.post<ApiResponse<LineItem>>('/delivery/line-item', payload);
 	},
 
-	updateLineItem(id: number, payload: Partial<LineItem> & { venue_ids?: number[]; screen_ids?: number[]; creative_ids?: number[]; creatives?: Array<{ id: number; weight?: number }> }) {
+	updateLineItem(id: number, payload: Partial<LineItem> & { screen_ids?: number[]; creative_ids?: number[]; creatives?: Array<{ id: number; weight?: number }> }) {
 		return http.put<ApiResponse<LineItem>>(`/delivery/line-item/${id}`, payload);
 	},
 

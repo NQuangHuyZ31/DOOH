@@ -65,7 +65,7 @@ export const fetchLineItems = createAsyncThunk(
 
 export const createLineItem = createAsyncThunk(
 	'delivery/createLineItem',
-	async (payload: Partial<LineItem> & { venue_ids?: number[]; screen_ids?: number[]; creative_ids?: number[]; creatives?: Array<{ id: number; weight?: number }> }, { rejectWithValue }) => {
+	async (payload: Partial<LineItem> & { screen_ids?: number[]; creative_ids?: number[]; creatives?: Array<{ id: number; weight?: number }> }, { rejectWithValue }) => {
 		try {
 			const res = await deliveryApi.createLineItem(payload);
 			return res.data?.data as LineItem;
@@ -77,7 +77,7 @@ export const createLineItem = createAsyncThunk(
 
 export const updateLineItem = createAsyncThunk(
 	'delivery/updateLineItem',
-	async ({ id, payload }: { id: number; payload: Partial<LineItem> & { venue_ids?: number[]; screen_ids?: number[]; creative_ids?: number[]; creatives?: Array<{ id: number; weight?: number }> } }, { rejectWithValue }) => {
+	async ({ id, payload }: { id: number; payload: Partial<LineItem> & { screen_ids?: number[]; creative_ids?: number[]; creatives?: Array<{ id: number; weight?: number }> } }, { rejectWithValue }) => {
 		try {
 			const res = await deliveryApi.updateLineItem(id, payload);
 			return res.data?.data as LineItem;

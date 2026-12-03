@@ -168,7 +168,7 @@ class DeliveryApiTest extends TestCase
 				 ->assertJsonPath('data.0.code', 'LI-TEST1');
 	}
 
-	public function test_create_line_item_with_venues_success(): void
+	public function test_create_line_item_with_screens_success(): void
 	{
 		$this->authenticateAsSuperAdmin();
 
@@ -184,8 +184,16 @@ class DeliveryApiTest extends TestCase
 			'code' => 'VN-DELIV-01',
 			'name' => 'Keangnam Landmark LED',
 			'status' => 'active',
-			'width' => 1920,
-			'height' => 1080,
+		]);
+
+		$screen = Screen::create([
+			'venue_id' => $venue->id,
+			'code' => 'SCR-DELIV-01',
+			'name' => 'Keangnam Main LED',
+			'resolution_width' => 1920,
+			'resolution_height' => 1080,
+			'orientation' => 'landscape',
+			'status' => 'active',
 		]);
 
 		$response = $this->postJson('/admin/api/delivery/line-item', [
@@ -197,18 +205,18 @@ class DeliveryApiTest extends TestCase
 			'end_date' => '2026-02-28',
 			'target_impressions' => 20000,
 			'daily_impression_cap' => 2000,
-			'venue_ids' => [$venue->id],
+			'screen_ids' => [$screen->id],
 		]);
 
 		$response->assertStatus(201)
 				 ->assertJsonPath('status', 'success')
 				 ->assertJsonPath('data.name', 'Evening Prime Banner')
 				 ->assertJsonPath('data.priority', 8)
-				 ->assertJsonCount(1, 'data.venues');
+				 ->assertJsonCount(1, 'data.screens');
 
 		$lineItem = LineItem::where('name', 'Evening Prime Banner')->first();
 		$this->assertNotNull($lineItem);
-		$this->assertTrue($lineItem->venues->contains($venue->id));
+		$this->assertTrue($lineItem->screens->contains($screen->id));
 	}
 
 	public function test_playlist_preview_generation(): void
@@ -252,7 +260,6 @@ class DeliveryApiTest extends TestCase
 
 		$lineItem = LineItem::create([
 			'campaign_id' => $campaign->id,
-			'creative_id' => $creative->id,
 			'code' => 'LI-PL-01',
 			'name' => 'Lotte Slot 1',
 			'priority' => 5,
@@ -263,6 +270,7 @@ class DeliveryApiTest extends TestCase
 			'daily_impression_cap' => 500,
 			'status' => 'active',
 		]);
+		$lineItem->creatives()->attach($creative->id, ['weight' => 1, 'status' => 'active']);
 		$lineItem->screens()->attach($screen->id);
 
 		$response = $this->getJson("/admin/api/delivery/playlist/preview?screen_id={$screen->id}");
@@ -555,13 +563,13 @@ class DeliveryApiTest extends TestCase
 
 		$lineItem = LineItem::create([
 			'campaign_id' => $expiredCampaign->id,
-			'creative_id' => $creative->id,
 			'code' => 'LI-EXP-01',
 			'name' => 'Should Not Play',
 			'start_date' => now()->subDays(5)->toDateString(),
 			'end_date' => now()->addDays(5)->toDateString(),
 			'status' => 'active',
 		]);
+		$lineItem->creatives()->attach($creative->id, ['weight' => 1, 'status' => 'active']);
 		$lineItem->screens()->attach($screen->id);
 
 		$this->getJson("/admin/api/delivery/playlist/preview?screen_id={$screen->id}")

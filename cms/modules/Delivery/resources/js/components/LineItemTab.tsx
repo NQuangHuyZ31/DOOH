@@ -50,7 +50,7 @@ export const LineItemTab: React.FC = () => {
 		dispatch(setLineItemFilters(filters as DeliveryQueryParams));
 	};
 
-	const { handleSave, handleDelete } = useCrudHandlers<LineItem, Partial<LineItem> & { screen_ids?: number[]; venue_ids?: number[]; creatives?: Array<{ id: number; weight: number }> }>({
+	const { handleSave, handleDelete } = useCrudHandlers<LineItem, Partial<LineItem> & { screen_ids?: number[]; creatives?: Array<{ id: number; weight: number }> }>({
 		entityName: 'Line item',
 		editingItem: selectedLineItem,
 		createThunk: createLineItem,

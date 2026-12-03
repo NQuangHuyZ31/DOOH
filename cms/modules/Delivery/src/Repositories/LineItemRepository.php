@@ -2,13 +2,14 @@
 
 namespace Modules\Delivery\Repositories;
 
+use Illuminate\Support\Facades\DB;
 use Modules\Core\Repositories\BaseRepository;
 use Modules\Delivery\Models\LineItem;
 use Modules\Delivery\Repositories\Interfaces\LineItemRepositoryInterface;
 
 class LineItemRepository extends BaseRepository implements LineItemRepositoryInterface
 {
-	protected array $with = ['campaign', 'creative', 'creatives', 'venues', 'screens'];
+	protected array $with = ['campaign', 'creatives', 'screens'];
 
 	public function __construct(LineItem $model)
 	{
@@ -18,12 +19,6 @@ class LineItemRepository extends BaseRepository implements LineItemRepositoryInt
 	public function findByCode(string $code): ?LineItem
 	{
 		return $this->newQuery()->where('code', $code)->first();
-	}
-
-	public function syncVenues(int $lineItemId, array $venueIds): void
-	{
-		$item = $this->find($lineItemId);
-		$item?->venues()->sync($venueIds);
 	}
 
 	public function syncScreens(int $lineItemId, array $screenIds): void
@@ -40,7 +35,7 @@ class LineItemRepository extends BaseRepository implements LineItemRepositoryInt
 		$sync = [];
 		foreach ($creativeData as $key => $val) {
 			if (is_array($val) && isset($val['id'])) {
-				$sync[$val['id']] = ['weight' => $val['weight'] ?? 1, 'status' => $val['status'] ?? 'active'];
+				$sync[(int) $val['id']] = ['weight' => (int) ($val['weight'] ?? 1), 'status' => $val['status'] ?? 'active'];
 			} elseif (is_numeric($val)) {
 				$sync[(int) $val] = ['weight' => 1, 'status' => 'active'];
 			} elseif (is_numeric($key) && is_array($val)) {
@@ -64,7 +59,7 @@ class LineItemRepository extends BaseRepository implements LineItemRepositoryInt
 					->where(fn ($sq) => $sq->whereNull('start_date')->orWhere('start_date', '<=', $targetDate))
 					->where(fn ($eq) => $eq->whereNull('end_date')->orWhere('end_date', '>=', $targetDate));
 			})
-			->with(['creative', 'creatives', 'screens'])
+			->with(['creatives', 'screens'])
 			->orderByDesc('priority')
 			->get()
 			->all();
@@ -77,14 +72,33 @@ class LineItemRepository extends BaseRepository implements LineItemRepositoryInt
 			return [];
 		}
 
-		$items = $this->newQuery()
-			->where(function ($query) use ($ids) {
-				$query->whereIn('creative_id', $ids)
-					->orWhereHas('creatives', fn ($q) => $q->whereIn('creatives.id', $ids));
-			})
-			->with(['screens:id'])
-			->get(['id']);
+		return DB::table('line_item_creatives')
+			->join('line_item_screens', 'line_item_screens.line_item_id', '=', 'line_item_creatives.line_item_id')
+			->join('line_items', 'line_items.id', '=', 'line_item_creatives.line_item_id')
+			->whereNull('line_items.deleted_at')
+			->whereIn('line_item_creatives.creative_id', $ids)
+			->distinct()
+			->pluck('line_item_screens.screen_id')
+			->map(fn ($id) => (int) $id)
+			->all();
+	}
 
-		return $items->flatMap(fn ($li) => $li->screens->pluck('id'))->unique()->values()->all();
+	public function countActiveLineItemsByCreativeIds(array $creativeIds): array
+	{
+		$ids = array_values(array_unique(array_filter(array_map('intval', $creativeIds))));
+		if (empty($ids)) {
+			return [];
+		}
+
+		return DB::table('line_item_creatives')
+			->join('line_items', 'line_items.id', '=', 'line_item_creatives.line_item_id')
+			->whereNull('line_items.deleted_at')
+			->where('line_items.status', 'active')
+			->whereIn('line_item_creatives.creative_id', $ids)
+			->groupBy('line_item_creatives.creative_id')
+			->selectRaw('line_item_creatives.creative_id, COUNT(DISTINCT line_items.id) as total')
+			->pluck('total', 'creative_id')
+			->map(fn ($v) => (int) $v)
+			->all();
 	}
 }
