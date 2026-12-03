@@ -2,22 +2,28 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppDispatch } from '@core/store/hooks';
 import { selectBestVastMedia, simulatorApi } from '../Action/simulatorApi';
 import { appendBeaconLog } from '../store/simulatorSlice';
-import type { ParsedVastResult, SimulatorPlaylistData, SimulatorScreenItem, SimulatorSlot } from '../types/simulator';
+import type { GlobalPlaybackCommand, ParsedVastResult, SimulatorPlaylistData, SimulatorScreenItem, SimulatorSlot } from '../types/simulator';
 import { makeBeaconLog } from '../utils/beaconLog';
 import { useBeaconQueue } from './useBeaconQueue';
 import { useScreenHeartbeat } from './useScreenHeartbeat';
 
 const VIDEO_HARD_CUT_GRACE_SECONDS = 2;
 
-export const usePlayerEngine = (playlistData: SimulatorPlaylistData | null, onAutoRefresh: () => void, selectedScreen: SimulatorScreenItem | null = null) => {
+export const usePlayerEngine = (
+	playlistData: SimulatorPlaylistData | null,
+	onAutoRefresh: () => void,
+	selectedScreen: SimulatorScreenItem | null = null,
+	globalCommand: GlobalPlaybackCommand | null = null,
+) => {
 	const dispatch = useAppDispatch();
 	const [activePlaylist, setActivePlaylist] = useState<SimulatorPlaylistData | null>(playlistData);
 	const [controls, setControls] = useState({ isPlaying: false, isMuted: true, isOffline: false });
 	const [cursor, setCursor] = useState({ slotCursor: 0, playCycle: 0 });
 	const [timers, setTimers] = useState({ remainingSeconds: 0, refreshCountdown: 0 });
 	const [resolvedVast, setResolvedVast] = useState<ParsedVastResult | null>(null);
+	const screenCode = selectedScreen?.code || undefined;
 
-	const { sendBeacon, offlineQueuedCount } = useBeaconQueue(controls.isOffline);
+	const { sendBeacon, offlineQueuedCount } = useBeaconQueue(controls.isOffline, screenCode);
 	useScreenHeartbeat(selectedScreen, controls.isOffline);
 
 	const activePlaylistRef = useRef<SimulatorPlaylistData | null>(activePlaylist);
@@ -105,12 +111,22 @@ export const usePlayerEngine = (playlistData: SimulatorPlaylistData | null, onAu
 	const handleMediaError = useCallback(
 		(reason: string) => {
 			if (activeSlot) {
-				dispatch(appendBeaconLog(makeBeaconLog({ event: 'SKIP', lineItemId: activeSlot.line_item_id, lineItemName: activeSlot.line_item_name, statusCode: 'ERR', latencyMs: 0, detail: reason })));
+				dispatch(appendBeaconLog(makeBeaconLog({ screenCode, event: 'SKIP', lineItemId: activeSlot.line_item_id, lineItemName: activeSlot.line_item_name, statusCode: 'ERR', latencyMs: 0, detail: reason })));
 			}
 			nextSlot();
 		},
-		[activeSlot, dispatch, nextSlot],
+		[activeSlot, dispatch, nextSlot, screenCode],
 	);
+
+	// Respond to global Play All / Pause All broadcast commands
+	useEffect(() => {
+		if (!globalCommand) return;
+		if (globalCommand.type === 'play' && (activePlaylistRef.current?.playlist.length || 0) > 0) {
+			setControls((c) => ({ ...c, isPlaying: true }));
+		} else if (globalCommand.type === 'pause') {
+			setControls((c) => ({ ...c, isPlaying: false }));
+		}
+	}, [globalCommand]);
 
 	const fireCompleteRef = useRef(fireCompleteAndAdvance);
 	const handleErrorRef = useRef(handleMediaError);

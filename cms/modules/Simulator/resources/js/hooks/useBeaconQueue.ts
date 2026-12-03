@@ -11,7 +11,7 @@ export interface QueuedBeacon {
 	lineItemName?: string;
 }
 
-export const useBeaconQueue = (isOffline: boolean) => {
+export const useBeaconQueue = (isOffline: boolean, screenCode?: string) => {
 	const dispatch = useAppDispatch();
 	const offlineQueueRef = useRef<QueuedBeacon[]>([]);
 
@@ -19,13 +19,13 @@ export const useBeaconQueue = (isOffline: boolean) => {
 		async (item: QueuedBeacon) => {
 			if (isOffline || !navigator.onLine) {
 				offlineQueueRef.current.push(item);
-				dispatch(appendBeaconLog(makeBeaconLog({ event: item.event, lineItemId: item.lineItemId, lineItemName: item.lineItemName, url: item.url, statusCode: 'OFFLINE', latencyMs: 0, detail: 'Queued for online replay' })));
+				dispatch(appendBeaconLog(makeBeaconLog({ screenCode, event: item.event, lineItemId: item.lineItemId, lineItemName: item.lineItemName, url: item.url, statusCode: 'OFFLINE', latencyMs: 0, detail: 'Queued for online replay' })));
 				return;
 			}
 			const { statusCode, latencyMs } = await simulatorApi.fireBeacon(item.url);
-			dispatch(appendBeaconLog(makeBeaconLog({ event: item.event, lineItemId: item.lineItemId, lineItemName: item.lineItemName, url: item.url, statusCode, latencyMs })));
+			dispatch(appendBeaconLog(makeBeaconLog({ screenCode, event: item.event, lineItemId: item.lineItemId, lineItemName: item.lineItemName, url: item.url, statusCode, latencyMs })));
 		},
-		[dispatch, isOffline],
+		[dispatch, isOffline, screenCode],
 	);
 
 	useEffect(() => {

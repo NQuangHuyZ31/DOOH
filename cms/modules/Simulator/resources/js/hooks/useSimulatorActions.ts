@@ -4,8 +4,8 @@ import { useDebounce } from '@core/hooks/useDebounce';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { extractErrorMessage } from '@core/utils/error';
 import { batchSyncSimulatorScreensToCms, createLocalSimulatorScreen, deleteLocalSimulatorScreen, fetchNodeDeliveryPlaylist, fetchSimulatorScreens, syncSimulatorScreenToCms } from '../store/simulatorThunk';
-import { appendBeaconLog, clearBeaconLogs, setScreenPagination, setScreenSearch, setSelectedSimulatorScreen } from '../store/simulatorSlice';
-import type { CreateLocalScreenPayload, SimulatorScreenItem } from '../types/simulator';
+import { addActiveScreen, appendBeaconLog, clearActiveScreens, clearBeaconLogs, MAX_ACTIVE_SCREENS, removeActiveScreen, setFocusedScreen, setScreenPagination, setScreenSearch } from '../store/simulatorSlice';
+import type { CreateLocalScreenPayload, GlobalPlaybackCommand, SimulatorScreenItem } from '../types/simulator';
 import { makeBeaconLog } from '../utils/beaconLog';
 
 export const useSimulatorActions = () => {
@@ -13,6 +13,7 @@ export const useSimulatorActions = () => {
 	const state = useAppSelector((s) => s.simulator);
 	const [createModalOpen, setCreateModalOpen] = useState(false);
 	const [syncTargets, setSyncTargets] = useState<SimulatorScreenItem[]>([]);
+	const [globalCommand, setGlobalCommand] = useState<GlobalPlaybackCommand | null>(null);
 	const debouncedSearch = useDebounce(state.screenSearch.trim(), 350);
 
 	useEffect(() => {
@@ -20,22 +21,49 @@ export const useSimulatorActions = () => {
 	}, [dispatch, state.screenPagination.current, state.screenPagination.pageSize, debouncedSearch]);
 
 	const syncedScreens = state.localScreens.filter((s) => s.sync_status === 'synced');
-	const selectedScreen = syncedScreens.find((s) => s.id === state.selectedScreenId) || (state.selectedScreen?.sync_status === 'synced' ? state.selectedScreen : null);
+	const activeScreenIds = state.activeScreens.map((s) => s.id);
+	const focusedScreen = state.activeScreens.find((s) => s.id === state.focusedScreenId) || state.activeScreens[0] || null;
 
 	const handleFetchNodePlaylist = useCallback(
-		async (target: SimulatorScreenItem | null = selectedScreen) => {
-			if (!target || target.sync_status !== 'synced') return;
+		async (target: SimulatorScreenItem) => {
+			if (target.sync_status !== 'synced') return;
 			try {
 				const res = await dispatch(fetchNodeDeliveryPlaylist(target)).unwrap();
-				dispatch(appendBeaconLog(makeBeaconLog({ event: 'NODE_PLAYLIST', statusCode: res.statusCode, latencyMs: res.latencyMs, detail: `${res.data.slots_count} slot(s)` })));
+				dispatch(appendBeaconLog(makeBeaconLog({ screenCode: target.code || undefined, event: 'NODE_PLAYLIST', statusCode: res.statusCode, latencyMs: res.latencyMs, detail: `${res.data.slots_count} slot(s)` })));
 			} catch (err: unknown) {
 				const msg = extractErrorMessage(err, 'Node Delivery API request failed.');
-				dispatch(appendBeaconLog(makeBeaconLog({ event: 'NODE_PLAYLIST', statusCode: 'ERR', latencyMs: 0, detail: msg })));
+				dispatch(appendBeaconLog(makeBeaconLog({ screenCode: target.code || undefined, event: 'NODE_PLAYLIST', statusCode: 'ERR', latencyMs: 0, detail: msg })));
 				message.error(msg);
 			}
 		},
-		[dispatch, selectedScreen],
+		[dispatch],
 	);
+
+	const handleAddScreen = useCallback(
+		(screen: SimulatorScreenItem) => {
+			const alreadyActive = state.activeScreens.some((s) => s.id === screen.id);
+			if (!alreadyActive && state.activeScreens.length >= MAX_ACTIVE_SCREENS) {
+				message.warning(`Maximum ${MAX_ACTIVE_SCREENS} simultaneous screens reached. Remove one before adding another.`);
+				return;
+			}
+			dispatch(addActiveScreen(screen));
+			if (!alreadyActive || !state.playlistsByScreenId[screen.id]) {
+				handleFetchNodePlaylist(screen);
+			}
+		},
+		[dispatch, handleFetchNodePlaylist, state.activeScreens, state.playlistsByScreenId],
+	);
+
+	const handleRemoveScreen = useCallback((screenId: number) => dispatch(removeActiveScreen(screenId)), [dispatch]);
+	const handleFocusScreen = useCallback((screenId: number) => dispatch(setFocusedScreen(screenId)), [dispatch]);
+	const handleClearWall = useCallback(() => dispatch(clearActiveScreens()), [dispatch]);
+	const handleRefreshAll = useCallback(() => {
+		state.activeScreens.forEach((screen) => handleFetchNodePlaylist(screen));
+	}, [handleFetchNodePlaylist, state.activeScreens]);
+
+	const triggerGlobalCommand = useCallback((type: 'play' | 'pause') => {
+		setGlobalCommand((prev) => ({ type, seq: (prev?.seq || 0) + 1 }));
+	}, []);
 
 	const handleConfirmSync = async (partnerApiKey: string) => {
 		if (syncTargets.length === 0) return;
@@ -43,7 +71,7 @@ export const useSimulatorActions = () => {
 		try {
 			if (syncTargets.length === 1) {
 				const synced = await dispatch(syncSimulatorScreenToCms({ screen: syncTargets[0], partnerApiKey })).unwrap();
-				dispatch(appendBeaconLog(makeBeaconLog({ event: 'CMS_SYNC', statusCode: 201, latencyMs: Math.round(performance.now() - started), detail: `Registered ${synced.code}` })));
+				dispatch(appendBeaconLog(makeBeaconLog({ screenCode: synced.code || undefined, event: 'CMS_SYNC', statusCode: 201, latencyMs: Math.round(performance.now() - started), detail: `Registered ${synced.code}` })));
 				message.success(`Synced "${synced.name}" as ${synced.code}.`);
 				setSyncTargets([]);
 				await handleFetchNodePlaylist(synced);
@@ -78,17 +106,12 @@ export const useSimulatorActions = () => {
 		}
 	};
 
-	const handleLoadScreen = (screen: SimulatorScreenItem) => {
-		dispatch(setSelectedSimulatorScreen(screen.id));
-		handleFetchNodePlaylist(screen);
-	};
-
-	const handleClearLogs = () => dispatch(clearBeaconLogs());
-
 	return {
 		...state,
 		syncedScreens,
-		selectedScreen,
+		activeScreenIds,
+		focusedScreen,
+		globalCommand,
 		search: state.screenSearch,
 		setSearch: (val: string) => dispatch(setScreenSearch(val)),
 		handlePageChange: (current: number, pageSize: number) => dispatch(setScreenPagination({ current, pageSize })),
@@ -97,10 +120,15 @@ export const useSimulatorActions = () => {
 		syncTargets,
 		setSyncTargets,
 		handleFetchNodePlaylist,
+		handleAddScreen,
+		handleRemoveScreen,
+		handleFocusScreen,
+		handleClearWall,
+		handleRefreshAll,
+		triggerGlobalCommand,
 		handleConfirmSync,
 		handleCreateLocalScreen,
 		handleDeleteScreen,
-		handleLoadScreen,
-		handleClearLogs,
+		handleClearLogs: () => dispatch(clearBeaconLogs()),
 	};
 };

@@ -118,6 +118,7 @@ export interface ParsedVastResult {
 export interface BeaconLogEntry {
 	id: string;
 	timestamp: string;
+	screenCode?: string;
 	event: 'IMP' | 'COMPLETE' | 'VAST_IMP' | 'VAST_COMPLETE' | 'SKIP' | 'CMS_SYNC' | 'NODE_PLAYLIST' | 'HEARTBEAT';
 	lineItemId?: number;
 	lineItemName?: string;
@@ -125,6 +126,20 @@ export interface BeaconLogEntry {
 	statusCode: number | 'OFFLINE' | 'ERR' | 'OK';
 	latencyMs: number;
 	detail?: string;
+}
+
+export interface GlobalPlaybackCommand {
+	type: 'play' | 'pause';
+	seq: number;
+}
+
+export interface FocusedScreenTelemetry {
+	screenId: number;
+	activeIndex: number;
+	remainingSeconds: number;
+	refreshCountdown: number;
+	offlineQueuedCount: number;
+	jumpToSlot: (idx: number) => void;
 }
 
 export interface BeaconLineItemStat {

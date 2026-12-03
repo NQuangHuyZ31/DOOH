@@ -2,18 +2,20 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { BeaconLineItemStat, BeaconLogEntry, SimulatorPlaylistData, SimulatorScreenItem } from '../types/simulator';
 import { batchSyncSimulatorScreensToCms, createLocalSimulatorScreen, deleteLocalSimulatorScreen, fetchNodeDeliveryPlaylist, fetchSimulatorScreens, syncSimulatorScreenToCms } from './simulatorThunk';
 
+export const MAX_ACTIVE_SCREENS = 4;
+
 export interface SimulatorState {
 	localScreens: SimulatorScreenItem[];
 	screenPagination: { current: number; pageSize: number; total: number };
 	screenSearch: string;
-	selectedScreenId: number | null;
-	selectedScreen: SimulatorScreenItem | null;
-	playlistData: SimulatorPlaylistData | null;
+	activeScreens: SimulatorScreenItem[];
+	focusedScreenId: number | null;
+	playlistsByScreenId: Record<number, SimulatorPlaylistData | null>;
+	loadingPlaylistIds: number[];
 	loadingScreens: boolean;
 	submitting: boolean;
 	syncingScreenId: number | null;
 	batchSyncing: boolean;
-	loadingPlaylist: boolean;
 	error: string | null;
 	beaconLogs: BeaconLogEntry[];
 	beaconStats: Record<number, BeaconLineItemStat>;
@@ -23,14 +25,14 @@ const initialState: SimulatorState = {
 	localScreens: [],
 	screenPagination: { current: 1, pageSize: 10, total: 0 },
 	screenSearch: '',
-	selectedScreenId: null,
-	selectedScreen: null,
-	playlistData: null,
+	activeScreens: [],
+	focusedScreenId: null,
+	playlistsByScreenId: {},
+	loadingPlaylistIds: [],
 	loadingScreens: false,
 	submitting: false,
 	syncingScreenId: null,
 	batchSyncing: false,
-	loadingPlaylist: false,
 	error: null,
 	beaconLogs: [],
 	beaconStats: {},
@@ -48,16 +50,36 @@ export const simulatorSlice = createSlice({
 			state.screenSearch = action.payload;
 			state.screenPagination.current = 1;
 		},
-		setSelectedSimulatorScreen(state, action: PayloadAction<number | null>) {
-			state.selectedScreenId = action.payload;
-			state.selectedScreen = action.payload !== null ? state.localScreens.find((s) => s.id === action.payload) || state.selectedScreen : null;
-			state.playlistData = null;
+		addActiveScreen(state, action: PayloadAction<SimulatorScreenItem>) {
+			const screen = action.payload;
+			const exists = state.activeScreens.some((s) => s.id === screen.id);
+			if (!exists && state.activeScreens.length < MAX_ACTIVE_SCREENS) {
+				state.activeScreens.push(screen);
+			}
+			state.focusedScreenId = screen.id;
 			state.error = null;
-			state.beaconStats = {};
+		},
+		removeActiveScreen(state, action: PayloadAction<number>) {
+			const id = action.payload;
+			state.activeScreens = state.activeScreens.filter((s) => s.id !== id);
+			delete state.playlistsByScreenId[id];
+			state.loadingPlaylistIds = state.loadingPlaylistIds.filter((x) => x !== id);
+			if (state.focusedScreenId === id) {
+				state.focusedScreenId = state.activeScreens[0]?.id ?? null;
+			}
+		},
+		setFocusedScreen(state, action: PayloadAction<number | null>) {
+			state.focusedScreenId = action.payload;
+		},
+		clearActiveScreens(state) {
+			state.activeScreens = [];
+			state.playlistsByScreenId = {};
+			state.loadingPlaylistIds = [];
+			state.focusedScreenId = null;
 		},
 		appendBeaconLog(state, action: PayloadAction<BeaconLogEntry>) {
 			const entry = action.payload;
-			state.beaconLogs = [entry, ...state.beaconLogs].slice(0, 60);
+			state.beaconLogs = [entry, ...state.beaconLogs].slice(0, 80);
 
 			if ((entry.event === 'IMP' || entry.event === 'COMPLETE') && entry.lineItemId) {
 				const existing = state.beaconStats[entry.lineItemId] || {
@@ -121,8 +143,13 @@ export const simulatorSlice = createSlice({
 			.addCase(syncSimulatorScreenToCms.fulfilled, (state, action) => {
 				state.syncingScreenId = null;
 				state.localScreens = state.localScreens.map((s) => (s.id === action.payload.id ? action.payload : s));
-				state.selectedScreenId = action.payload.id;
-				state.selectedScreen = action.payload;
+				const exists = state.activeScreens.some((s) => s.id === action.payload.id);
+				if (exists) {
+					state.activeScreens = state.activeScreens.map((s) => (s.id === action.payload.id ? action.payload : s));
+				} else if (state.activeScreens.length < MAX_ACTIVE_SCREENS) {
+					state.activeScreens.push(action.payload);
+				}
+				state.focusedScreenId = action.payload.id;
 			})
 			.addCase(syncSimulatorScreenToCms.rejected, (state, action) => {
 				state.syncingScreenId = null;
@@ -136,37 +163,39 @@ export const simulatorSlice = createSlice({
 				state.batchSyncing = false;
 				const updatedMap = new Map(action.payload.synced.map((s) => [s.id, s]));
 				state.localScreens = state.localScreens.map((s) => updatedMap.get(s.id) || s);
-				if (action.payload.synced.length > 0 && !state.selectedScreenId) {
-					state.selectedScreenId = action.payload.synced[0].id;
-				}
 			})
 			.addCase(batchSyncSimulatorScreensToCms.rejected, (state, action) => {
 				state.batchSyncing = false;
 				state.error = (action.payload as string) || 'Failed to batch sync screens to CMS.';
 			})
 			.addCase(deleteLocalSimulatorScreen.fulfilled, (state, action) => {
-				state.localScreens = state.localScreens.filter((s) => s.id !== action.payload);
+				const id = action.payload;
+				state.localScreens = state.localScreens.filter((s) => s.id !== id);
 				state.screenPagination.total = Math.max(0, state.screenPagination.total - 1);
-				if (state.selectedScreenId === action.payload) {
-					state.selectedScreenId = null;
-					state.selectedScreen = null;
-					state.playlistData = null;
+				state.activeScreens = state.activeScreens.filter((s) => s.id !== id);
+				delete state.playlistsByScreenId[id];
+				state.loadingPlaylistIds = state.loadingPlaylistIds.filter((x) => x !== id);
+				if (state.focusedScreenId === id) {
+					state.focusedScreenId = state.activeScreens[0]?.id ?? null;
 				}
 			})
-			.addCase(fetchNodeDeliveryPlaylist.pending, (state) => {
-				state.loadingPlaylist = true;
+			.addCase(fetchNodeDeliveryPlaylist.pending, (state, action) => {
+				const id = action.meta.arg.id;
+				if (!state.loadingPlaylistIds.includes(id)) state.loadingPlaylistIds.push(id);
 				state.error = null;
 			})
 			.addCase(fetchNodeDeliveryPlaylist.fulfilled, (state, action) => {
-				state.loadingPlaylist = false;
-				state.playlistData = action.payload.data;
+				const id = action.meta.arg.id;
+				state.loadingPlaylistIds = state.loadingPlaylistIds.filter((x) => x !== id);
+				state.playlistsByScreenId[id] = action.payload.data;
 			})
 			.addCase(fetchNodeDeliveryPlaylist.rejected, (state, action) => {
-				state.loadingPlaylist = false;
+				const id = action.meta.arg.id;
+				state.loadingPlaylistIds = state.loadingPlaylistIds.filter((x) => x !== id);
 				state.error = (action.payload as string) || 'Failed to fetch playlist from Node API.';
 			});
 	},
 });
 
-export const { setScreenPagination, setScreenSearch, setSelectedSimulatorScreen, appendBeaconLog, clearBeaconLogs } = simulatorSlice.actions;
+export const { setScreenPagination, setScreenSearch, addActiveScreen, removeActiveScreen, setFocusedScreen, clearActiveScreens, appendBeaconLog, clearBeaconLogs } = simulatorSlice.actions;
 export default simulatorSlice.reducer;
