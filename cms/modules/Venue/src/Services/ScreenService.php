@@ -2,6 +2,7 @@
 
 namespace Modules\Venue\Services;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Modules\Core\Support\CodeGenerator;
 use Modules\Core\Support\DisplaySpecHelper;
@@ -26,6 +27,11 @@ class ScreenService
     public function getScreen(int|string $id): ?Screen
     {
         return $this->screenRepo->find($id);
+    }
+
+    public function getScreensByIds(array $ids): Collection
+    {
+        return $this->screenRepo->findByIds($ids);
     }
 
     public function getScreenByCode(string $code): ?Screen

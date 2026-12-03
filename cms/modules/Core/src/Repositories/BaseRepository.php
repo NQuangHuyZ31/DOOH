@@ -48,6 +48,16 @@ abstract class BaseRepository implements BaseRepositoryInterface
         return $this->newQuery()->find($id, $columns);
     }
 
+    public function findByIds(array $ids, array $columns = ['*']): Collection
+    {
+        $ids = array_values(array_unique(array_filter($ids)));
+        if (empty($ids)) {
+            return $this->model->newCollection();
+        }
+
+        return $this->newQuery()->whereIn($this->model->getKeyName(), $ids)->get($columns);
+    }
+
     public function create(array $data): Model
     {
         return $this->model->create($data);

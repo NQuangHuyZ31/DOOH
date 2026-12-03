@@ -29,6 +29,11 @@ class CreativeService
 		return $this->creativeRepository->find($id);
 	}
 
+	public function getCreativesByIds(array $ids): Collection
+	{
+		return $this->creativeRepository->findByIds($ids);
+	}
+
 	public function createCreative(array $data, ?int $userId = null, bool $canReview = false): Creative
 	{
 		$data['user_id'] = $userId ?? ($data['user_id'] ?? null);
