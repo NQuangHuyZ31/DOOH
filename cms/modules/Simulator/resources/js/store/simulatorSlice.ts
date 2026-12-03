@@ -188,6 +188,10 @@ export const simulatorSlice = createSlice({
 				const id = action.meta.arg.id;
 				state.loadingPlaylistIds = state.loadingPlaylistIds.filter((x) => x !== id);
 				state.playlistsByScreenId[id] = action.payload.data;
+				const currentFocusedSlots = state.focusedScreenId ? state.playlistsByScreenId[state.focusedScreenId]?.slots_count ?? 0 : 0;
+				if ((action.payload.data.slots_count || 0) > 0 && currentFocusedSlots === 0) {
+					state.focusedScreenId = id;
+				}
 			})
 			.addCase(fetchNodeDeliveryPlaylist.rejected, (state, action) => {
 				const id = action.meta.arg.id;

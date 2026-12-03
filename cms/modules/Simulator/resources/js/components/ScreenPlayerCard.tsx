@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect } from 'react';
-import { Button, Card, Space, Tag, Tooltip } from 'antd';
+import { Button, Card, Space, Tag, Tooltip, Typography } from 'antd';
 import { CloseOutlined, EyeOutlined, ReloadOutlined } from '@ant-design/icons';
 import { UREKA_COLORS } from '@core/configs/theme';
 import { toScreenMeta } from '../Action/simulatorApi';
@@ -12,6 +12,7 @@ interface ScreenPlayerCardProps {
 	playlistData: SimulatorPlaylistData | null;
 	loading: boolean;
 	isFocused: boolean;
+	compact?: boolean;
 	globalCommand: GlobalPlaybackCommand | null;
 	onFocus: (screenId: number) => void;
 	onRefresh: (screen: SimulatorScreenItem) => void;
@@ -19,7 +20,7 @@ interface ScreenPlayerCardProps {
 	onReportTelemetry: (telemetry: FocusedScreenTelemetry) => void;
 }
 
-export const ScreenPlayerCard: React.FC<ScreenPlayerCardProps> = ({ screen, playlistData, loading, isFocused, globalCommand, onFocus, onRefresh, onRemove, onReportTelemetry }) => {
+export const ScreenPlayerCard: React.FC<ScreenPlayerCardProps> = ({ screen, playlistData, loading, isFocused, compact = false, globalCommand, onFocus, onRefresh, onRemove, onReportTelemetry }) => {
 	const handleAutoRefresh = useCallback(() => onRefresh(screen), [onRefresh, screen]);
 	const engine = usePlayerEngine(playlistData, handleAutoRefresh, screen, globalCommand);
 	const screenMeta = toScreenMeta(screen);
@@ -40,19 +41,17 @@ export const ScreenPlayerCard: React.FC<ScreenPlayerCardProps> = ({ screen, play
 		<Card
 			size="small"
 			onClick={() => !isFocused && onFocus(screen.id)}
-			style={{ borderColor: isFocused ? UREKA_COLORS.primary : undefined, cursor: isFocused ? 'default' : 'pointer' }}
+			style={{ height: '100%', borderColor: isFocused ? UREKA_COLORS.primary : undefined, cursor: isFocused ? 'default' : 'pointer' }}
 			title={
-				<Space size={6} wrap>
-					<span>{`${screen.name} [${screen.code}]`}</span>
-					{isFocused && (
-						<Tag color="magenta" style={{ margin: 0 }}>
-							Inspecting
-						</Tag>
-					)}
-				</Space>
+				<div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+					<Typography.Text strong ellipsis={{ tooltip: `${screen.name} [${screen.code}]` }} style={{ maxWidth: '100%', fontSize: 13 }}>
+						{`${screen.name} [${screen.code}]`}
+					</Typography.Text>
+					{isFocused && <Tag color="magenta" style={{ margin: 0, flexShrink: 0 }}>Inspecting</Tag>}
+				</div>
 			}
 			extra={
-				<Space size={4} onClick={(e) => e.stopPropagation()}>
+				<Space size={2} onClick={(e) => e.stopPropagation()}>
 					{!isFocused && (
 						<Tooltip title="Inspect telemetry & queue">
 							<Button size="small" type="text" icon={<EyeOutlined />} onClick={() => onFocus(screen.id)} />
@@ -67,7 +66,7 @@ export const ScreenPlayerCard: React.FC<ScreenPlayerCardProps> = ({ screen, play
 				</Space>
 			}
 		>
-			<LedFrameMockup screen={screenMeta} hasSlots={(playlistData?.playlist.length || 0) > 0} engine={engine} />
+			<LedFrameMockup screen={screenMeta} hasSlots={(playlistData?.playlist.length || 0) > 0} engine={engine} compact={compact} />
 		</Card>
 	);
 };

@@ -69,6 +69,7 @@ export const SimulatorPage: React.FC = () => {
 											playlistData={sim.playlistsByScreenId[screen.id] ?? null}
 											loading={sim.loadingPlaylistIds.includes(screen.id)}
 											isFocused={sim.focusedScreen?.id === screen.id}
+											compact={sim.activeScreens.length > 1}
 											globalCommand={sim.globalCommand}
 											onFocus={sim.handleFocusScreen}
 											onRefresh={sim.handleFetchNodePlaylist}
@@ -84,12 +85,16 @@ export const SimulatorPage: React.FC = () => {
 				</Col>
 				<Col xs={24} lg={8}>
 					<EventDebugPanel
+						activeScreens={sim.activeScreens}
+						playlistsByScreenId={sim.playlistsByScreenId}
+						focusedScreenId={sim.focusedScreen?.id ?? null}
 						playlistData={focusedPlaylist}
 						activeIndex={activeTelemetry?.activeIndex ?? 0}
 						remainingSeconds={activeTelemetry?.remainingSeconds ?? 0}
 						refreshCountdown={activeTelemetry?.refreshCountdown ?? 0}
 						offlineQueuedCount={activeTelemetry?.offlineQueuedCount ?? 0}
 						beaconLogs={sim.beaconLogs}
+						onFocusScreen={sim.handleFocusScreen}
 						onSelectSlot={activeTelemetry?.jumpToSlot ?? noopJump}
 						onClearLogs={sim.handleClearLogs}
 					/>
