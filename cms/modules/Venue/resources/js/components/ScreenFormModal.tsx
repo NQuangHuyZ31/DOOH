@@ -59,11 +59,6 @@ export const ScreenFormModal: React.FC<ScreenFormModalProps> = ({ open, venues, 
 		const found = resolutionPresets.find((p) => p.value === presetVal) as { value: string; width?: number; height?: number } | undefined;
 		if (found?.width && found?.height) {
 			form.setFieldsValue({ resolution_width: found.width, resolution_height: found.height });
-		} else {
-			if (presetVal === '1080p_land') form.setFieldsValue({ resolution_width: 1920, resolution_height: 1080 });
-			if (presetVal === '1080p_port') form.setFieldsValue({ resolution_width: 1080, resolution_height: 1920 });
-			if (presetVal === '4k_land') form.setFieldsValue({ resolution_width: 3840, resolution_height: 2160 });
-			if (presetVal === '4k_port') form.setFieldsValue({ resolution_width: 2160, resolution_height: 3840 });
 		}
 	};
 

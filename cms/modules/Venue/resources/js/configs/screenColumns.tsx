@@ -11,6 +11,8 @@ interface ScreenColumnActions {
 	onShowCredentials: (item: ScreenItem) => void;
 }
 
+const ORIENT_COLORS: Record<string, string> = { landscape: 'cyan', portrait: 'magenta', square: 'blue', ribbon: 'purple', custom: 'default' };
+
 export const getScreenColumns = ({ onEdit, onDelete, onPreview, onShowCredentials }: ScreenColumnActions) => [
 	{
 		title: 'Screen Code',
@@ -40,7 +42,7 @@ export const getScreenColumns = ({ onEdit, onDelete, onPreview, onShowCredential
 		width: 160,
 		render: (_: unknown, record: ScreenItem) => (
 			<div>
-				<Tag color={record.orientation === 'portrait' ? 'magenta' : 'blue'}>
+				<Tag color={ORIENT_COLORS[record.orientation] || 'blue'}>
 					{record.resolution_width} × {record.resolution_height}
 				</Tag>
 				<div style={{ fontSize: 11, color: '#8c8c8c', marginTop: 2 }}>
@@ -63,8 +65,13 @@ export const getScreenColumns = ({ onEdit, onDelete, onPreview, onShowCredential
 		title: 'Connection',
 		dataIndex: 'connectivity_status',
 		key: 'connectivity_status',
-		width: 110,
-		render: (val: string) => <StatusTag status={val || 'offline'} />,
+		width: 145,
+		render: (val: string, record: ScreenItem) => (
+			<div>
+				<StatusTag status={val || 'offline'} />
+				{record.last_heartbeat_at && <div style={{ fontSize: 11, color: '#8c8c8c', marginTop: 2 }}>{record.last_heartbeat_at.slice(0, 16).replace('T', ' ')}</div>}
+			</div>
+		),
 	},
 	{
 		title: 'Status',

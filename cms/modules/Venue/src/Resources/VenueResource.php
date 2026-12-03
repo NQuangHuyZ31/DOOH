@@ -33,7 +33,7 @@ class VenueResource extends JsonResource
             'contact_name' => $this->contact_name,
             'contact_phone' => $this->contact_phone,
             'status' => $this->status,
-            'screens_count' => $this->whenLoaded('screens', fn() => $this->screens->count()),
+            'screens_count' => (int) ($this->screens_count ?? ($this->relationLoaded('screens') ? $this->screens->count() : 0)),
             'screens' => ScreenResource::collection($this->whenLoaded('screens')),
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),

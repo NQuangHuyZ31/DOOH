@@ -4,7 +4,6 @@ namespace Modules\Venue\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Modules\Core\Traits\Filterable;
 use Modules\Core\Traits\HasOwner;
@@ -73,10 +72,5 @@ class Screen extends Model
     public function venue(): BelongsTo
     {
         return $this->belongsTo(Venue::class);
-    }
-
-    public function groups(): BelongsToMany
-    {
-        return $this->belongsToMany(ScreenGroup::class, 'screen_group_items');
     }
 }
