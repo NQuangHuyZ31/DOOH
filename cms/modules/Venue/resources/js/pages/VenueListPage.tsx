@@ -95,7 +95,7 @@ export const VenueListPage: React.FC = () => {
 
 	return (
 		<ListLayout title="DOOH Screen & Venue Hub" description="Manage physical locations, screen display specs, Edge Player credentials and telemetry" extraActions={renderActions}>
-			<VenueStatsBar venues={venues} screens={screens} />
+			<VenueStatsBar venues={venues} screens={screens} totalVenues={venuePagination.total} totalScreens={screenPagination.total} />
 			<Tabs activeKey={activeTab} onChange={(k) => setActiveTab(k as 'screens' | 'venues')} items={tabItems} />
 			<VenueFormModal open={modal?.type === 'venue'} initialValues={modal?.type === 'venue' ? modal.item : null} loading={submitting} onCancel={() => setModal(null)} onSubmit={handleSaveVenue} />
 			<ScreenFormModal open={modal?.type === 'screen'} venues={venues} initialValues={modal?.type === 'screen' ? modal.item : null} loading={submitting} onCancel={() => setModal(null)} onSubmit={handleSaveScreen} />

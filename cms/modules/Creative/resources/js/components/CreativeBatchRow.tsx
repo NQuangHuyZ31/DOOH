@@ -21,7 +21,7 @@ interface CreativeBatchRowProps {
 
 const TYPE_UPLOAD_CFG: Record<CreativeType, { accept: string; buttonText: string; maxSizeMb: number }> = {
 	video: { accept: 'video/mp4,video/quicktime,.mp4,.mov', buttonText: 'Upload Video (MP4)', maxSizeMb: 100 },
-	image: { accept: 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp', buttonText: 'Upload Image (JPG/PNG)', maxSizeMb: 10 },
+	image: { accept: 'image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif', buttonText: 'Upload Image (JPG/PNG/GIF)', maxSizeMb: 10 },
 	html5: { accept: 'application/zip,.zip', buttonText: 'Upload HTML5 ZIP', maxSizeMb: 30 },
 	vast: { accept: '', buttonText: 'Enter VAST Tag URL', maxSizeMb: 0 },
 };

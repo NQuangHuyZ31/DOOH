@@ -542,4 +542,17 @@ class CreativeApiTest extends TestCase
 			->assertStatus(200)
 			->assertJsonPath('status', 'success');
 	}
+
+	public function test_create_image_creative_with_gif_url_succeeds(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$this->postJson('/admin/api/creative', [
+			'name' => 'Animated GIF Banner',
+			'type' => 'image',
+			'media_url' => 'https://cdn.example.com/promo.gif',
+			'width' => 1920,
+			'height' => 1080,
+		])->assertStatus(201)->assertJsonPath('data.type', 'image')->assertJsonPath('data.media_url', 'https://cdn.example.com/promo.gif');
+	}
 }

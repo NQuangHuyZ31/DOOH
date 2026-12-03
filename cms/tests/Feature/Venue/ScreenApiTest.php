@@ -345,4 +345,19 @@ class ScreenApiTest extends TestCase
         $screenRes->assertStatus(201);
         $this->assertLessThanOrEqual(64, strlen($screenRes->json('data.code')));
     }
+
+	public function test_create_screen_rejects_slot_duration_exceeding_loop_duration(): void
+	{
+		$this->authenticateAsSuperAdmin();
+		$venue = Venue::create(['code' => 'VN-LOOP-VAL', 'name' => 'Loop Test Venue', 'status' => 'active']);
+
+		$this->postJson('/admin/api/venue/screen', [
+			'venue_id' => $venue->id,
+			'name' => 'Bad Slot Screen',
+			'resolution_width' => 1920,
+			'resolution_height' => 1080,
+			'loop_duration_seconds' => 30,
+			'default_slot_seconds' => 60,
+		])->assertStatus(422)->assertJsonValidationErrors(['default_slot_seconds']);
+	}
 }

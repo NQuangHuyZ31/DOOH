@@ -55,9 +55,9 @@ class UploadFileRequest extends FormRequest
 	protected function getAllowedMimesByFolder(string $folder): string
 	{
 		return match ($folder) {
-			'avatars', 'images' => 'jpg,jpeg,png,webp',
-			'creatives' => 'mp4,mov,avi,jpg,jpeg,png,webp,zip,xml',
-			default => 'mp4,mov,jpg,jpeg,png,webp,zip,pdf,xml',
+			'avatars', 'images' => 'jpg,jpeg,png,webp,gif',
+			'creatives' => 'mp4,mov,avi,jpg,jpeg,png,webp,gif,zip,xml',
+			default => 'mp4,mov,jpg,jpeg,png,webp,gif,zip,pdf,xml',
 		};
 	}
 }
