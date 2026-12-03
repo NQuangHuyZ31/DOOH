@@ -98,8 +98,8 @@ class VastParserService
 									'url' => $mediaUrl,
 									'type' => (string) ($mf['type'] ?? 'video/mp4'),
 									'delivery' => (string) ($mf['delivery'] ?? 'progressive'),
-									'width' => (int) ($mf['width'] ?? 1920),
-									'height' => (int) ($mf['height'] ?? 1080),
+									'width' => isset($mf['width']) && (int) $mf['width'] > 0 ? (int) $mf['width'] : null,
+									'height' => isset($mf['height']) && (int) $mf['height'] > 0 ? (int) $mf['height'] : null,
 									'bitrate' => isset($mf['bitrate']) ? (int) $mf['bitrate'] : null,
 								];
 							}
@@ -110,9 +110,9 @@ class VastParserService
 		}
 
 		$bestMedia = $this->selectBestMediaFile($mediaFiles);
-		$width = $bestMedia ? $bestMedia['width'] : 1920;
-		$height = $bestMedia ? $bestMedia['height'] : 1080;
-		$aspectRatio = DisplaySpecHelper::deriveAspectRatio($width, $height);
+		$width = $bestMedia['width'] ?? null;
+		$height = $bestMedia['height'] ?? null;
+		$aspectRatio = ($width && $height) ? DisplaySpecHelper::deriveAspectRatio($width, $height) : null;
 
 		return [
 			'version' => $version,

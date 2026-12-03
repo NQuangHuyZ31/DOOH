@@ -149,4 +149,49 @@ XML;
 			'height' => 1080,
 		]);
 	}
+
+	public function test_vast_without_dimensions_keeps_width_height_and_aspect_ratio_null(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$xmlNoDims = <<<'XML'
+<VAST version="4.0">
+	<Ad id="no-dim">
+		<InLine>
+			<AdTitle>Dynamic VAST</AdTitle>
+			<Creatives>
+				<Creative>
+					<Linear>
+						<Duration>00:00:10</Duration>
+						<MediaFiles>
+							<MediaFile delivery="progressive" type="video/mp4">https://cdn.dsp.com/media/dynamic.mp4</MediaFile>
+						</MediaFiles>
+					</Linear>
+				</Creative>
+			</Creatives>
+		</InLine>
+	</Ad>
+</VAST>
+XML;
+
+		Http::fake(['https://ads.dsp.com/no-dims.xml' => Http::response($xmlNoDims, 200)]);
+
+		$response = $this->postJson('/admin/api/creative', [
+			'name' => 'Dynamic VAST Asset',
+			'type' => 'vast',
+			'media_url' => 'https://ads.dsp.com/no-dims.xml',
+		]);
+
+		$response->assertStatus(201)
+			->assertJsonPath('data.width', null)
+			->assertJsonPath('data.height', null)
+			->assertJsonPath('data.aspect_ratio', null);
+
+		$this->assertDatabaseHas('creatives', [
+			'name' => 'Dynamic VAST Asset',
+			'width' => null,
+			'height' => null,
+			'aspect_ratio' => null,
+		]);
+	}
 }

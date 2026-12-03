@@ -20,9 +20,9 @@ export interface CreativeItem {
 	status: CreativeStatus;
 	media_url: string;
 	thumbnail_url: string | null;
-	width: number;
-	height: number;
-	aspect_ratio: string;
+	width: number | null;
+	height: number | null;
+	aspect_ratio: string | null;
 	duration_seconds: number | null;
 	file_size_bytes: number | null;
 	mime_type: string | null;
@@ -48,9 +48,9 @@ export interface CreativeFormData {
 	status?: CreativeStatus;
 	media_url: string;
 	thumbnail_url?: string;
-	width: number;
-	height: number;
-	duration_seconds?: number;
+	width: number | null;
+	height: number | null;
+	duration_seconds?: number | null;
 	file_size_bytes?: number;
 	mime_type?: string;
 	metadata?: Record<string, any>;
@@ -65,8 +65,8 @@ export interface CreativeRowItem {
 	file?: File;
 	media_url: string;
 	thumbnail_url?: string;
-	width: number;
-	height: number;
+	width: number | null;
+	height: number | null;
 	duration_seconds?: number | null;
 	file_size_bytes?: number;
 	mime_type?: string;

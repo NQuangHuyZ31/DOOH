@@ -109,7 +109,7 @@ export const CreativePreviewModal: React.FC<CreativePreviewModalProps> = ({ open
 				<Descriptions.Item label="Status">
 					<Tag color={creative.status === 'approved' ? 'success' : creative.status === 'rejected' ? 'error' : 'warning'}>{creative.status.toUpperCase()}</Tag>
 				</Descriptions.Item>
-				<Descriptions.Item label="Resolution">{`${creative.width}×${creative.height} (${creative.aspect_ratio})`}</Descriptions.Item>
+				<Descriptions.Item label="Resolution">{creative.width && creative.height ? `${creative.width}×${creative.height}${creative.aspect_ratio ? ` (${creative.aspect_ratio})` : ''}` : 'Dynamic (VAST)'}</Descriptions.Item>
 				<Descriptions.Item label="Duration">{creative.type === 'image' || !creative.duration_seconds ? '— (Static Image)' : `${creative.duration_seconds}s`}</Descriptions.Item>
 				{creative.type === 'vast' && (
 					<Descriptions.Item label="VAST Info" span={2}>
