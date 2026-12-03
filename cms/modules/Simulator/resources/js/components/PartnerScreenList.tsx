@@ -1,13 +1,14 @@
 import React from 'react';
-import { Button, Card, Empty, Input, List, Popconfirm, Space, Tag, Typography } from 'antd';
-import { DeleteOutlined, PlayCircleOutlined, SyncOutlined } from '@ant-design/icons';
+import { Button, Card, Empty, Input, List, Popconfirm, Space, Tag, Tooltip, Typography } from 'antd';
+import { CloseCircleOutlined, DeleteOutlined, PlayCircleOutlined, SyncOutlined } from '@ant-design/icons';
+import { MAX_ACTIVE_SCREENS } from '../store/simulatorSlice';
 import type { SimulatorScreenItem } from '../types/simulator';
 
 interface PartnerScreenListProps {
 	screens: SimulatorScreenItem[];
 	pagination: { current: number; pageSize: number; total: number };
 	search: string;
-	selectedScreenId: number | null;
+	activeScreenIds: number[];
 	syncingScreenId: number | null;
 	batchSyncing: boolean;
 	loading: boolean;
@@ -15,12 +16,29 @@ interface PartnerScreenListProps {
 	onPageChange: (page: number, pageSize: number) => void;
 	onSyncToCms: (screen: SimulatorScreenItem) => void;
 	onBatchSyncAll: (unsynced: SimulatorScreenItem[]) => void;
-	onLoadPlayer: (screen: SimulatorScreenItem) => void;
+	onAddToWall: (screen: SimulatorScreenItem) => void;
+	onRemoveFromWall: (screenId: number) => void;
 	onDelete: (id: number) => void;
 }
 
-export const PartnerScreenList: React.FC<PartnerScreenListProps> = ({ screens, pagination, search, selectedScreenId, syncingScreenId, batchSyncing, loading, onSearchChange, onPageChange, onSyncToCms, onBatchSyncAll, onLoadPlayer, onDelete }) => {
+export const PartnerScreenList: React.FC<PartnerScreenListProps> = ({
+	screens,
+	pagination,
+	search,
+	activeScreenIds,
+	syncingScreenId,
+	batchSyncing,
+	loading,
+	onSearchChange,
+	onPageChange,
+	onSyncToCms,
+	onBatchSyncAll,
+	onAddToWall,
+	onRemoveFromWall,
+	onDelete,
+}) => {
 	const unsyncedScreens = screens.filter((s) => s.sync_status !== 'synced');
+	const isWallFull = activeScreenIds.length >= MAX_ACTIVE_SCREENS;
 
 	return (
 		<Card
@@ -48,23 +66,29 @@ export const PartnerScreenList: React.FC<PartnerScreenListProps> = ({ screens, p
 					pagination={{ current: pagination.current, pageSize: pagination.pageSize, total: pagination.total, size: 'small', hideOnSinglePage: true, onChange: onPageChange }}
 					renderItem={(screen) => {
 						const isSynced = screen.sync_status === 'synced';
-						const isSelected = screen.id === selectedScreenId;
+						const isActive = activeScreenIds.includes(screen.id);
 						return (
 							<List.Item
 								style={{
 									padding: '8px 12px',
 									borderRadius: 6,
-									background: isSelected ? 'rgba(234, 8, 139, 0.06)' : 'transparent',
+									background: isActive ? 'rgba(234, 8, 139, 0.06)' : 'transparent',
 								}}
 								actions={[
 									!isSynced ? (
 										<Button key="sync" size="small" type="primary" icon={<SyncOutlined />} loading={syncingScreenId === screen.id} onClick={() => onSyncToCms(screen)}>
 											Sync to CMS
 										</Button>
-									) : (
-										<Button key="load" size="small" icon={<PlayCircleOutlined />} onClick={() => onLoadPlayer(screen)}>
-											Load Player
+									) : isActive ? (
+										<Button key="remove" size="small" danger icon={<CloseCircleOutlined />} onClick={() => onRemoveFromWall(screen.id)}>
+											Remove
 										</Button>
+									) : (
+										<Tooltip key="add" title={isWallFull ? `Max ${MAX_ACTIVE_SCREENS} screens active` : ''}>
+											<Button size="small" icon={<PlayCircleOutlined />} disabled={isWallFull} onClick={() => onAddToWall(screen)}>
+												Add to Wall
+											</Button>
+										</Tooltip>
 									),
 									<Popconfirm key="del" title="Remove this simulator screen?" onConfirm={() => onDelete(screen.id)}>
 										<Button size="small" danger type="text" icon={<DeleteOutlined />} />
@@ -74,6 +98,7 @@ export const PartnerScreenList: React.FC<PartnerScreenListProps> = ({ screens, p
 								<Space wrap size={6}>
 									<Typography.Text strong>{screen.name}</Typography.Text>
 									<Tag color={isSynced ? 'success' : 'warning'}>{isSynced ? 'SYNCED' : 'UNSYNCED'}</Tag>
+									{isActive && <Tag color="purple">ON WALL</Tag>}
 									{screen.code && <Tag color="magenta">{screen.code}</Tag>}
 									<Tag color="blue">{screen.is_24_7 ? '24/7' : `${(screen.opening_time || '06:00').slice(0, 5)}–${(screen.closing_time || '23:00').slice(0, 5)}`}</Tag>
 									<Typography.Text type="secondary" style={{ fontSize: 12 }}>

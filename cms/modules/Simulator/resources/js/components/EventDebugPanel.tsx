@@ -27,9 +27,9 @@ export const EventDebugPanel: React.FC<EventDebugPanelProps> = ({ playlistData, 
 		<Space direction="vertical" size={14} style={{ width: '100%' }}>
 			<Card size="small" title="Playback Telemetry">
 				{playlistData ? (
-					<Descriptions size="small" column={2} bordered>
+					<Descriptions size="small" column={1} bordered styles={{ label: { width: 120, whiteSpace: 'nowrap' }, content: { wordBreak: 'break-word' } }}>
 						<Descriptions.Item label="Source">
-							<Tag color="success">Node API Live</Tag>
+							<Tag color="success" style={{ margin: 0 }}>Node API Live</Tag>
 						</Descriptions.Item>
 						<Descriptions.Item label="Screen">{playlistData.screen.code}</Descriptions.Item>
 						<Descriptions.Item label="Resolution">{`${playlistData.screen.resolution_width}×${playlistData.screen.resolution_height}`}</Descriptions.Item>
@@ -37,8 +37,8 @@ export const EventDebugPanel: React.FC<EventDebugPanelProps> = ({ playlistData, 
 						<Descriptions.Item label="Slot Remaining">{`${remainingSeconds}s`}</Descriptions.Item>
 						<Descriptions.Item label="Next Sync">{`${refreshCountdown}s`}</Descriptions.Item>
 						{offlineQueuedCount > 0 && (
-							<Descriptions.Item label="Offline Queue" span={2}>
-								<Tag color="warning">{offlineQueuedCount} beacon(s) pending replay</Tag>
+							<Descriptions.Item label="Offline Queue">
+								<Tag color="warning" style={{ margin: 0 }}>{offlineQueuedCount} beacon(s) pending replay</Tag>
 							</Descriptions.Item>
 						)}
 					</Descriptions>
@@ -104,6 +104,11 @@ export const EventDebugPanel: React.FC<EventDebugPanelProps> = ({ playlistData, 
 									<Typography.Text code style={{ fontSize: 11 }}>
 										{log.timestamp}
 									</Typography.Text>
+									{log.screenCode && (
+										<Tag color="magenta" style={{ margin: 0 }}>
+											{log.screenCode}
+										</Tag>
+									)}
 									<Tag color="cyan" style={{ margin: 0 }}>
 										{log.event}
 									</Tag>
