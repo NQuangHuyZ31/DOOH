@@ -2,98 +2,46 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppDispatch } from '@core/store/hooks';
 import { selectBestVastMedia, simulatorApi } from '../Action/simulatorApi';
 import { appendBeaconLog } from '../store/simulatorSlice';
-import type { BeaconLogEntry, ParsedVastResult, SimulatorPlaylistData, SimulatorScreenItem, SimulatorSlot } from '../types/simulator';
-
-interface QueuedBeacon {
-	url: string;
-	event: 'IMP' | 'COMPLETE' | 'VAST_IMP' | 'VAST_COMPLETE';
-	lineItemId?: number;
-	lineItemName?: string;
-}
+import type { ParsedVastResult, SimulatorPlaylistData, SimulatorScreenItem, SimulatorSlot } from '../types/simulator';
+import { makeBeaconLog } from '../utils/beaconLog';
+import { useBeaconQueue } from './useBeaconQueue';
+import { useScreenHeartbeat } from './useScreenHeartbeat';
 
 const VIDEO_HARD_CUT_GRACE_SECONDS = 2;
-
-const makeLog = (partial: Omit<BeaconLogEntry, 'id' | 'timestamp'>): BeaconLogEntry => ({
-	id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-	timestamp: new Date().toLocaleTimeString('en-GB', { hour12: false }),
-	...partial,
-});
 
 export const usePlayerEngine = (playlistData: SimulatorPlaylistData | null, onAutoRefresh: () => void, selectedScreen: SimulatorScreenItem | null = null) => {
 	const dispatch = useAppDispatch();
 	const [activePlaylist, setActivePlaylist] = useState<SimulatorPlaylistData | null>(playlistData);
-	const [isPlaying, setIsPlaying] = useState(false);
-	const [isMuted, setIsMuted] = useState(true);
-	const [isOffline, setIsOffline] = useState(false);
-	const [slotCursor, setSlotCursor] = useState(0);
-	const [playCycle, setPlayCycle] = useState(0);
-	const [remainingSeconds, setRemainingSeconds] = useState(0);
-	const [refreshCountdown, setRefreshCountdown] = useState(0);
+	const [controls, setControls] = useState({ isPlaying: false, isMuted: true, isOffline: false });
+	const [cursor, setCursor] = useState({ slotCursor: 0, playCycle: 0 });
+	const [timers, setTimers] = useState({ remainingSeconds: 0, refreshCountdown: 0 });
 	const [resolvedVast, setResolvedVast] = useState<ParsedVastResult | null>(null);
 
+	const { sendBeacon, offlineQueuedCount } = useBeaconQueue(controls.isOffline);
+	useScreenHeartbeat(selectedScreen, controls.isOffline);
+
 	const activePlaylistRef = useRef<SimulatorPlaylistData | null>(activePlaylist);
-	const isPlayingRef = useRef(isPlaying);
+	const isPlayingRef = useRef(controls.isPlaying);
 	const onAutoRefreshRef = useRef(onAutoRefresh);
 	const remainingRef = useRef(0);
 	const refreshRef = useRef(0);
 	const pendingPlaylistRef = useRef<SimulatorPlaylistData | null>(null);
-	const offlineQueueRef = useRef<QueuedBeacon[]>([]);
 	const impressionSentRef = useRef(false);
 	const completeSentRef = useRef(false);
 
 	activePlaylistRef.current = activePlaylist;
-	isPlayingRef.current = isPlaying;
+	isPlayingRef.current = controls.isPlaying;
 	onAutoRefreshRef.current = onAutoRefresh;
 
 	const slots = activePlaylist?.playlist || [];
-	const activeIndex = slots.length > 0 ? slotCursor % slots.length : 0;
+	const activeIndex = slots.length > 0 ? cursor.slotCursor % slots.length : 0;
 	const activeSlot: SimulatorSlot | null = slots.length > 0 ? slots[activeIndex] : null;
-
-	const sendBeacon = useCallback(
-		async (item: QueuedBeacon) => {
-			if (isOffline || !navigator.onLine) {
-				offlineQueueRef.current.push(item);
-				dispatch(appendBeaconLog(makeLog({ event: item.event, lineItemId: item.lineItemId, lineItemName: item.lineItemName, url: item.url, statusCode: 'OFFLINE', latencyMs: 0, detail: 'Queued for online replay' })));
-				return;
-			}
-			const { statusCode, latencyMs } = await simulatorApi.fireBeacon(item.url);
-			dispatch(appendBeaconLog(makeLog({ event: item.event, lineItemId: item.lineItemId, lineItemName: item.lineItemName, url: item.url, statusCode, latencyMs })));
-		},
-		[dispatch, isOffline],
-	);
-
-	// Flush offline queue when reconnecting
-	useEffect(() => {
-		const replayOfflineQueue = async () => {
-			if (isOffline || offlineQueueRef.current.length === 0) return;
-			const pending = [...offlineQueueRef.current];
-			offlineQueueRef.current = [];
-			for (const entry of pending) {
-				await sendBeacon(entry);
-			}
-		};
-		replayOfflineQueue();
-		window.addEventListener('online', replayOfflineQueue);
-		return () => window.removeEventListener('online', replayOfflineQueue);
-	}, [isOffline, sendBeacon]);
-
-	// Send device heartbeat immediately when synced screen loads and every 60s while online
-	useEffect(() => {
-		if (!selectedScreen || selectedScreen.sync_status !== 'synced' || !selectedScreen.code || isOffline) return;
-		const pingHeartbeat = async () => {
-			const { statusCode, latencyMs } = await simulatorApi.sendHeartbeat(selectedScreen);
-			dispatch(appendBeaconLog(makeLog({ event: 'HEARTBEAT', statusCode, latencyMs, detail: `${selectedScreen.code} → online` })));
-		};
-		pingHeartbeat();
-		const timer = window.setInterval(pingHeartbeat, 60000);
-		return () => window.clearInterval(timer);
-	}, [selectedScreen, isOffline, dispatch]);
 
 	// Deferred Playlist Refresh: swap immediately on screen switch / idle / empty, otherwise defer until active slot ends
 	useEffect(() => {
 		const nextRefresh = playlistData?.refresh_seconds || 120;
 		refreshRef.current = playlistData ? nextRefresh : 0;
-		setRefreshCountdown(refreshRef.current);
+		setTimers((t) => ({ ...t, refreshCountdown: refreshRef.current }));
 
 		const current = activePlaylistRef.current;
 		const isSameScreen = Boolean(playlistData?.screen.code && current?.screen.code === playlistData.screen.code);
@@ -108,16 +56,14 @@ export const usePlayerEngine = (playlistData: SimulatorPlaylistData | null, onAu
 		impressionSentRef.current = false;
 		completeSentRef.current = false;
 		setActivePlaylist(playlistData);
-		setSlotCursor(0);
-		setPlayCycle((prev) => prev + 1);
+		setCursor((c) => ({ slotCursor: 0, playCycle: c.playCycle + 1 }));
 		if (!playlistData || playlistData.playlist.length === 0) {
-			setIsPlaying(false);
+			setControls((c) => ({ ...c, isPlaying: false }));
 			remainingRef.current = 0;
-			setRemainingSeconds(0);
+			setTimers((t) => ({ ...t, remainingSeconds: 0 }));
 		}
 	}, [playlistData]);
 
-	// Advance to next slot cleanly and apply deferred playlist if queued
 	const nextSlot = useCallback(() => {
 		impressionSentRef.current = false;
 		completeSentRef.current = false;
@@ -127,14 +73,12 @@ export const usePlayerEngine = (playlistData: SimulatorPlaylistData | null, onAu
 			const nextPlaylist = pendingPlaylistRef.current;
 			pendingPlaylistRef.current = null;
 			setActivePlaylist(nextPlaylist);
-			setSlotCursor(0);
-			setPlayCycle((prev) => prev + 1);
+			setCursor((c) => ({ slotCursor: 0, playCycle: c.playCycle + 1 }));
 			return;
 		}
 
 		if (slots.length === 0) return;
-		setSlotCursor((prev) => (prev + 1) % slots.length);
-		setPlayCycle((prev) => prev + 1);
+		setCursor((c) => ({ slotCursor: (c.slotCursor + 1) % slots.length, playCycle: c.playCycle + 1 }));
 	}, [slots.length]);
 
 	const fireImpression = useCallback(() => {
@@ -148,7 +92,6 @@ export const usePlayerEngine = (playlistData: SimulatorPlaylistData | null, onAu
 
 	const fireCompleteAndAdvance = useCallback(() => {
 		if (!activeSlot) return;
-		// Never fire COMPLETE if IMP was never recorded (e.g. browser blocked autoplay in background tab)
 		if (impressionSentRef.current && !completeSentRef.current) {
 			completeSentRef.current = true;
 			if (activeSlot.tracking?.complete_url) {
@@ -162,7 +105,7 @@ export const usePlayerEngine = (playlistData: SimulatorPlaylistData | null, onAu
 	const handleMediaError = useCallback(
 		(reason: string) => {
 			if (activeSlot) {
-				dispatch(appendBeaconLog(makeLog({ event: 'SKIP', lineItemId: activeSlot.line_item_id, lineItemName: activeSlot.line_item_name, statusCode: 'ERR', latencyMs: 0, detail: reason })));
+				dispatch(appendBeaconLog(makeBeaconLog({ event: 'SKIP', lineItemId: activeSlot.line_item_id, lineItemName: activeSlot.line_item_name, statusCode: 'ERR', latencyMs: 0, detail: reason })));
 			}
 			nextSlot();
 		},
@@ -174,12 +117,11 @@ export const usePlayerEngine = (playlistData: SimulatorPlaylistData | null, onAu
 	fireCompleteRef.current = fireCompleteAndAdvance;
 	handleErrorRef.current = handleMediaError;
 
-	// Initialize slot duration & resolve VAST XML when a new playCycle starts
 	useEffect(() => {
-		if (!isPlaying || !activeSlot) return;
+		if (!controls.isPlaying || !activeSlot) return;
 		const initialDuration = activeSlot.duration || 15;
 		remainingRef.current = initialDuration;
-		setRemainingSeconds(initialDuration);
+		setTimers((t) => ({ ...t, remainingSeconds: initialDuration }));
 		setResolvedVast(null);
 
 		if (activeSlot.type !== 'vast') return;
@@ -201,7 +143,7 @@ export const usePlayerEngine = (playlistData: SimulatorPlaylistData | null, onAu
 				setResolvedVast({ ...parsed, primary_media_url: resolvedUrl });
 				if (parsed.duration_seconds && parsed.duration_seconds > 0) {
 					remainingRef.current = parsed.duration_seconds;
-					setRemainingSeconds(parsed.duration_seconds);
+					setTimers((t) => ({ ...t, remainingSeconds: parsed.duration_seconds! }));
 				}
 			})
 			.catch(() => {
@@ -211,71 +153,65 @@ export const usePlayerEngine = (playlistData: SimulatorPlaylistData | null, onAu
 		return () => {
 			cancelled = true;
 		};
-	}, [isPlaying, playCycle, activeSlot]);
+	}, [controls.isPlaying, cursor.playCycle, activeSlot, selectedScreen]);
 
-	// Pure 1s slot countdown (paused while browser tab is hidden so autoplay throttling cannot drift slots)
 	useEffect(() => {
-		if (!isPlaying || !activeSlot) return;
+		if (!controls.isPlaying || !activeSlot) return;
 		const isTimedMedia = activeSlot.type === 'image' || activeSlot.type === 'html5';
 		const timer = window.setInterval(() => {
 			if (document.hidden) return;
 			remainingRef.current -= 1;
-			if (isTimedMedia && remainingRef.current <= 0) {
-				setRemainingSeconds(0);
+			if ((isTimedMedia && remainingRef.current <= 0) || (!isTimedMedia && remainingRef.current <= -VIDEO_HARD_CUT_GRACE_SECONDS)) {
+				setTimers((t) => ({ ...t, remainingSeconds: 0 }));
 				fireCompleteRef.current();
 				return;
 			}
-			if (!isTimedMedia && remainingRef.current <= -VIDEO_HARD_CUT_GRACE_SECONDS) {
-				setRemainingSeconds(0);
-				fireCompleteRef.current();
-				return;
-			}
-			setRemainingSeconds(Math.max(0, remainingRef.current));
+			setTimers((t) => ({ ...t, remainingSeconds: Math.max(0, remainingRef.current) }));
 		}, 1000);
 
 		return () => window.clearInterval(timer);
-	}, [isPlaying, playCycle, activeSlot]);
+	}, [controls.isPlaying, cursor.playCycle, activeSlot]);
 
-	// Independent playlist auto-refresh timer (runs only after initial playlist loaded)
 	useEffect(() => {
-		if (!selectedScreen || selectedScreen.sync_status !== 'synced' || isOffline || !playlistData) return;
+		if (!selectedScreen || selectedScreen.sync_status !== 'synced' || controls.isOffline || !playlistData) return;
 		const resetSeconds = playlistData.refresh_seconds || 120;
 		const timer = window.setInterval(() => {
 			if (refreshRef.current <= 1) {
 				refreshRef.current = resetSeconds;
-				setRefreshCountdown(resetSeconds);
+				setTimers((t) => ({ ...t, refreshCountdown: resetSeconds }));
 				onAutoRefreshRef.current();
 				return;
 			}
 			refreshRef.current -= 1;
-			setRefreshCountdown(refreshRef.current);
+			setTimers((t) => ({ ...t, refreshCountdown: refreshRef.current }));
 		}, 1000);
 
 		return () => window.clearInterval(timer);
-	}, [selectedScreen, isOffline, playlistData]);
+	}, [selectedScreen, controls.isOffline, playlistData]);
 
 	const jumpToSlot = useCallback((idx: number) => {
 		impressionSentRef.current = false;
 		completeSentRef.current = false;
 		setResolvedVast(null);
-		setSlotCursor(idx);
-		setPlayCycle((prev) => prev + 1);
+		setCursor((c) => ({ slotCursor: idx, playCycle: c.playCycle + 1 }));
 	}, []);
 
+	const togglePlay = useCallback(() => setControls((c) => ({ ...c, isPlaying: !c.isPlaying })), []);
+	const toggleMute = useCallback(() => setControls((c) => ({ ...c, isMuted: !c.isMuted })), []);
+	const toggleOffline = useCallback(() => setControls((c) => ({ ...c, isOffline: !c.isOffline })), []);
+
 	return {
-		isPlaying,
-		setIsPlaying,
-		isMuted,
-		setIsMuted,
-		isOffline,
-		setIsOffline,
+		...controls,
 		activeIndex,
-		playCycle,
+		playCycle: cursor.playCycle,
 		activeSlot,
 		resolvedVast,
-		remainingSeconds: Math.max(0, remainingSeconds),
-		refreshCountdown,
-		offlineQueuedCount: offlineQueueRef.current.length,
+		remainingSeconds: Math.max(0, timers.remainingSeconds),
+		refreshCountdown: timers.refreshCountdown,
+		offlineQueuedCount,
+		togglePlay,
+		toggleMute,
+		toggleOffline,
 		fireImpression,
 		fireCompleteAndAdvance,
 		handleMediaError,
@@ -283,3 +219,5 @@ export const usePlayerEngine = (playlistData: SimulatorPlaylistData | null, onAu
 		jumpToSlot,
 	};
 };
+
+export type PlayerEngine = ReturnType<typeof usePlayerEngine>;

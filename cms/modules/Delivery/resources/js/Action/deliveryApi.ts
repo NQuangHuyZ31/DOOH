@@ -35,7 +35,7 @@ export const deliveryApi = {
 		return http.delete<ApiResponse<{ id: number }>>(`/delivery/line-item/${id}`);
 	},
 
-	getPlaylistPreview(params: { venue_id?: number; screen_id?: number }) {
+	getPlaylistPreview(params: { screen_id: number }) {
 		return http.get<ApiResponse<PlaylistPreviewData>>('/delivery/playlist/preview', { params });
 	},
 };

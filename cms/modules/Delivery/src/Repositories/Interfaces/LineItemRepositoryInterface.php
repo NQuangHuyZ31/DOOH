@@ -15,9 +15,7 @@ interface LineItemRepositoryInterface extends BaseRepositoryInterface
 
 	public function syncCreatives(int $lineItemId, array $creativeData): void;
 
-	public function getActiveLineItemsForVenue(int $venueId, ?string $date = null): array;
-
 	public function getActiveLineItemsForScreen(int $screenId, ?string $date = null): array;
 
-	public function getAffectedTargetsByCreativeIds(array $creativeIds): array;
+	public function getAffectedScreenIdsByCreativeIds(array $creativeIds): array;
 }

@@ -23,7 +23,7 @@ class InternalApiTest extends TestCase
 	{
 		$this->getJson('/admin/api/internal/auth/screen?code=SCR-01')->assertStatus(401);
 		$this->getJson('/admin/api/internal/auth/vendor?key_hash=abc', ['X-INTERNAL-SECRET' => 'wrong'])->assertStatus(401);
-		$this->getJson('/admin/api/internal/delivery/playlist?venue_id=1')->assertStatus(401);
+		$this->getJson('/admin/api/internal/delivery/playlist?screen_id=1')->assertStatus(401);
 	}
 
 	public function test_internal_screen_auth_endpoint_returns_screen_metadata(): void

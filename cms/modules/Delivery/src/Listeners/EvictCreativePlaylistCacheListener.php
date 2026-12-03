@@ -12,7 +12,7 @@ class EvictCreativePlaylistCacheListener
 
 	public function handle(CreativeChanged $event): void
 	{
-		$targets = $this->lineItemRepo->getAffectedTargetsByCreativeIds($event->creativeIds);
-		PlaylistCacheHelper::evictTargets($targets['venue_ids'], $targets['screen_ids']);
+		$screenIds = $this->lineItemRepo->getAffectedScreenIdsByCreativeIds($event->creativeIds);
+		PlaylistCacheHelper::evictTargets($screenIds);
 	}
 }

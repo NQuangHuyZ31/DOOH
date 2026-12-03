@@ -44,9 +44,8 @@ class ImpressionSyncService
 
 			$target = (int) ($item->target_impressions ?? 0);
 			if ($target > 0 && $newImp >= $target && $prevImp < $target) {
-				$venueIds = $item->relationLoaded('venues') ? $item->venues->pluck('id')->all() : [];
 				$screenIds = $item->relationLoaded('screens') ? $item->screens->pluck('id')->all() : [];
-				PlaylistCacheHelper::evictTargets($venueIds, $screenIds);
+				PlaylistCacheHelper::evictTargets($screenIds);
 				$capped++;
 			}
 		}

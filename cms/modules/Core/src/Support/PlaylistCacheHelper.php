@@ -27,7 +27,7 @@ class PlaylistCacheHelper
 		}
 	}
 
-	public static function evictTargets(array $venueIds = [], array $screenIds = [], array $screenCodes = [], array $vendorHashes = []): void
+	public static function evictTargets(array $screenIds = [], array $screenCodes = [], array $vendorHashes = []): void
 	{
 		$keys = [];
 		foreach (array_filter($screenIds) as $id) {

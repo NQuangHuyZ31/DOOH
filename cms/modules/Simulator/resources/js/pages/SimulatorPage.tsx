@@ -49,24 +49,7 @@ export const SimulatorPage: React.FC = () => {
 				<Col xs={24} lg={15}>
 					<Space direction="vertical" size={16} style={{ width: '100%' }}>
 						<Card size="small" title={activeScreenMeta ? `LED Display: ${activeScreenMeta.name} [${activeScreenMeta.code}]` : 'LED Display Mockup'}>
-							<LedFrameMockup
-								screen={activeScreenMeta}
-								activeSlot={engine.activeSlot}
-								playCycle={engine.playCycle}
-								resolvedVast={engine.resolvedVast}
-								isPlaying={engine.isPlaying}
-								isMuted={engine.isMuted}
-								isOffline={engine.isOffline}
-								remainingSeconds={engine.remainingSeconds}
-								hasSlots={(sim.playlistData?.playlist.length || 0) > 0}
-								onTogglePlay={() => engine.setIsPlaying((p) => !p)}
-								onToggleMute={() => engine.setIsMuted((m) => !m)}
-								onToggleOffline={() => engine.setIsOffline((o) => !o)}
-								onNext={engine.nextSlot}
-								onImpression={engine.fireImpression}
-								onComplete={engine.fireCompleteAndAdvance}
-								onError={engine.handleMediaError}
-							/>
+							<LedFrameMockup screen={activeScreenMeta} hasSlots={(sim.playlistData?.playlist.length || 0) > 0} engine={engine} />
 						</Card>
 						<BeaconSummaryCard stats={sim.beaconStats} />
 					</Space>
