@@ -513,4 +513,59 @@ class DeliveryApiTest extends TestCase
 
 		$this->assertDatabaseHas('line_items', ['id' => $lineItemId, 'target_impressions' => null, 'daily_impression_cap' => null]);
 	}
+
+	public function test_create_line_item_rejects_dates_outside_campaign_and_invalid_caps(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$campaign = Campaign::create([
+			'code' => 'CMP-BOUNDS',
+			'name' => 'Bounded Campaign',
+			'start_date' => '2026-03-01',
+			'end_date' => '2026-03-31',
+			'status' => 'active',
+		]);
+
+		$this->postJson('/admin/api/delivery/line-item', [
+			'campaign_id' => $campaign->id,
+			'name' => 'Out Of Range Line Item',
+			'start_date' => '2026-02-20',
+			'end_date' => '2026-04-05',
+			'daily_impression_cap' => 5000,
+			'target_impressions' => 1000,
+		])->assertStatus(422)
+			->assertJsonValidationErrors(['start_date', 'end_date', 'daily_impression_cap']);
+	}
+
+	public function test_playlist_preview_excludes_expired_campaign_even_if_active(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$expiredCampaign = Campaign::create([
+			'code' => 'CMP-EXPIRED',
+			'name' => 'Expired Campaign',
+			'start_date' => now()->subDays(20)->toDateString(),
+			'end_date' => now()->subDays(2)->toDateString(),
+			'status' => 'active',
+		]);
+
+		$venue = Venue::create(['code' => 'VN-EXP-01', 'name' => 'Expired Test Venue', 'status' => 'active']);
+		$screen = Screen::create(['venue_id' => $venue->id, 'code' => 'SCR-EXP-01', 'name' => 'Expired Screen', 'resolution_width' => 1920, 'resolution_height' => 1080, 'orientation' => 'landscape', 'status' => 'active']);
+		$creative = Creative::create(['code' => 'CR-EXP-01', 'name' => 'Approved Clip', 'type' => 'video', 'media_url' => 'https://cdn.example.com/exp.mp4', 'duration_seconds' => 15, 'status' => 'approved']);
+
+		$lineItem = LineItem::create([
+			'campaign_id' => $expiredCampaign->id,
+			'creative_id' => $creative->id,
+			'code' => 'LI-EXP-01',
+			'name' => 'Should Not Play',
+			'start_date' => now()->subDays(5)->toDateString(),
+			'end_date' => now()->addDays(5)->toDateString(),
+			'status' => 'active',
+		]);
+		$lineItem->screens()->attach($screen->id);
+
+		$this->getJson("/admin/api/delivery/playlist/preview?screen_id={$screen->id}")
+			->assertStatus(200)
+			->assertJsonPath('data.slots_count', 0);
+	}
 }

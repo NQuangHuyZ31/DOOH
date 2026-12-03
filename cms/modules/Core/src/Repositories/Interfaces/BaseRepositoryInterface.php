@@ -14,6 +14,8 @@ interface BaseRepositoryInterface
 
     public function find(int|string $id, array $columns = ['*']): ?Model;
 
+    public function findByIds(array $ids, array $columns = ['*']): Collection;
+
     public function create(array $data): Model;
 
     public function update(int|string $id, array $data): bool;

@@ -59,7 +59,11 @@ class LineItemRepository extends BaseRepository implements LineItemRepositoryInt
 			->where('start_date', '<=', $targetDate)
 			->where('end_date', '>=', $targetDate)
 			->whereHas('screens', fn ($q) => $q->where('screens.id', $screenId))
-			->whereHas('campaign', fn ($q) => $q->where('status', 'active'))
+			->whereHas('campaign', function ($q) use ($targetDate) {
+				$q->where('status', 'active')
+					->where(fn ($sq) => $sq->whereNull('start_date')->orWhere('start_date', '<=', $targetDate))
+					->where(fn ($eq) => $eq->whereNull('end_date')->orWhere('end_date', '>=', $targetDate));
+			})
 			->with(['creative', 'creatives', 'screens'])
 			->orderByDesc('priority')
 			->get()
