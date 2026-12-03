@@ -17,12 +17,6 @@ export interface CampaignItem {
 	updated_at?: string;
 }
 
-export interface LineItemVenueItem {
-	id: number;
-	name: string;
-	code: string;
-}
-
 export interface LineItemScreenItem {
 	id: number;
 	venue_id: number;
@@ -49,7 +43,6 @@ export interface LineItemCreativeItem {
 export interface LineItem {
 	id: number;
 	campaign_id: number;
-	creative_id?: number | null;
 	code: string;
 	name: string;
 	priority: number;
@@ -66,16 +59,7 @@ export interface LineItem {
 		code: string;
 		status: string;
 	} | null;
-	creative?: {
-		id: number;
-		name: string;
-		code: string;
-		type: string;
-		media_url: string;
-		duration_seconds?: number | null;
-	} | null;
 	creatives?: LineItemCreativeItem[];
-	venues?: LineItemVenueItem[];
 	screens?: LineItemScreenItem[];
 	created_at?: string;
 	updated_at?: string;

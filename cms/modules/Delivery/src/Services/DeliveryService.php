@@ -84,16 +84,12 @@ class DeliveryService
 				$data['code'] = strtoupper(trim($data['code']));
 			}
 
-			$venueIds = $data['venue_ids'] ?? [];
 			$screenIds = $data['screen_ids'] ?? [];
 			$creativeIds = $data['creative_ids'] ?? ($data['creatives'] ?? null);
-			unset($data['venue_ids'], $data['screen_ids'], $data['creative_ids'], $data['creatives']);
+			unset($data['screen_ids'], $data['creative_ids'], $data['creatives']);
 
 			$lineItem = $this->lineItemRepo->create($data);
 
-			if (!empty($venueIds)) {
-				$this->lineItemRepo->syncVenues($lineItem->id, $venueIds);
-			}
 			if (!empty($screenIds)) {
 				$this->lineItemRepo->syncScreens($lineItem->id, $screenIds);
 			}
@@ -114,22 +110,16 @@ class DeliveryService
 				$data['code'] = strtoupper(trim($code));
 			}
 
-			$hasVenues = array_key_exists('venue_ids', $data);
-			$venueIds = $data['venue_ids'] ?? [];
 			$hasScreens = array_key_exists('screen_ids', $data);
 			$screenIds = $data['screen_ids'] ?? [];
 			$hasCreatives = array_key_exists('creative_ids', $data) || array_key_exists('creatives', $data);
 			$creativeIds = $data['creative_ids'] ?? ($data['creatives'] ?? []);
-			unset($data['venue_ids'], $data['screen_ids'], $data['creative_ids'], $data['creatives']);
+			unset($data['screen_ids'], $data['creative_ids'], $data['creatives']);
 
 			$existing = $this->lineItemRepo->find($id);
 			$previousScreens = $existing ? $existing->screens->pluck('id')->all() : [];
 
 			$this->lineItemRepo->update($id, $data);
-
-			if ($hasVenues) {
-				$this->lineItemRepo->syncVenues((int) $id, $venueIds);
-			}
 
 			$affectedScreens = $previousScreens;
 			if ($hasScreens) {
@@ -168,6 +158,11 @@ class DeliveryService
 		}
 
 		return $deleted;
+	}
+
+	public function getActiveLineItemCountsByCreativeIds(array $creativeIds): array
+	{
+		return $this->lineItemRepo->countActiveLineItemsByCreativeIds($creativeIds);
 	}
 
 	protected function extractCampaignScreenIds(?Campaign $campaign): array

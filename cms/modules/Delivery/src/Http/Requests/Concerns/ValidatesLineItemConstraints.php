@@ -69,13 +69,9 @@ trait ValidatesLineItemConstraints
 			}
 		}
 
-		$hasCreativeInput = $this->has('creatives') || $this->has('creative_ids') || $this->has('creative_id');
+		$hasCreativeInput = $this->has('creatives') || $this->has('creative_ids');
 		$allCrIds = $hasCreativeInput
-			? array_filter(array_unique(array_merge(
-				$this->input('creative_ids', []),
-				array_column($this->input('creatives', []), 'id'),
-				$this->input('creative_id') ? [$this->input('creative_id')] : []
-			)))
+			? array_filter(array_unique(array_merge($this->input('creative_ids', []), array_column($this->input('creatives', []), 'id'))))
 			: ($existing ? $existing->creatives->pluck('id')->all() : []);
 
 		if (!empty($allCrIds)) {

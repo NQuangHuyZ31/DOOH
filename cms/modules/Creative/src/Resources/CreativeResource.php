@@ -37,6 +37,7 @@ class CreativeResource extends JsonResource
 			'file_size_bytes' => $this->file_size_bytes !== null ? (int) $this->file_size_bytes : null,
 			'mime_type' => $this->mime_type,
 			'rejection_reason' => $this->rejection_reason,
+			'active_line_items_count' => (int) ($this->active_line_items_count ?? 0),
 			'metadata' => $this->metadata,
 			'created_at' => $this->created_at?->toISOString(),
 			'updated_at' => $this->updated_at?->toISOString(),

@@ -10,18 +10,27 @@ use Modules\Core\Support\DisplaySpecHelper;
 use Modules\Creative\Events\CreativeChanged;
 use Modules\Creative\Models\Creative;
 use Modules\Creative\Repositories\Interfaces\CreativeRepositoryInterface;
+use Modules\Delivery\Services\DeliveryService;
 
 class CreativeService
 {
 	public function __construct(
 		protected CreativeRepositoryInterface $creativeRepository,
 		protected VastParserService $vastParserService,
-		protected Html5PackageService $html5PackageService
+		protected Html5PackageService $html5PackageService,
+		protected DeliveryService $deliveryService
 	) {}
 
 	public function listCreatives(array $filters = [], int $perPage = 15): LengthAwarePaginator
 	{
-		return $this->creativeRepository->paginate($perPage, $filters);
+		$paginator = $this->creativeRepository->paginate($perPage, $filters);
+		$ids = collect($paginator->items())->pluck('id')->all();
+		$counts = $this->deliveryService->getActiveLineItemCountsByCreativeIds($ids);
+		foreach ($paginator->items() as $creative) {
+			$creative->setAttribute('active_line_items_count', (int) ($counts[(int) $creative->id] ?? 0));
+		}
+
+		return $paginator;
 	}
 
 	public function getCreativeById(int|string $id): ?Creative
@@ -80,9 +89,19 @@ class CreativeService
 	public function deleteCreative(int|string $id): bool
 	{
 		$existing = $this->getCreativeById($id);
+		if (!$existing) {
+			return false;
+		}
+
+		$counts = $this->deliveryService->getActiveLineItemCountsByCreativeIds([(int) $id]);
+		$activeCount = (int) ($counts[(int) $id] ?? 0);
+		if ($activeCount > 0) {
+			throw new \DomainException("Cannot delete creative: it is currently used by {$activeCount} active line item(s). Pause or detach it first.");
+		}
+
 		$deleted = $this->creativeRepository->delete($id);
 		if ($deleted) {
-			$this->html5PackageService->deletePackage($existing?->metadata['html5']['extracted_dir'] ?? null);
+			$this->html5PackageService->deletePackage($existing->metadata['html5']['extracted_dir'] ?? null);
 			CreativeChanged::dispatch([(int) $id]);
 		}
 

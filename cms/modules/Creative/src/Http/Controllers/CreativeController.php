@@ -70,7 +70,12 @@ class CreativeController extends BaseController
 
 	public function destroy(int|string $id): JsonResponse
 	{
-		$deleted = $this->creativeService->deleteCreative((int) $id);
+		try {
+			$deleted = $this->creativeService->deleteCreative((int) $id);
+		} catch (\DomainException $e) {
+			return $this->respondError($e->getMessage(), 422);
+		}
+
 		if (!$deleted) {
 			return $this->respondNotFound('Creative not found.');
 		}

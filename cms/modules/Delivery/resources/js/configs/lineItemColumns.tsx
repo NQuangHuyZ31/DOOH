@@ -27,9 +27,7 @@ export const getLineItemColumns = ({ onEdit, onDelete }: LineItemColumnActions) 
 			<div>
 				<strong>{name}</strong>
 				{record.campaign && <div style={{ fontSize: 12, color: '#1890ff' }}>Campaign: {record.campaign.name}</div>}
-				{(record.start_date || record.end_date) && (
-					<div style={{ fontSize: 11, color: '#8c8c8c' }}>{`${record.start_date || '—'} → ${record.end_date || '—'}`}</div>
-				)}
+				{(record.start_date || record.end_date) && <div style={{ fontSize: 11, color: '#8c8c8c' }}>{`${record.start_date || '—'} → ${record.end_date || '—'}`}</div>}
 			</div>
 		),
 	},
@@ -38,13 +36,12 @@ export const getLineItemColumns = ({ onEdit, onDelete }: LineItemColumnActions) 
 		key: 'creative',
 		width: 185,
 		render: (_: unknown, record: LineItem) => {
-			const list = record.creatives?.length ? record.creatives : record.creative ? [record.creative] : [];
+			const list = record.creatives || [];
 			if (list.length === 0) return <Tag color="default">No Creative</Tag>;
-			const unapprovedCount = list.filter((c) => 'status' in c && c.status && c.status !== 'approved').length;
+			const unapprovedCount = list.filter((c) => c.status && c.status !== 'approved').length;
 			const approvedCount = list.length - unapprovedCount;
 			if (list.length === 1) {
 				const item = list[0];
-				const status = 'status' in item ? item.status : undefined;
 				return (
 					<Space direction="vertical" size={2}>
 						<Tooltip title={`Media: ${item.media_url}`}>
@@ -52,13 +49,13 @@ export const getLineItemColumns = ({ onEdit, onDelete }: LineItemColumnActions) 
 								{item.name} ({item.type.toUpperCase()})
 							</Tag>
 						</Tooltip>
-						{status && status !== 'approved' && <StatusTag status={status} />}
+						{item.status && item.status !== 'approved' && <StatusTag status={item.status} />}
 					</Space>
 				);
 			}
 			return (
 				<Space direction="vertical" size={2}>
-					<Tooltip title={list.map((c) => `${c.name} (${c.type}${'status' in c && c.status ? ` - ${c.status}` : ''})`).join(', ')}>
+					<Tooltip title={list.map((c) => `${c.name} (${c.type}${c.status ? ` - ${c.status}` : ''})`).join(', ')}>
 						<Tag color="purple">{`${list.length} Creatives (N-N)`}</Tag>
 					</Tooltip>
 					{unapprovedCount > 0 && <Tag color="warning">{`${approvedCount}/${list.length} approved`}</Tag>}
@@ -95,7 +92,7 @@ export const getLineItemColumns = ({ onEdit, onDelete }: LineItemColumnActions) 
 		key: 'screens',
 		width: 140,
 		render: (_: unknown, record: LineItem) => {
-			const count = record.screens?.length || record.venues?.length || 0;
+			const count = record.screens?.length || 0;
 			const orient = record.orientation || 'landscape';
 			return (
 				<Space direction="vertical" size={2}>

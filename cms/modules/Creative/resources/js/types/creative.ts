@@ -27,6 +27,7 @@ export interface CreativeItem {
 	file_size_bytes: number | null;
 	mime_type: string | null;
 	rejection_reason: string | null;
+	active_line_items_count?: number;
 	metadata: Record<string, any> | null;
 	created_at?: string;
 	updated_at?: string;

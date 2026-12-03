@@ -495,4 +495,51 @@ class CreativeApiTest extends TestCase
 			'rejection_reason' => null,
 		]);
 	}
+
+	public function test_delete_creative_blocked_when_attached_to_active_line_item_and_allowed_when_paused(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$campaign = \Modules\Delivery\Models\Campaign::create([
+			'code' => 'CMP-CR-GUARD',
+			'name' => 'Creative Guard Campaign',
+			'start_date' => '2026-01-01',
+			'end_date' => '2026-12-31',
+			'status' => 'active',
+		]);
+
+		$creative = Creative::create([
+			'code' => 'CR-IN-USE',
+			'name' => 'In Use Creative',
+			'type' => 'video',
+			'status' => 'approved',
+			'media_url' => 'https://example.com/in-use.mp4',
+			'width' => 1920,
+			'height' => 1080,
+		]);
+
+		$lineItem = \Modules\Delivery\Models\LineItem::create([
+			'campaign_id' => $campaign->id,
+			'code' => 'LI-CR-GUARD',
+			'name' => 'Active Guard Line Item',
+			'start_date' => '2026-01-01',
+			'end_date' => '2026-12-31',
+			'status' => 'active',
+		]);
+		$lineItem->creatives()->attach($creative->id, ['weight' => 1, 'status' => 'active']);
+
+		$this->getJson('/admin/api/creative?search=CR-IN-USE')
+			->assertStatus(200)
+			->assertJsonPath('data.0.active_line_items_count', 1);
+
+		$this->deleteJson("/admin/api/creative/{$creative->id}")
+			->assertStatus(422)
+			->assertJsonPath('status', 'error');
+
+		$lineItem->update(['status' => 'paused']);
+
+		$this->deleteJson("/admin/api/creative/{$creative->id}")
+			->assertStatus(200)
+			->assertJsonPath('status', 'success');
+	}
 }

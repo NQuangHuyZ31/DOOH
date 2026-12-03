@@ -22,7 +22,6 @@ class UpdateLineItemRequest extends FormRequest
 
 		return [
 			'campaign_id' => ['sometimes', 'required', 'integer', 'exists:campaigns,id'],
-			'creative_id' => ['nullable', 'integer', 'exists:creatives,id'],
 			'creative_ids' => ['nullable', 'array'],
 			'creative_ids.*' => ['integer', 'exists:creatives,id'],
 			'creatives' => ['nullable', 'array'],
@@ -38,8 +37,6 @@ class UpdateLineItemRequest extends FormRequest
 			'target_impressions' => ['nullable', 'integer', 'min:1'],
 			'daily_impression_cap' => ['nullable', 'integer', 'min:1'],
 			'status' => ['nullable', 'in:draft,active,paused,completed'],
-			'venue_ids' => ['nullable', 'array'],
-			'venue_ids.*' => ['integer', 'exists:venues,id'],
 			'screen_ids' => ['nullable', 'array'],
 			'screen_ids.*' => ['integer', 'exists:screens,id'],
 		];

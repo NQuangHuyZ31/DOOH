@@ -21,7 +21,7 @@ interface LineItemFormModalProps {
 	initialValues?: LineItem | null;
 	loading?: boolean;
 	onCancel: () => void;
-	onSubmit: (values: Partial<LineItem> & { screen_ids?: number[]; venue_ids?: number[]; creatives?: Array<{ id: number; weight: number }> }) => Promise<void>;
+	onSubmit: (values: Partial<LineItem> & { screen_ids?: number[]; creatives?: Array<{ id: number; weight: number }> }) => Promise<void>;
 }
 
 export const LineItemFormModal: React.FC<LineItemFormModalProps> = ({ open, initialValues, loading, onCancel, onSubmit }) => {
@@ -56,8 +56,7 @@ export const LineItemFormModal: React.FC<LineItemFormModalProps> = ({ open, init
 					end_date: initialValues.end_date ? dayjs(initialValues.end_date) : undefined,
 					screen_ids: initialValues.screens?.map((s) => s.id) || [],
 				});
-				const existingCr = initialValues.creatives?.length ? initialValues.creatives : initialValues.creative ? [{ ...initialValues.creative, weight: 1 }] : [];
-				setAttachedCreatives(existingCr as LineItemCreativeItem[]);
+				setAttachedCreatives((initialValues.creatives || []) as LineItemCreativeItem[]);
 			} else {
 				form.resetFields();
 				form.setFieldsValue({ priority: 5, pacing_mode: 'evenly', orientation: 'landscape', status: 'active', start_date: dayjs(), end_date: dayjs().add(14, 'day') });
@@ -114,7 +113,6 @@ export const LineItemFormModal: React.FC<LineItemFormModalProps> = ({ open, init
 			...raw,
 			start_date: raw.start_date ? raw.start_date.format('YYYY-MM-DD') : undefined,
 			end_date: raw.end_date ? raw.end_date.format('YYYY-MM-DD') : undefined,
-			venue_ids: Array.from(new Set(selScreens.map((s: ScreenRefMeta) => s.venue_id))),
 			creatives: attachedCreatives.map((c) => ({ id: c.id, weight: c.weight || 1 })),
 		});
 	};
