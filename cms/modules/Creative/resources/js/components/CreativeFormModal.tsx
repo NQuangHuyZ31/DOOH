@@ -16,16 +16,7 @@ interface CreativeFormModalProps {
 	onSave: (items: CreativeFormData[]) => Promise<void>;
 }
 
-const createDefaultRow = (id: string, orient?: string): CreativeRowItem => ({
-	id,
-	name: '',
-	type: 'video',
-	status: 'pending_review',
-	sourceType: 'file',
-	media_url: '',
-	...getDimsForOrientation(orient),
-	duration_seconds: 15,
-});
+const createDefaultRow = (id: string, orient?: string): CreativeRowItem => ({ id, name: '', type: 'video', status: 'pending_review', sourceType: 'file', media_url: '', ...getDimsForOrientation(orient), duration_seconds: 15 });
 
 export const CreativeFormModal: React.FC<CreativeFormModalProps> = ({ open, initialValues, submitting = false, targetOrientation, onCancel, onSave }) => {
 	const currentUser = useAppSelector((state) => state.auth.user);
@@ -33,59 +24,31 @@ export const CreativeFormModal: React.FC<CreativeFormModalProps> = ({ open, init
 	const [rows, setRows] = useState<CreativeRowItem[]>([createDefaultRow('row-1', targetOrientation)]);
 
 	useEffect(() => {
-		if (open) {
-			setRows(
-				initialValues
-					? [
-							{
-								id: `edit-${initialValues.id}`,
-								name: initialValues.name,
-								type: initialValues.type,
-								status: initialValues.status,
-								sourceType: 'url',
-								media_url: initialValues.media_url,
-								width: initialValues.width,
-								height: initialValues.height,
-								duration_seconds: initialValues.type === 'image' ? null : initialValues.duration_seconds,
-							},
-						]
-					: [createDefaultRow(`row-${Date.now()}`, targetOrientation)],
-			);
+		if (!open) return;
+		if (initialValues) {
+			const status = initialValues.status === 'rejected' ? 'pending_review' : initialValues.status;
+			setRows([{ id: `edit-${initialValues.id}`, name: initialValues.name, type: initialValues.type, status, sourceType: 'url', media_url: initialValues.media_url, width: initialValues.width, height: initialValues.height, duration_seconds: initialValues.type === 'image' ? null : initialValues.duration_seconds }]);
+		} else {
+			setRows([createDefaultRow(`row-${Date.now()}`, targetOrientation)]);
 		}
 	}, [open, initialValues, targetOrientation]);
 
-	const handleRowChange = (id: string, updates: Partial<CreativeRowItem>) => {
-		setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...updates } : r)));
-	};
+	const handleRowChange = (id: string, updates: Partial<CreativeRowItem>) => setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...updates } : r)));
 
 	const handleFileUploaded = async (id: string, url: string, file?: File) => {
-		const isChanged = initialValues && url !== initialValues.media_url;
-		const statusUpdate = isChanged && !canReview ? { status: 'pending_review' as const } : {};
-		if (file) {
-			const curRow = rows.find((r) => r.id === id);
-			try {
-				const meta = await extractMediaMetadata(file, curRow?.type);
-				const fileOrient = calcOrientation(meta.width, meta.height);
-				const orientMismatch = targetOrientation && targetOrientation !== 'custom' && fileOrient !== targetOrientation;
-				const orientErr = orientMismatch ? `Aspect mismatch: ${meta.width}×${meta.height} (${fileOrient.toUpperCase()}). Expected ${targetOrientation.toUpperCase()}.` : undefined;
-				if (orientMismatch) message.warning(orientErr);
-				handleRowChange(id, {
-					name: file.name.replace(/\.[^/.]+$/, ''),
-					type: meta.type,
-					width: meta.width,
-					height: meta.height,
-					duration_seconds: curRow?.type === 'image' ? null : meta.duration,
-					media_url: url,
-					file_size_bytes: file.size,
-					mime_type: file.type,
-					error: orientErr ? { orientation: orientErr } : undefined,
-					...statusUpdate,
-				});
-			} catch {
-				handleRowChange(id, { media_url: url, error: { media: 'Failed to extract metadata' }, ...statusUpdate });
-			}
-		} else {
-			handleRowChange(id, { media_url: url, error: undefined, ...statusUpdate });
+		const statusUpdate = initialValues && url !== initialValues.media_url && !canReview ? { status: 'pending_review' as const } : {};
+		if (!file) return handleRowChange(id, { media_url: url, error: undefined, ...statusUpdate });
+
+		const curRow = rows.find((r) => r.id === id);
+		try {
+			const meta = await extractMediaMetadata(file, curRow?.type);
+			const fileOrient = calcOrientation(meta.width, meta.height);
+			const orientMismatch = targetOrientation && targetOrientation !== 'custom' && fileOrient !== targetOrientation;
+			const orientErr = orientMismatch ? `Aspect mismatch: ${meta.width}×${meta.height} (${fileOrient.toUpperCase()}). Expected ${targetOrientation.toUpperCase()}.` : undefined;
+			if (orientMismatch) message.warning(orientErr);
+			handleRowChange(id, { name: file.name.replace(/\.[^/.]+$/, ''), type: meta.type, width: meta.width, height: meta.height, duration_seconds: curRow?.type === 'image' ? null : meta.duration, media_url: url, file_size_bytes: file.size, mime_type: file.type, error: orientErr ? { orientation: orientErr } : undefined, ...statusUpdate });
+		} catch {
+			handleRowChange(id, { media_url: url, error: { media: 'Failed to extract metadata' }, ...statusUpdate });
 		}
 	};
 
@@ -102,27 +65,14 @@ export const CreativeFormModal: React.FC<CreativeFormModalProps> = ({ open, init
 			if (Object.keys(rowErrors).length > 0) hasError = true;
 			return { ...r, error: Object.keys(rowErrors).length > 0 ? rowErrors : undefined };
 		});
-
 		if (hasError) {
 			setRows(updatedRows);
-			message.error('Please resolve highlighted errors in red before saving.');
-			return;
+			return message.error('Please resolve highlighted errors in red before saving.');
 		}
-
-		await onSave(
-			rows.map((r) => ({
-				name: r.name,
-				type: r.type,
-				status: canReview ? r.status : 'pending_review',
-				media_url: r.media_url,
-				width: r.width,
-				height: r.height,
-				duration_seconds: r.type === 'image' ? null : r.duration_seconds,
-				file_size_bytes: r.file_size_bytes,
-				mime_type: r.mime_type,
-			})),
-		);
+		await onSave(rows.map((r) => ({ name: r.name, type: r.type, status: canReview ? r.status : 'pending_review', media_url: r.media_url, width: r.width, height: r.height, duration_seconds: r.type === 'image' ? null : r.duration_seconds, file_size_bytes: r.file_size_bytes, mime_type: r.mime_type })));
 	};
+
+	const okText = initialValues?.status === 'rejected' ? 'Save & Resubmit' : initialValues ? 'Save Changes' : `Save All (${rows.length}) Assets`;
 
 	return (
 		<Modal
@@ -132,9 +82,18 @@ export const CreativeFormModal: React.FC<CreativeFormModalProps> = ({ open, init
 			onOk={handleSubmit}
 			confirmLoading={submitting}
 			width={1140}
-			okText={initialValues ? 'Save Changes' : `Save All (${rows.length}) Assets`}
+			okText={okText}
 			destroyOnHidden
 		>
+			{initialValues?.status === 'rejected' && (
+				<Alert
+					type="error"
+					showIcon
+					style={{ marginBottom: 12 }}
+					message={`Previously Rejected${initialValues.rejection_reason ? `: ${initialValues.rejection_reason}` : ''}`}
+					description="Saving your changes will automatically resubmit this creative for review."
+				/>
+			)}
 			{targetOrientation && targetOrientation !== 'custom' && (
 				<Alert type="warning" showIcon style={{ marginBottom: 12 }} message={`Orientation Locked: ${targetOrientation.toUpperCase()}. Uploaded media must match this orientation.`} />
 			)}

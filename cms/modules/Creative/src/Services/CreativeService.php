@@ -42,21 +42,9 @@ class CreativeService
 		}
 
 		$data = $this->enrichCreativeSpecs($data);
+		$data = $this->applyApprovalStatus($data, null, $userId, $canReview);
 
-		// Only reviewers (admin/operator) can set custom status or directly approve on creation
-		if ($canReview && !empty($data['status'])) {
-			if ($data['status'] === 'approved') {
-				$data['approved_by'] = $userId;
-				$data['approved_at'] = now();
-			}
-		} else {
-			$data['status'] = 'pending_review';
-			$data['approved_by'] = null;
-			$data['approved_at'] = null;
-		}
-
-		$creative = $this->creativeRepository->create($data);
-		return $creative->load(['creator', 'approver']);
+		return $this->creativeRepository->create($data)->load(['creator', 'approver']);
 	}
 
 	public function createBatch(array $items, ?int $userId = null, bool $canReview = false): Collection
@@ -66,6 +54,7 @@ class CreativeService
 			foreach ($items as $item) {
 				$created->push($this->createCreative($item, $userId, $canReview));
 			}
+
 			return $created;
 		});
 	}
@@ -77,26 +66,7 @@ class CreativeService
 			return null;
 		}
 
-		$isMediaChanged = !empty($data['media_url']) && $data['media_url'] !== $existing->media_url;
-
-		if ($isMediaChanged) {
-			if ($canReview) {
-				if (($data['status'] ?? $existing->status) === 'approved') {
-					$data['status'] = 'approved';
-					$data['approved_by'] = $userId;
-					$data['approved_at'] = now();
-					$data['rejection_reason'] = null;
-				}
-			} else {
-				$data['status'] = 'pending_review';
-				$data['approved_by'] = null;
-				$data['approved_at'] = null;
-				$data['rejection_reason'] = null;
-			}
-		} elseif ($existing->status === 'approved') {
-			$data['status'] = 'approved';
-		}
-
+		$data = $this->applyApprovalStatus($data, $existing, $userId, $canReview);
 		$data = $this->enrichCreativeSpecs($data, $existing);
 
 		$updated = $this->creativeRepository->update($id, $data);
@@ -105,51 +75,6 @@ class CreativeService
 		}
 
 		return $updated ? $this->getCreativeById($id) : null;
-	}
-
-	protected function enrichCreativeSpecs(array $data, ?Creative $existing = null): array
-	{
-		$type = $data['type'] ?? $existing?->type ?? '';
-		$mediaUrl = $data['media_url'] ?? $existing?->media_url ?? '';
-
-		if ($type === 'vast' && !empty($mediaUrl)) {
-			try {
-				$parsedVast = $this->vastParserService->parse($mediaUrl);
-				$data['metadata'] = array_merge($existing?->metadata ?? [], $data['metadata'] ?? [], ['vast' => $parsedVast]);
-				if (!empty($parsedVast['has_ad'])) {
-					if (empty($data['duration_seconds']) && !empty($parsedVast['duration_seconds'])) {
-						$data['duration_seconds'] = $parsedVast['duration_seconds'];
-					}
-					if ((empty($data['width']) || empty($data['height'])) && !empty($parsedVast['width']) && !empty($parsedVast['height'])) {
-						$data['width'] = $parsedVast['width'];
-						$data['height'] = $parsedVast['height'];
-						$data['aspect_ratio'] = $parsedVast['aspect_ratio'];
-					}
-				}
-			} catch (\Exception $e) {
-				if ($e instanceof \DomainException) {
-					throw $e;
-				}
-			}
-		}
-
-		if ($type === 'html5' && !empty($mediaUrl) && $mediaUrl !== ($existing?->media_url ?? '')) {
-			$prepared = $this->html5PackageService->preparePackage($mediaUrl);
-			$oldExtractedDir = $existing?->metadata['html5']['extracted_dir'] ?? null;
-			if ($oldExtractedDir && $oldExtractedDir !== ($prepared['extracted_dir'] ?? null)) {
-				$this->html5PackageService->deletePackage($oldExtractedDir);
-			}
-			$data['media_url'] = $prepared['entry_url'];
-			$data['metadata'] = array_merge($existing?->metadata ?? [], $data['metadata'] ?? [], ['html5' => $prepared]);
-		}
-
-		$width = (int) ($data['width'] ?? $existing?->width ?? 0);
-		$height = (int) ($data['height'] ?? $existing?->height ?? 0);
-		if ($width > 0 && $height > 0 && empty($data['aspect_ratio'])) {
-			$data['aspect_ratio'] = DisplaySpecHelper::deriveAspectRatio($width, $height);
-		}
-
-		return $data;
 	}
 
 	public function deleteCreative(int|string $id): bool
@@ -170,7 +95,6 @@ class CreativeService
 		if (!$existing) {
 			return null;
 		}
-
 		if ($existing->status === 'approved') {
 			throw new \DomainException('Approved creatives cannot have their status changed.');
 		}
@@ -196,5 +120,93 @@ class CreativeService
 	public function parseVast(string $urlOrXml): array
 	{
 		return $this->vastParserService->parse($urlOrXml);
+	}
+
+	protected function applyApprovalStatus(array $data, ?Creative $existing, ?int $userId, bool $canReview): array
+	{
+		$approveFields = ['status' => 'approved', 'approved_by' => $userId, 'approved_at' => now(), 'rejection_reason' => null];
+		$pendingFields = ['status' => 'pending_review', 'approved_by' => null, 'approved_at' => null, 'rejection_reason' => null];
+
+		if (!$existing) {
+			if ($canReview && !empty($data['status'])) {
+				return $data['status'] === 'approved' ? array_merge($data, $approveFields) : $data;
+			}
+
+			return array_merge($data, $pendingFields);
+		}
+
+		$isMediaChanged = !empty($data['media_url']) && $data['media_url'] !== $existing->media_url;
+		if ($isMediaChanged) {
+			if (!$canReview) {
+				return array_merge($data, $pendingFields);
+			}
+
+			return ($data['status'] ?? $existing->status) === 'approved' ? array_merge($data, $approveFields) : $data;
+		}
+
+		if ($existing->status === 'approved') {
+			$data['status'] = 'approved';
+		} elseif ($existing->status === 'rejected') {
+			return array_merge($data, $canReview && ($data['status'] ?? null) === 'approved' ? $approveFields : $pendingFields);
+		}
+
+		return $data;
+	}
+
+	protected function enrichCreativeSpecs(array $data, ?Creative $existing = null): array
+	{
+		$type = $data['type'] ?? $existing?->type ?? '';
+		$mediaUrl = $data['media_url'] ?? $existing?->media_url ?? '';
+
+		if ($type === 'vast' && !empty($mediaUrl)) {
+			$data = $this->enrichVastSpecs($data, $mediaUrl, $existing);
+		} elseif ($type === 'html5' && !empty($mediaUrl) && $mediaUrl !== ($existing?->media_url ?? '')) {
+			$data = $this->enrichHtml5Specs($data, $mediaUrl, $existing);
+		}
+
+		$width = (int) ($data['width'] ?? $existing?->width ?? 0);
+		$height = (int) ($data['height'] ?? $existing?->height ?? 0);
+		if ($width > 0 && $height > 0 && empty($data['aspect_ratio'])) {
+			$data['aspect_ratio'] = DisplaySpecHelper::deriveAspectRatio($width, $height);
+		}
+
+		return $data;
+	}
+
+	protected function enrichVastSpecs(array $data, string $mediaUrl, ?Creative $existing): array
+	{
+		try {
+			$parsedVast = $this->vastParserService->parse($mediaUrl);
+			$data['metadata'] = array_merge($existing?->metadata ?? [], $data['metadata'] ?? [], ['vast' => $parsedVast]);
+			if (!empty($parsedVast['has_ad'])) {
+				if (empty($data['duration_seconds']) && !empty($parsedVast['duration_seconds'])) {
+					$data['duration_seconds'] = $parsedVast['duration_seconds'];
+				}
+				if ((empty($data['width']) || empty($data['height'])) && !empty($parsedVast['width']) && !empty($parsedVast['height'])) {
+					$data['width'] = $parsedVast['width'];
+					$data['height'] = $parsedVast['height'];
+					$data['aspect_ratio'] = $parsedVast['aspect_ratio'];
+				}
+			}
+		} catch (\DomainException $e) {
+			throw $e;
+		} catch (\Throwable) {
+			// Preserve submitted metadata if remote VAST endpoint is temporarily unreachable
+		}
+
+		return $data;
+	}
+
+	protected function enrichHtml5Specs(array $data, string $mediaUrl, ?Creative $existing): array
+	{
+		$prepared = $this->html5PackageService->preparePackage($mediaUrl);
+		$oldExtractedDir = $existing?->metadata['html5']['extracted_dir'] ?? null;
+		if ($oldExtractedDir && $oldExtractedDir !== ($prepared['extracted_dir'] ?? null)) {
+			$this->html5PackageService->deletePackage($oldExtractedDir);
+		}
+		$data['media_url'] = $prepared['entry_url'];
+		$data['metadata'] = array_merge($existing?->metadata ?? [], $data['metadata'] ?? [], ['html5' => $prepared]);
+
+		return $data;
 	}
 }
