@@ -27,8 +27,11 @@ export const AppRouter: React.FC = () => {
 				{routableEntries.map((route) => {
 					const pageNode = route.element ?? (route.component ? React.createElement(route.component) : null);
 
+					const isPublic = route.layout === 'public';
 					const isGuest = route.layout === 'guest' || route.layout === 'bare';
-					const content = isGuest ? (
+					const content = isPublic ? (
+						pageNode
+					) : isGuest ? (
 						<GuestGuard>{pageNode}</GuestGuard>
 					) : (
 						<AuthGuard>

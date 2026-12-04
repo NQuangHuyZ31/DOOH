@@ -1,6 +1,6 @@
 import React from 'react';
-import { Layout, Typography, Space, Button, Tag, Avatar, Grid } from 'antd';
-import { LogoutOutlined, MenuOutlined, UserOutlined } from '@ant-design/icons';
+import { Layout, Typography, Space, Button, Tag, Avatar, Grid, Tooltip } from 'antd';
+import { BookOutlined, LogoutOutlined, MenuOutlined, UserOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { UREKA_COLORS } from '@core/configs/theme';
 import { getLoginRoutePath } from '@core/routes/registry';
@@ -49,6 +49,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ isMobile = false, onOpenMe
 				</Text>
 			</div>
 			<Space size={isCompact ? 'small' : 'middle'} style={{ flexShrink: 0 }}>
+				<Tooltip title="System Documentation & Guide">
+					<Button type="text" icon={<BookOutlined />} href="/docs" target="_blank" rel="noopener noreferrer" aria-label="Documentation">
+						{!isCompact && 'Docs'}
+					</Button>
+				</Tooltip>
 				<Space size="small">
 					<Avatar size="small" icon={<UserOutlined />} style={{ backgroundColor: UREKA_COLORS.primary }} />
 					{!isCompact && <Text strong>{user?.name || 'User'}</Text>}
