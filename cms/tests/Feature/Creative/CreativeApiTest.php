@@ -555,4 +555,72 @@ class CreativeApiTest extends TestCase
 			'height' => 1080,
 		])->assertStatus(201)->assertJsonPath('data.type', 'image')->assertJsonPath('data.media_url', 'https://cdn.example.com/promo.gif');
 	}
+
+	public function test_saving_creative_promotes_temporary_upload_to_permanent_storage(): void
+	{
+		$this->authenticateAsSuperAdmin();
+		\Illuminate\Support\Facades\Storage::fake('public');
+		$disk = \Illuminate\Support\Facades\Storage::disk('public');
+
+		$uploadRes = $this->postJson('/admin/api/core/upload', [
+			'file' => \Illuminate\Http\UploadedFile::fake()->create('banner.png', 200, 'image/png'),
+			'folder' => 'creatives',
+		])->assertStatus(200);
+
+		$tmpPath = $uploadRes->json('data.path');
+		$tmpUrl = $uploadRes->json('data.url');
+		$this->assertStringStartsWith('tmp/creatives/', $tmpPath);
+
+		$createRes = $this->postJson('/admin/api/creative', [
+			'name' => 'Promoted Banner',
+			'type' => 'image',
+			'media_url' => $tmpUrl,
+			'width' => 1920,
+			'height' => 1080,
+		])->assertStatus(201);
+
+		$permanentPath = substr($tmpPath, strlen('tmp/'));
+		$this->assertStringContainsString("/storage/{$permanentPath}", $createRes->json('data.media_url'));
+		$this->assertStringNotContainsString('/storage/tmp/', $createRes->json('data.media_url'));
+		$this->assertFalse($disk->exists($tmpPath));
+		$this->assertTrue($disk->exists($permanentPath));
+
+		$uploadRes2 = $this->postJson('/admin/api/core/upload', [
+			'file' => \Illuminate\Http\UploadedFile::fake()->create('banner-v2.png', 200, 'image/png'),
+			'folder' => 'creatives',
+		])->assertStatus(200);
+
+		$tmpPath2 = $uploadRes2->json('data.path');
+		$permanentPath2 = substr($tmpPath2, strlen('tmp/'));
+		$creativeId = $createRes->json('data.id');
+
+		$updateRes = $this->putJson("/admin/api/creative/{$creativeId}", [
+			'media_url' => $uploadRes2->json('data.url'),
+		])->assertStatus(200);
+
+		$this->assertStringContainsString("/storage/{$permanentPath2}", $updateRes->json('data.media_url'));
+		$this->assertFalse($disk->exists($tmpPath2));
+		$this->assertTrue($disk->exists($permanentPath2));
+		$this->assertFalse($disk->exists($permanentPath));
+	}
+
+	public function test_updating_vast_creative_name_without_changing_url_skips_remote_vast_fetch(): void
+	{
+		$this->authenticateAsSuperAdmin();
+		\Illuminate\Support\Facades\Http::fake();
+
+		$creative = Creative::create([
+			'code' => 'CR-VAST-SKIP',
+			'name' => 'Original VAST',
+			'type' => 'vast',
+			'status' => 'approved',
+			'media_url' => 'https://ads.example.com/vast.xml',
+		]);
+
+		$this->putJson("/admin/api/creative/{$creative->id}", [
+			'name' => 'Renamed VAST',
+		])->assertStatus(200)->assertJsonPath('data.name', 'Renamed VAST');
+
+		\Illuminate\Support\Facades\Http::assertNothingSent();
+	}
 }

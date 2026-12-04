@@ -42,7 +42,31 @@ class UploadApiTest extends TestCase
 			->assertJsonPath('data.extension', 'png');
 
 		$this->assertNotEmpty($response->json('data.url'));
-		$this->assertStringStartsWith('creatives/', $response->json('data.path'));
+		$this->assertStringStartsWith('tmp/creatives/', $response->json('data.path'));
+		$this->assertTrue(Storage::disk('public')->exists($response->json('data.path')));
+	}
+
+	public function test_prune_tmp_uploads_command_deletes_expired_files_and_keeps_fresh_ones(): void
+	{
+		Storage::fake('public');
+		$disk = Storage::disk('public');
+
+		$oldPath = 'tmp/creatives/2026/01/old-orphan.png';
+		$freshPath = 'tmp/creatives/2026/12/fresh-upload.png';
+		$permanentPath = 'creatives/2026/01/saved-asset.png';
+
+		$disk->put($oldPath, 'old-data');
+		$disk->put($freshPath, 'fresh-data');
+		$disk->put($permanentPath, 'permanent-data');
+
+		touch($disk->path($oldPath), now()->subHours(48)->getTimestamp());
+		touch($disk->path($permanentPath), now()->subHours(48)->getTimestamp());
+
+		$this->artisan('core:prune-tmp-uploads', ['--hours' => 24])->assertExitCode(0);
+
+		$this->assertFalse($disk->exists($oldPath));
+		$this->assertTrue($disk->exists($freshPath));
+		$this->assertTrue($disk->exists($permanentPath));
 	}
 
 	public function test_dangerous_files_are_rejected_with_422(): void

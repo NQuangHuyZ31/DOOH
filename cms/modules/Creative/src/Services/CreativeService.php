@@ -6,6 +6,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Modules\Core\Services\FileUploadService;
 use Modules\Core\Support\DisplaySpecHelper;
 use Modules\Creative\Events\CreativeChanged;
 use Modules\Creative\Models\Creative;
@@ -18,7 +19,8 @@ class CreativeService
 		protected CreativeRepositoryInterface $creativeRepository,
 		protected VastParserService $vastParserService,
 		protected Html5PackageService $html5PackageService,
-		protected DeliveryService $deliveryService
+		protected DeliveryService $deliveryService,
+		protected FileUploadService $fileUploadService
 	) {}
 
 	public function listCreatives(array $filters = [], int $perPage = 15): LengthAwarePaginator
@@ -80,6 +82,7 @@ class CreativeService
 
 		$updated = $this->creativeRepository->update($id, $data);
 		if ($updated) {
+			$this->cleanupReplacedMedia($existing, $data);
 			CreativeChanged::dispatch([(int) $id]);
 		}
 
@@ -176,11 +179,18 @@ class CreativeService
 	{
 		$type = $data['type'] ?? $existing?->type ?? '';
 		$mediaUrl = $data['media_url'] ?? $existing?->media_url ?? '';
+		$isMediaChanged = $mediaUrl !== ($existing?->media_url ?? '');
 
-		if ($type === 'vast' && !empty($mediaUrl)) {
+		if ($type === 'vast' && !empty($mediaUrl) && $isMediaChanged) {
 			$data = $this->enrichVastSpecs($data, $mediaUrl, $existing);
-		} elseif ($type === 'html5' && !empty($mediaUrl) && $mediaUrl !== ($existing?->media_url ?? '')) {
+		} elseif ($type === 'html5' && !empty($mediaUrl) && $isMediaChanged) {
 			$data = $this->enrichHtml5Specs($data, $mediaUrl, $existing);
+		} elseif (!empty($data['media_url'])) {
+			$data['media_url'] = $this->fileUploadService->promote($data['media_url'], 'creatives');
+		}
+
+		if (!empty($data['thumbnail_url'])) {
+			$data['thumbnail_url'] = $this->fileUploadService->promote($data['thumbnail_url'], 'creatives');
 		}
 
 		$width = (int) ($data['width'] ?? $existing?->width ?? 0);
@@ -190,6 +200,27 @@ class CreativeService
 		}
 
 		return $data;
+	}
+
+	protected function cleanupReplacedMedia(Creative $existing, array $updatedData): void
+	{
+		$oldExtractedDir = $existing->metadata['html5']['extracted_dir'] ?? null;
+		$newExtractedDir = $updatedData['metadata']['html5']['extracted_dir'] ?? $oldExtractedDir;
+		if ($oldExtractedDir && $oldExtractedDir !== $newExtractedDir) {
+			$this->html5PackageService->deletePackage($oldExtractedDir);
+		}
+
+		foreach (['media_url', 'thumbnail_url'] as $field) {
+			$oldUrl = (string) ($existing->{$field} ?? '');
+			$newUrl = (string) ($updatedData[$field] ?? '');
+			if ($oldUrl === '' || $newUrl === '' || $oldUrl === $newUrl) {
+				continue;
+			}
+			$oldPath = $this->fileUploadService->resolveStoragePath($oldUrl);
+			if ($oldPath && str_starts_with($oldPath, 'creatives/') && !str_starts_with($oldPath, 'creatives/html5/')) {
+				$this->fileUploadService->delete($oldPath);
+			}
+		}
 	}
 
 	protected function enrichVastSpecs(array $data, string $mediaUrl, ?Creative $existing): array
@@ -219,10 +250,6 @@ class CreativeService
 	protected function enrichHtml5Specs(array $data, string $mediaUrl, ?Creative $existing): array
 	{
 		$prepared = $this->html5PackageService->preparePackage($mediaUrl);
-		$oldExtractedDir = $existing?->metadata['html5']['extracted_dir'] ?? null;
-		if ($oldExtractedDir && $oldExtractedDir !== ($prepared['extracted_dir'] ?? null)) {
-			$this->html5PackageService->deletePackage($oldExtractedDir);
-		}
 		$data['media_url'] = $prepared['entry_url'];
 		$data['metadata'] = array_merge($existing?->metadata ?? [], $data['metadata'] ?? [], ['html5' => $prepared]);
 

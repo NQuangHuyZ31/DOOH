@@ -2,9 +2,11 @@
 
 namespace Modules\Core\Providers;
 
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Modules\Core\Console\Commands\PruneTmpUploadsCommand;
 use Modules\Core\Support\ModuleRegistry;
 
 class CoreServiceProvider extends ServiceProvider
@@ -69,6 +71,13 @@ class CoreServiceProvider extends ServiceProvider
                 $this->app->make(ModuleRegistry::class)->resetDomCache();
             }
         });
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([PruneTmpUploadsCommand::class]);
+            $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
+                $schedule->command('core:prune-tmp-uploads --hours=24')->daily()->withoutOverlapping();
+            });
+        }
     }
 
     protected function registerBladeDirectives(): void
