@@ -623,4 +623,51 @@ class CreativeApiTest extends TestCase
 
 		\Illuminate\Support\Facades\Http::assertNothingSent();
 	}
+
+	public function test_saving_uploaded_gif_generates_static_thumbnail_and_cleans_up_on_replace(): void
+	{
+		$this->authenticateAsSuperAdmin();
+		\Illuminate\Support\Facades\Storage::fake('public');
+		$disk = \Illuminate\Support\Facades\Storage::disk('public');
+
+		$img = imagecreatetruecolor(320, 180);
+		ob_start();
+		imagegif($img);
+		$gifBinary = ob_get_clean();
+		imagedestroy($img);
+
+		$gifFile = \Illuminate\Http\UploadedFile::fake()->createWithContent('promo.gif', $gifBinary);
+		$uploadRes = $this->postJson('/admin/api/core/upload', [
+			'file' => $gifFile,
+			'folder' => 'creatives',
+		])->assertStatus(200);
+
+		$createRes = $this->postJson('/admin/api/creative', [
+			'name' => 'Uploaded GIF Banner',
+			'type' => 'image',
+			'media_url' => $uploadRes->json('data.url'),
+			'width' => 320,
+			'height' => 180,
+		])->assertStatus(201);
+
+		$thumbUrl = (string) $createRes->json('data.thumbnail_url');
+		$this->assertStringContainsString('/storage/creatives/thumbs/', $thumbUrl);
+		$this->assertStringEndsWith('.jpg', $thumbUrl);
+
+		$thumbPath = ltrim((string) substr((string) parse_url($thumbUrl, PHP_URL_PATH), strlen('/storage/')), '/');
+		$this->assertTrue($disk->exists($thumbPath));
+
+		$pngUpload = $this->postJson('/admin/api/core/upload', [
+			'file' => \Illuminate\Http\UploadedFile::fake()->create('static.png', 100, 'image/png'),
+			'folder' => 'creatives',
+		])->assertStatus(200);
+
+		$creativeId = $createRes->json('data.id');
+		$updateRes = $this->putJson("/admin/api/creative/{$creativeId}", [
+			'media_url' => $pngUpload->json('data.url'),
+		])->assertStatus(200);
+
+		$this->assertNull($updateRes->json('data.thumbnail_url'));
+		$this->assertFalse($disk->exists($thumbPath));
+	}
 }

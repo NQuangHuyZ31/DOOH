@@ -186,9 +186,12 @@ class CreativeService
 		} elseif ($type === 'html5' && !empty($mediaUrl) && $isMediaChanged) {
 			$data = $this->enrichHtml5Specs($data, $mediaUrl, $existing);
 		} elseif (!empty($data['media_url'])) {
-			$data['media_url'] = $this->fileUploadService->promote($data['media_url'], 'creatives');
+			$data = $this->enrichUploadedMedia($data, $type, $isMediaChanged, $existing);
 		}
 
+		if ($isMediaChanged && !array_key_exists('thumbnail_url', $data) && str_contains((string) ($existing?->thumbnail_url ?? ''), '/creatives/thumbs/')) {
+			$data['thumbnail_url'] = null;
+		}
 		if (!empty($data['thumbnail_url'])) {
 			$data['thumbnail_url'] = $this->fileUploadService->promote($data['thumbnail_url'], 'creatives');
 		}
@@ -197,6 +200,20 @@ class CreativeService
 		$height = (int) ($data['height'] ?? $existing?->height ?? 0);
 		if ($width > 0 && $height > 0 && empty($data['aspect_ratio'])) {
 			$data['aspect_ratio'] = DisplaySpecHelper::deriveAspectRatio($width, $height);
+		}
+
+		return $data;
+	}
+
+	protected function enrichUploadedMedia(array $data, string $type, bool $isMediaChanged, ?Creative $existing): array
+	{
+		$data['media_url'] = $this->fileUploadService->promote($data['media_url'], 'creatives');
+		$needsGifThumb = $type === 'image' && empty($data['thumbnail_url']) && ($isMediaChanged || empty($existing?->thumbnail_url)) && preg_match('/\.gif(\?.*)?$/i', $data['media_url']);
+		if ($needsGifThumb) {
+			$thumbUrl = $this->fileUploadService->generateGifThumbnail($data['media_url'], 'creatives');
+			if ($thumbUrl) {
+				$data['thumbnail_url'] = $thumbUrl;
+			}
 		}
 
 		return $data;
@@ -211,9 +228,12 @@ class CreativeService
 		}
 
 		foreach (['media_url', 'thumbnail_url'] as $field) {
+			if (!array_key_exists($field, $updatedData)) {
+				continue;
+			}
 			$oldUrl = (string) ($existing->{$field} ?? '');
 			$newUrl = (string) ($updatedData[$field] ?? '');
-			if ($oldUrl === '' || $newUrl === '' || $oldUrl === $newUrl) {
+			if ($oldUrl === '' || $oldUrl === $newUrl) {
 				continue;
 			}
 			$oldPath = $this->fileUploadService->resolveStoragePath($oldUrl);
