@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { Button, DatePicker, Flex, Input, Select } from 'antd';
+import { Button, DatePicker, Flex, Grid, Input, Select } from 'antd';
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { useDebouncedCallback } from '../hooks/useDebounce';
 import type { FilterFieldConfig } from '../types/filter';
@@ -50,13 +50,15 @@ export const DynamicFilterBar: React.FC<DynamicFilterBarProps> = ({ filters, onC
 		onChange(empty);
 	}, [filters, onChange]);
 
+	const screens = Grid.useBreakpoint();
+	const isCompact = Object.keys(screens).length > 0 && !screens.sm;
 	const hasActiveFilters = Object.values(values).some((v) => v !== undefined && v !== '');
 
 	return (
 		<Flex wrap="wrap" gap="middle" align="center" justify="space-between">
-			<Flex wrap="wrap" gap="small" align="center">
+			<Flex wrap="wrap" gap="small" align="center" style={isCompact ? { width: '100%' } : undefined}>
 				{filters.map((field) => {
-					const fieldStyle = { width: field.width ?? 200 };
+					const fieldStyle = isCompact ? { width: '100%' } : { width: field.width ?? 200, maxWidth: '100%' };
 
 					if (field.type === 'search') {
 						return (

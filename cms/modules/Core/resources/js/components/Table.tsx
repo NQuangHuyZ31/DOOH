@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Table as AntTable, TableProps as AntTableProps } from 'antd';
+import { Grid, Table as AntTable, TableProps as AntTableProps } from 'antd';
 import { defaultPagination } from '../configs/pagination';
 import { useAppSelector } from '../store/hooks';
 
@@ -7,8 +7,10 @@ export interface TableProps<T> extends AntTableProps<T> {
 	onPageChange?: (page: number, pageSize: number) => void;
 }
 
-export function Table<T extends object>({ columns, dataSource, loading, pagination, rowKey = 'id', onPageChange, ...rest }: TableProps<T>) {
+export function Table<T extends object>({ columns, dataSource, loading, pagination, rowKey = 'id', onPageChange, scroll, size, ...rest }: TableProps<T>) {
 	const metaPagination = useAppSelector((state) => state.metadata.data?.pagination);
+	const screens = Grid.useBreakpoint();
+	const isCompact = Object.keys(screens).length > 0 && !screens.md;
 
 	const basePagination = useMemo(
 		() => ({
@@ -37,7 +39,9 @@ export function Table<T extends object>({ columns, dataSource, loading, paginati
 					...(mergedOnChange ? { onChange: mergedOnChange } : {}),
 				};
 
-	return <AntTable<T> rowKey={rowKey} columns={columns} dataSource={dataSource} loading={loading} pagination={paginationConfig} {...rest} />;
+	return (
+		<AntTable<T> rowKey={rowKey} columns={columns} dataSource={dataSource} loading={loading} pagination={paginationConfig} scroll={{ x: 'max-content', ...scroll }} size={size ?? (isCompact ? 'small' : undefined)} {...rest} />
+	);
 }
 
 export default Table;

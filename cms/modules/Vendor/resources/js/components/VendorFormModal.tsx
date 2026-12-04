@@ -49,44 +49,44 @@ export const VendorFormModal: React.FC<VendorFormModalProps> = ({ open, initialV
 			width={680}
 		>
 			<Form form={form} layout="vertical">
-				<Row gutter={16}>
-					<Col span={10}>
+				<Row gutter={[16, 0]}>
+					<Col xs={24} sm={10}>
 						<Form.Item name="code" label="Vendor Code" tooltip="Leave blank to auto-generate (e.g. VND-GOLDSUN)">
 							<Input placeholder="Auto-generated" />
 						</Form.Item>
 					</Col>
-					<Col span={14}>
+					<Col xs={24} sm={14}>
 						<Form.Item name="name" label="Display Name" rules={[{ required: true, message: 'Vendor name is required' }]}>
 							<Input placeholder="e.g. Goldsun Focus Media" />
 						</Form.Item>
 					</Col>
 				</Row>
 
-				<Row gutter={16}>
-					<Col span={14}>
+				<Row gutter={[16, 0]}>
+					<Col xs={24} sm={14}>
 						<Form.Item name="company_name" label="Legal Company Name">
 							<Input placeholder="e.g. Goldsun Focus Media JSC" />
 						</Form.Item>
 					</Col>
-					<Col span={10}>
+					<Col xs={24} sm={10}>
 						<Form.Item name="tax_code" label="Tax Code">
 							<Input placeholder="e.g. 0102030405" />
 						</Form.Item>
 					</Col>
 				</Row>
 
-				<Row gutter={16}>
-					<Col span={8}>
+				<Row gutter={[16, 0]}>
+					<Col xs={24} sm={8}>
 						<Form.Item name="contact_name" label="Contact Person">
 							<Input placeholder="Full name" />
 						</Form.Item>
 					</Col>
-					<Col span={8}>
+					<Col xs={24} sm={8}>
 						<Form.Item name="contact_phone" label="Phone Number">
 							<Input placeholder="0912..." />
 						</Form.Item>
 					</Col>
-					<Col span={8}>
+					<Col xs={24} sm={8}>
 						<Form.Item name="contact_email" label="Email" rules={[{ type: 'email', message: 'Invalid email' }]}>
 							<Input placeholder="partner@..." />
 						</Form.Item>
@@ -97,18 +97,18 @@ export const VendorFormModal: React.FC<VendorFormModalProps> = ({ open, initialV
 					<Input placeholder="Street, District, City" />
 				</Form.Item>
 
-				<Row gutter={16}>
-					<Col span={8}>
+				<Row gutter={[16, 0]}>
+					<Col xs={24} sm={8}>
 						<Form.Item name="revenue_share_percentage" label="Rev Share (%)" rules={[{ required: true }]}>
 							<InputNumber min={0} max={100} step={0.5} style={{ width: '100%' }} />
 						</Form.Item>
 					</Col>
-					<Col span={8}>
+					<Col xs={24} sm={8}>
 						<Form.Item name="rate_limit_per_minute" label="Rate Limit (req/min)" rules={[{ required: true }]}>
 							<InputNumber min={10} max={3600} step={10} style={{ width: '100%' }} />
 						</Form.Item>
 					</Col>
-					<Col span={8}>
+					<Col xs={24} sm={8}>
 						<Form.Item name="status" label="Status" rules={[{ required: true }]}>
 							<Select options={VENDOR_STATUS_OPTIONS} />
 						</Form.Item>
