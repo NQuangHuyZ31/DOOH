@@ -62,10 +62,11 @@ export const CreativePreviewModal: React.FC<CreativePreviewModalProps> = ({ open
 				onCancel();
 			}}
 			width={760}
+			style={{ maxWidth: 'calc(100vw - 24px)' }}
 			footer={
-				<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-					<div>{rejectMode && <Input placeholder="Enter rejection reason..." value={reason} onChange={(e) => setReason(e.target.value)} style={{ width: 280 }} />}</div>
-					<Space>
+				<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+					<div style={{ flex: '1 1 200px', minWidth: 0 }}>{rejectMode && <Input placeholder="Enter rejection reason..." value={reason} onChange={(e) => setReason(e.target.value)} style={{ width: '100%', maxWidth: 280 }} />}</div>
+					<Space wrap>
 						<Button onClick={onCancel}>Close</Button>
 						{canTakeReviewAction && (
 							<>
@@ -102,7 +103,7 @@ export const CreativePreviewModal: React.FC<CreativePreviewModalProps> = ({ open
 				)}
 			</div>
 
-			<Descriptions size="small" bordered column={2}>
+			<Descriptions size="small" bordered column={{ xs: 1, sm: 2 }}>
 				<Descriptions.Item label="Type">
 					<Tag color="blue">{creative.type.toUpperCase()}</Tag>
 				</Descriptions.Item>

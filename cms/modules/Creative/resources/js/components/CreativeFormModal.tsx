@@ -82,6 +82,7 @@ export const CreativeFormModal: React.FC<CreativeFormModalProps> = ({ open, init
 			onOk={handleSubmit}
 			confirmLoading={submitting}
 			width={1140}
+			style={{ maxWidth: 'calc(100vw - 24px)' }}
 			okText={okText}
 			destroyOnHidden
 		>
