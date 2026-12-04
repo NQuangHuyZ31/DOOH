@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Button, Card, Dropdown, Input, Space, Tabs } from 'antd';
+import { Alert, Button, Card, Dropdown, Grid, Input, Space, Tabs } from 'antd';
 import { DownOutlined, DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
 import { ListLayout } from '@core/components/ListLayout';
 import { Table } from '@core/components/Table';
@@ -21,6 +21,18 @@ const SEARCH_PLACEHOLDERS: Record<ReportGroupBy, string> = {
 
 export const ReportPage: React.FC = () => {
 	const rpt = useReportData();
+	const screens = Grid.useBreakpoint();
+	const isCompact = Object.keys(screens).length > 0 && !screens.md;
+
+	const searchInput = (
+		<Input.Search
+			allowClear
+			value={rpt.tableSearch}
+			onChange={(e) => rpt.setTableSearch(e.target.value)}
+			placeholder={SEARCH_PLACEHOLDERS[rpt.groupBy]}
+			style={isCompact ? { width: '100%', marginBottom: 12 } : { width: 260 }}
+		/>
+	);
 
 	const exportMenuItems = [
 		{ key: 'summary', label: 'Export Summary CSV (Active Tab)', onClick: () => rpt.handleExportCsv('summary') },
@@ -48,18 +60,14 @@ export const ReportPage: React.FC = () => {
 					</>
 				}
 			>
-				<div style={{ padding: 16 }}>
+				<div style={{ padding: isCompact ? 8 : 16 }}>
 					<Space direction="vertical" size={16} style={{ width: '100%' }}>
 						{rpt.error && <Alert type="error" message={rpt.error} showIcon />}
 						<ReportSummaryCards summary={rpt.summary} loading={rpt.loadingOverview} />
 						<DailyTrendChart dailyData={rpt.dailyTrend} hourlyData={rpt.hourlyTrend} loading={rpt.loadingOverview} />
 						<Card size="small" styles={{ body: { padding: '0 12px 12px' } }}>
-							<Tabs
-								activeKey={rpt.groupBy}
-								onChange={(key) => rpt.handleGroupChange(key as ReportGroupBy)}
-								items={REPORT_GROUP_TABS}
-								tabBarExtraContent={<Input.Search allowClear value={rpt.tableSearch} onChange={(e) => rpt.setTableSearch(e.target.value)} placeholder={SEARCH_PLACEHOLDERS[rpt.groupBy]} style={{ width: 260 }} />}
-							/>
+							<Tabs activeKey={rpt.groupBy} onChange={(key) => rpt.handleGroupChange(key as ReportGroupBy)} items={REPORT_GROUP_TABS} tabBarExtraContent={isCompact ? undefined : searchInput} />
+							{isCompact && searchInput}
 							<Table
 								rowKey="id"
 								columns={getReportBreakdownColumns(rpt.groupBy)}

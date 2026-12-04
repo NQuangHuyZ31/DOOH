@@ -45,8 +45,8 @@ export const PartnerScreenList: React.FC<PartnerScreenListProps> = ({
 			size="small"
 			title={`Partner Screen Inventory (${pagination.total})`}
 			extra={
-				<Space size={8}>
-					<Input.Search allowClear size="small" placeholder="Search screen, location, code..." value={search} onChange={(e) => onSearchChange(e.target.value)} style={{ width: 240 }} />
+				<Space wrap size={8}>
+					<Input.Search allowClear size="small" placeholder="Search screen, location, code..." value={search} onChange={(e) => onSearchChange(e.target.value)} style={{ width: 220, maxWidth: '100%' }} />
 					{unsyncedScreens.length > 0 && (
 						<Button size="small" type="primary" icon={<SyncOutlined />} loading={batchSyncing} onClick={() => onBatchSyncAll(unsyncedScreens)}>
 							{`Sync All Unsynced (${unsyncedScreens.length})`}
@@ -54,7 +54,7 @@ export const PartnerScreenList: React.FC<PartnerScreenListProps> = ({
 					)}
 				</Space>
 			}
-			styles={{ body: { padding: 8 } }}
+			styles={{ header: { flexWrap: 'wrap', gap: 8 }, body: { padding: 8 } }}
 		>
 			{screens.length === 0 && !loading ? (
 				<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description='Click "Add Local Screen" to register a physical screen, then Sync to CMS' />
@@ -72,6 +72,8 @@ export const PartnerScreenList: React.FC<PartnerScreenListProps> = ({
 								style={{
 									padding: '8px 12px',
 									borderRadius: 6,
+									flexWrap: 'wrap',
+									gap: 8,
 									background: isActive ? 'rgba(234, 8, 139, 0.06)' : 'transparent',
 								}}
 								actions={[
