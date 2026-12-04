@@ -95,6 +95,7 @@ export const CreativeLibraryModal: React.FC<CreativeLibraryModalProps> = ({ open
 			title={targetOrientation ? `Creative Library (Matched: ${targetOrientation.toUpperCase()})` : 'Creative Library (Select Approved Assets)'}
 			onCancel={onCancel}
 			width={940}
+			style={{ maxWidth: 'calc(100vw - 24px)' }}
 			destroyOnHidden
 			footer={[
 				<Button key="cancel" onClick={onCancel}>Cancel</Button>,
@@ -103,9 +104,9 @@ export const CreativeLibraryModal: React.FC<CreativeLibraryModalProps> = ({ open
 				</Button>,
 			]}
 		>
-			<Space style={{ marginBottom: 16, width: '100%', justifyContent: 'space-between' }}>
-				<Input placeholder="Search creative by name or code..." prefix={<SearchOutlined />} value={query.search} onChange={(e) => setQuery((p) => ({ ...p, search: e.target.value }))} allowClear style={{ width: 320 }} />
-				<Space>
+			<div style={{ marginBottom: 16, display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center' }}>
+				<Input placeholder="Search creative by name or code..." prefix={<SearchOutlined />} value={query.search} onChange={(e) => setQuery((p) => ({ ...p, search: e.target.value }))} allowClear style={{ flex: '1 1 220px', maxWidth: 320 }} />
+				<Space wrap>
 					{targetOrientation && <Tag color="geekblue">{`Orientation Locked: ${targetOrientation.toUpperCase()}`}</Tag>}
 					<Select
 						placeholder="Filter by Type"
@@ -116,7 +117,7 @@ export const CreativeLibraryModal: React.FC<CreativeLibraryModalProps> = ({ open
 						options={[{ label: 'All Types', value: '' }, { label: 'Video', value: 'video' }, { label: 'Image', value: 'image' }, { label: 'HTML5', value: 'html5' }, { label: 'VAST', value: 'vast' }]}
 					/>
 				</Space>
-			</Space>
+			</div>
 			<Table<CreativeItem>
 				rowKey="id"
 				size="small"
@@ -125,7 +126,7 @@ export const CreativeLibraryModal: React.FC<CreativeLibraryModalProps> = ({ open
 				loading={list.loading}
 				pagination={{ current: query.page, pageSize: PAGE_SIZE, total: list.total, showSizeChanger: false, onChange: (page) => setQuery((p) => ({ ...p, page })) }}
 				rowSelection={{ selectedRowKeys: selectedKeys, preserveSelectedRowKeys: true, onChange: (keys) => setSelectedKeys(keys) }}
-				scroll={{ y: 340 }}
+				scroll={{ x: 'max-content', y: 340 }}
 			/>
 		</Modal>
 	);

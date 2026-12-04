@@ -78,9 +78,9 @@ export const LineItemCreativeList: React.FC<LineItemCreativeListProps> = ({ crea
 
 	return (
 		<div style={{ marginTop: 8, padding: '12px 14px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
-			<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+			<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
 				<Space direction="vertical" size={0}>
-					<Space>
+					<Space wrap>
 						<Text strong>Associated Creatives (GAM N-N Rotation)</Text>
 						<Tag color={ORIENT_COLORS[currentOrientation] || 'default'}>{currentOrientation.toUpperCase()}</Tag>
 					</Space>
@@ -88,7 +88,7 @@ export const LineItemCreativeList: React.FC<LineItemCreativeListProps> = ({ crea
 						Only assets matching {currentOrientation.toUpperCase()} can be attached to ensure perfect playback.
 					</Text>
 				</Space>
-				<Space>
+				<Space wrap>
 					<Button icon={<AppstoreAddOutlined />} onClick={onOpenLibrary}>
 						Choose from Library
 					</Button>
@@ -114,7 +114,7 @@ export const LineItemCreativeList: React.FC<LineItemCreativeListProps> = ({ crea
 					<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No creatives attached yet. Upload a new asset or choose from the library." />
 				</div>
 			) : (
-				<Table<LineItemCreativeItem> size="small" rowKey="id" columns={columns} dataSource={creatives} pagination={false} scroll={{ y: 200 }} />
+				<Table<LineItemCreativeItem> size="small" rowKey="id" columns={columns} dataSource={creatives} pagination={false} scroll={{ x: 'max-content', y: 200 }} />
 			)}
 		</div>
 	);

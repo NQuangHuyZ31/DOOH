@@ -49,39 +49,39 @@ export const CampaignFormModal: React.FC<CampaignFormModalProps> = ({ open, init
 	return (
 		<CustomModal open={open} title={isEdit ? 'Edit Campaign' : 'Create New Campaign'} onCancel={onCancel} onOk={handleOk} confirmLoading={loading} width={640}>
 			<Form form={form} layout="vertical">
-				<Row gutter={16}>
-					<Col span={10}>
+				<Row gutter={[16, 0]}>
+					<Col xs={24} sm={10}>
 						<Form.Item name="code" label="Campaign Code" tooltip="Leave blank to auto-generate (e.g. CMP-COCACOLA-1234)">
 							<Input placeholder="Auto-generated" />
 						</Form.Item>
 					</Col>
-					<Col span={14}>
+					<Col xs={24} sm={14}>
 						<Form.Item name="name" label="Campaign Name" rules={[{ required: true, message: 'Campaign name is required' }]}>
 							<Input placeholder="e.g. Summer Refresh 2026" />
 						</Form.Item>
 					</Col>
 				</Row>
 
-				<Row gutter={16}>
-					<Col span={12}>
+				<Row gutter={[16, 0]}>
+					<Col xs={24} sm={12}>
 						<Form.Item name="start_date" label="Start Date" rules={[{ required: true, message: 'Start date is required' }]}>
 							<DatePicker style={{ width: '100%' }} format="YYYY-MM-DD" />
 						</Form.Item>
 					</Col>
-					<Col span={12}>
+					<Col xs={24} sm={12}>
 						<Form.Item name="end_date" label="End Date" rules={[{ required: true, message: 'End date is required' }]}>
 							<DatePicker style={{ width: '100%' }} format="YYYY-MM-DD" />
 						</Form.Item>
 					</Col>
 				</Row>
 
-				<Row gutter={16}>
-					<Col span={14}>
+				<Row gutter={[16, 0]}>
+					<Col xs={24} sm={14}>
 						<Form.Item name="total_budget" label="Total Budget (VND)">
 							<InputNumber min={0} step={1000000} style={{ width: '100%' }} placeholder="e.g. 50000000" />
 						</Form.Item>
 					</Col>
-					<Col span={10}>
+					<Col xs={24} sm={10}>
 						<Form.Item name="status" label="Status" rules={[{ required: true }]}>
 							<Select options={CAMPAIGN_STATUS_OPTIONS} />
 						</Form.Item>
