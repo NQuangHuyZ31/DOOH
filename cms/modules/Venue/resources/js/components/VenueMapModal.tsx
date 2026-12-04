@@ -5,8 +5,7 @@ import L from 'leaflet';
 import { UREKA_COLORS } from '@core/configs/theme';
 import type { VenueItem } from '../types/venue';
 
-const escapeHtml = (value: string): string =>
-	value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const escapeHtml = (value: string): string => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 const STATUS_BADGE: Record<string, { color: string; bg: string; label: string }> = {
 	active: { color: UREKA_COLORS.success, bg: '#f6ffed', label: 'ACTIVE' },
@@ -27,10 +26,7 @@ export const VenueMapModal: React.FC<VenueMapModalProps> = ({ open, venues, onCa
 	const [modalReady, setModalReady] = useState(false);
 	const [selectedVenueId, setSelectedVenueId] = useState<number | null>(null);
 
-	const mappedVenues = useMemo(
-		() => venues.filter((v) => v.latitude != null && v.longitude != null && !isNaN(Number(v.latitude)) && !isNaN(Number(v.longitude))),
-		[venues],
-	);
+	const mappedVenues = useMemo(() => venues.filter((v) => v.latitude != null && v.longitude != null && !isNaN(Number(v.latitude)) && !isNaN(Number(v.longitude))), [venues]);
 
 	useEffect(() => {
 		if (!modalReady || !mapContainerRef.current) return;
@@ -70,7 +66,9 @@ export const VenueMapModal: React.FC<VenueMapModalProps> = ({ open, venues, onCa
 				</div>
 			</div>`;
 
-			markersRef.current[v.id] = L.marker([Number(v.latitude), Number(v.longitude)], { icon: pinIcon }).addTo(map).bindPopup(popupContent);
+			markersRef.current[v.id] = L.marker([Number(v.latitude), Number(v.longitude)], { icon: pinIcon })
+				.addTo(map)
+				.bindPopup(popupContent);
 		});
 
 		map.invalidateSize();
@@ -117,6 +115,7 @@ export const VenueMapModal: React.FC<VenueMapModalProps> = ({ open, venues, onCa
 			afterOpenChange={(isOpen) => setModalReady(isOpen)}
 			footer={null}
 			width={1000}
+			style={{ maxWidth: 'calc(100vw - 24px)' }}
 			destroyOnHidden
 		>
 			<style>{`
@@ -124,10 +123,10 @@ export const VenueMapModal: React.FC<VenueMapModalProps> = ({ open, venues, onCa
 				.leaflet-tile-container, .leaflet-layer { position: absolute !important; left: 0; top: 0; }
 				.leaflet-container { overflow: hidden; position: relative; width: 100%; height: 100%; }
 			`}</style>
-			<div style={{ marginBottom: 12, display: 'flex', gap: 12, alignItems: 'center' }}>
+			<div style={{ marginBottom: 12, display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
 				<Select
 					showSearch
-					style={{ flex: 1 }}
+					style={{ flex: '1 1 240px', minWidth: 0 }}
 					placeholder="Quick search & fly to venue on map..."
 					optionFilterProp="label"
 					value={selectedVenueId}
@@ -137,11 +136,9 @@ export const VenueMapModal: React.FC<VenueMapModalProps> = ({ open, venues, onCa
 						label: `${v.name} (${v.code}) — ${v.city_province || 'VN'}`,
 					}))}
 				/>
-				{venues.length > mappedVenues.length && (
-					<Alert type="warning" showIcon message={`${venues.length - mappedVenues.length} venue(s) missing GPS`} style={{ padding: '4px 8px', fontSize: 12 }} />
-				)}
+				{venues.length > mappedVenues.length && <Alert type="warning" showIcon message={`${venues.length - mappedVenues.length} venue(s) missing GPS`} style={{ padding: '4px 8px', fontSize: 12 }} />}
 			</div>
-			<div ref={mapContainerRef} style={{ height: 560, width: '100%', borderRadius: 8, border: '1px solid #e2e8f0' }} />
+			<div ref={mapContainerRef} style={{ height: 'min(560px, 60dvh)', width: '100%', borderRadius: 8, border: '1px solid #e2e8f0' }} />
 		</Modal>
 	);
 };

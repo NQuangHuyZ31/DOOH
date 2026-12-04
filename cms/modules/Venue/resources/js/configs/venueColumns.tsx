@@ -14,13 +14,14 @@ export const getVenueColumns = ({ onEdit, onDelete }: ColumnActions) => [
 		title: 'Code',
 		dataIndex: 'code',
 		key: 'code',
-		width: 140,
-		render: (code: string) => <Tag color="blue">{code}</Tag>,
+		width: 170,
+		render: (code: string) => <Tag color="blue" style={{ margin: 0 }}>{code}</Tag>,
 	},
 	{
 		title: 'Venue Name',
 		dataIndex: 'name',
 		key: 'name',
+		width: 240,
 		render: (name: string, record: VenueItem) => (
 			<div>
 				<strong>{name}</strong>

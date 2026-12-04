@@ -39,8 +39,19 @@ export function Table<T extends object>({ columns, dataSource, loading, paginati
 					...(mergedOnChange ? { onChange: mergedOnChange } : {}),
 				};
 
+	const enhancedColumns = useMemo(
+		() =>
+			columns?.map((col) => {
+				if (col.fixed === undefined && (col.key === 'actions' || col.key === 'action')) {
+					return { ...col, fixed: 'right' as const };
+				}
+				return col;
+			}),
+		[columns],
+	);
+
 	return (
-		<AntTable<T> rowKey={rowKey} columns={columns} dataSource={dataSource} loading={loading} pagination={paginationConfig} scroll={{ x: 'max-content', ...scroll }} size={size ?? (isCompact ? 'small' : undefined)} {...rest} />
+		<AntTable<T> rowKey={rowKey} columns={enhancedColumns} dataSource={dataSource} loading={loading} pagination={paginationConfig} scroll={{ x: 'max-content', ...scroll }} size={size ?? (isCompact ? 'small' : undefined)} {...rest} />
 	);
 }
 

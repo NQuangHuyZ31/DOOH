@@ -19,7 +19,7 @@ interface VenueTableProps {
 export const VenueTable: React.FC<VenueTableProps> = ({ data, loading, pagination, onEdit, onDelete }) => {
 	const columns = useMemo(() => getVenueColumns({ onEdit, onDelete }), [onEdit, onDelete]);
 
-	return <Table rowKey="id" columns={columns} dataSource={data} loading={loading} pagination={pagination} scroll={{ x: 800 }} />;
+	return <Table rowKey="id" columns={columns} dataSource={data} loading={loading} pagination={pagination} />;
 };
 
 export default VenueTable;
