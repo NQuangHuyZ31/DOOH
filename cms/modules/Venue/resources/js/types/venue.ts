@@ -53,6 +53,7 @@ export interface ScreenItem {
 	ip_address?: string;
 	storage_free_mb?: number | null;
 	status: 'active' | 'inactive' | 'maintenance';
+	active_line_items_count?: number;
 	venue?: {
 		id: number;
 		name: string;

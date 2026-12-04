@@ -63,7 +63,12 @@ class VenueController extends BaseController
 
     public function destroy(int|string $id): JsonResponse
     {
-        $deleted = $this->venueService->deleteVenue($id);
+        try {
+            $deleted = $this->venueService->deleteVenue($id);
+        } catch (\DomainException $e) {
+            return $this->respondError($e->getMessage(), 422);
+        }
+
         if (!$deleted) {
             return $this->respondNotFound('Venue not found.');
         }

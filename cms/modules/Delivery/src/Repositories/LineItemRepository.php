@@ -85,19 +85,29 @@ class LineItemRepository extends BaseRepository implements LineItemRepositoryInt
 
 	public function countActiveLineItemsByCreativeIds(array $creativeIds): array
 	{
-		$ids = array_values(array_unique(array_filter(array_map('intval', $creativeIds))));
+		return $this->countActiveLineItemsByPivot('line_item_creatives', 'creative_id', $creativeIds);
+	}
+
+	public function countActiveLineItemsByScreenIds(array $screenIds): array
+	{
+		return $this->countActiveLineItemsByPivot('line_item_screens', 'screen_id', $screenIds);
+	}
+
+	protected function countActiveLineItemsByPivot(string $pivotTable, string $foreignKey, array $entityIds): array
+	{
+		$ids = array_values(array_unique(array_filter(array_map('intval', $entityIds))));
 		if (empty($ids)) {
 			return [];
 		}
 
-		return DB::table('line_item_creatives')
-			->join('line_items', 'line_items.id', '=', 'line_item_creatives.line_item_id')
+		return DB::table($pivotTable)
+			->join('line_items', 'line_items.id', '=', "{$pivotTable}.line_item_id")
 			->whereNull('line_items.deleted_at')
 			->where('line_items.status', 'active')
-			->whereIn('line_item_creatives.creative_id', $ids)
-			->groupBy('line_item_creatives.creative_id')
-			->selectRaw('line_item_creatives.creative_id, COUNT(DISTINCT line_items.id) as total')
-			->pluck('total', 'creative_id')
+			->whereIn("{$pivotTable}.{$foreignKey}", $ids)
+			->groupBy("{$pivotTable}.{$foreignKey}")
+			->selectRaw("{$pivotTable}.{$foreignKey} as entity_id, COUNT(DISTINCT line_items.id) as total")
+			->pluck('total', 'entity_id')
 			->map(fn ($v) => (int) $v)
 			->all();
 	}

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Button, Space, Tabs, message } from 'antd';
+import { useNavigate } from 'react-router-dom';
+import { Button, Space, Tabs } from 'antd';
 import { PlusOutlined, ReloadOutlined, CompassOutlined } from '@ant-design/icons';
 import { DynamicFilterBar } from '@core/components/DynamicFilterBar';
 import { ListLayout } from '@core/components/ListLayout';
@@ -22,6 +23,7 @@ type VenueModalState = { type: 'venue'; item: VenueItem | null } | { type: 'scre
 
 export const VenueListPage: React.FC = () => {
 	const dispatch = useAppDispatch();
+	const navigate = useNavigate();
 	const { venues, venuePagination, venueFilters, screens, screenPagination, screenFilters, loading, submitting } = useAppSelector((state) => state.venue);
 	const metadata = useAppSelector((state) => state.metadata.data);
 	const [activeTab, setActiveTab] = useState<'screens' | 'venues'>('screens');
@@ -77,7 +79,7 @@ export const VenueListPage: React.FC = () => {
 			children: (
 				<Space direction="vertical" size="middle" style={{ width: '100%', padding: '12px 0' }}>
 					<DynamicFilterBar filters={screenFilterConfigs} onChange={(f) => dispatch(setScreenFilters(f as ScreenQueryParams))} />
-					<ScreenTable data={screens} loading={loading} pagination={{ ...screenPagination, onChange: (page, pageSize) => dispatch(setScreenPagination({ current: page, pageSize })) }} onEdit={(item) => setModal({ type: 'screen', item })} onDelete={handleDeleteScreen} onPreview={(item) => message.info(`Launch Simulator for ${item.name} (${item.code})`)} onShowCredentials={(item) => setModal({ type: 'credentials', screenId: item.id })} />
+					<ScreenTable data={screens} loading={loading} pagination={{ ...screenPagination, onChange: (page, pageSize) => dispatch(setScreenPagination({ current: page, pageSize })) }} onEdit={(item) => setModal({ type: 'screen', item })} onDelete={handleDeleteScreen} onPreview={() => navigate('/admin/simulator')} onShowCredentials={(item) => setModal({ type: 'credentials', screenId: item.id })} />
 				</Space>
 			),
 		},
