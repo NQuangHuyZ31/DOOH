@@ -17,11 +17,6 @@ class VenueRepository extends BaseRepository implements VenueRepositoryInterface
 		parent::__construct($model);
 	}
 
-	public function findByCode(string $code): ?Venue
-	{
-		return $this->newQuery()->where('code', $code)->first();
-	}
-
 	public function findByOwnerAndLocation(int $ownerId, string $name, string $city): ?Venue
 	{
 		return $this->model->newQuery()

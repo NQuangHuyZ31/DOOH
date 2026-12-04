@@ -20,7 +20,7 @@ class VenueRepositoryTest extends TestCase
         $this->repository = new VenueRepository(new Venue());
     }
 
-    public function test_repository_creates_and_finds_by_code(): void
+    public function test_repository_creates_and_finds_venue(): void
     {
         $venue = $this->repository->create([
             'code' => 'REPO-01',
@@ -33,7 +33,7 @@ class VenueRepositoryTest extends TestCase
 
         $this->assertNotNull($venue->id);
 
-        $found = $this->repository->findByCode('REPO-01');
+        $found = $this->repository->find($venue->id);
 
         $this->assertNotNull($found);
         $this->assertEquals($venue->id, $found->id);

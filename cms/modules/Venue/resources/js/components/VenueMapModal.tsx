@@ -2,7 +2,17 @@ import React, { useEffect, useRef, useMemo, useState } from 'react';
 import { Modal, Select, Tag, Space, Alert } from 'antd';
 import { CompassOutlined } from '@ant-design/icons';
 import L from 'leaflet';
+import { UREKA_COLORS } from '@core/configs/theme';
 import type { VenueItem } from '../types/venue';
+
+const escapeHtml = (value: string): string =>
+	value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+const STATUS_BADGE: Record<string, { color: string; bg: string; label: string }> = {
+	active: { color: UREKA_COLORS.success, bg: '#f6ffed', label: 'ACTIVE' },
+	maintenance: { color: UREKA_COLORS.warning, bg: '#fffbe6', label: 'MAINTENANCE' },
+	inactive: { color: UREKA_COLORS.error, bg: '#fff2f0', label: 'INACTIVE' },
+};
 
 interface VenueMapModalProps {
 	open: boolean;
@@ -35,30 +45,32 @@ export const VenueMapModal: React.FC<VenueMapModalProps> = ({ open, venues, onCa
 		}).addTo(map);
 
 		mappedVenues.forEach((v) => {
-			const color = v.status === 'active' ? '#1890ff' : v.status === 'maintenance' ? '#faad14' : '#ff4d4f';
+			const badge = STATUS_BADGE[v.status] ?? { color: UREKA_COLORS.error, bg: '#fff2f0', label: escapeHtml(v.status.toUpperCase()) };
+			const pinColor = v.status === 'active' ? UREKA_COLORS.info : badge.color;
 			const pinIcon = L.divIcon({
 				className: 'custom-venue-pin',
-				html: `<div style="background-color: ${color}; width: 24px; height: 24px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center;"><div style="width: 8px; height: 8px; background: #fff; border-radius: 50%; transform: rotate(45deg);"></div></div>`,
+				html: `<div style="background-color:${pinColor};width:24px;height:24px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;"><div style="width:8px;height:8px;background:#fff;border-radius:50%;transform:rotate(45deg);"></div></div>`,
 				iconSize: [24, 24],
 				iconAnchor: [12, 24],
 				popupAnchor: [0, -24],
 			});
 
-			const popupContent = `
-				<div style="font-size: 13px; line-height: 1.4; padding: 2px;">
-					<div style="font-weight: 700; color: #1e293b; font-size: 14px;">${v.name}</div>
-					<div style="color: #64748b; font-size: 12px; margin-bottom: 4px;">[${v.code}] • ${v.venue_type || 'General'}</div>
-					<div style="color: #475569; margin-bottom: 6px;">📍 ${v.address || ''} ${v.city_province || ''}</div>
-					<div style="display: flex; gap: 6px; font-size: 12px;">
-						<span style="background: #e0f2fe; color: #0284c7; padding: 1px 6px; border-radius: 4px; font-weight: 600;">Screens: ${v.screens_count ?? 0}</span>
-						<span style="background: #f1f5f9; color: #475569; padding: 1px 6px; border-radius: 4px;">OTS: ${(v.daily_traffic ?? 0).toLocaleString()}</span>
-					</div>
+			const otsText = v.daily_traffic != null ? v.daily_traffic.toLocaleString() : 'N/A';
+			const addressText = escapeHtml([v.address, v.city_province].filter(Boolean).join(', ') || 'No address');
+			const popupContent = `<div style="font-size:13px;line-height:1.4;padding:2px;min-width:200px;">
+				<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:2px;">
+					<span style="font-weight:700;color:#1e293b;font-size:14px;">${escapeHtml(v.name)}</span>
+					<span style="background:${badge.bg};color:${badge.color};border:1px solid ${badge.color};padding:0 6px;border-radius:4px;font-size:10px;font-weight:700;">${badge.label}</span>
 				</div>
-			`;
+				<div style="color:#64748b;font-size:12px;margin-bottom:4px;">[${escapeHtml(v.code)}] • ${escapeHtml(v.venue_type || 'General')}</div>
+				<div style="color:#475569;margin-bottom:6px;">📍 ${addressText}</div>
+				<div style="display:flex;gap:6px;font-size:12px;">
+					<span style="background:#e0f2fe;color:#0284c7;padding:1px 6px;border-radius:4px;font-weight:600;">Screens: ${v.screens_count ?? 0}</span>
+					<span style="background:#f1f5f9;color:#475569;padding:1px 6px;border-radius:4px;">OTS: ${otsText}</span>
+				</div>
+			</div>`;
 
-			markersRef.current[v.id] = L.marker([Number(v.latitude), Number(v.longitude)], { icon: pinIcon })
-				.addTo(map)
-				.bindPopup(popupContent);
+			markersRef.current[v.id] = L.marker([Number(v.latitude), Number(v.longitude)], { icon: pinIcon }).addTo(map).bindPopup(popupContent);
 		});
 
 		map.invalidateSize();
