@@ -10,7 +10,7 @@ export interface AppRoute {
   hideInMenu?: boolean;
   icon?: ReactNode | ComponentType;
   order?: number;
-  layout?: 'main' | 'admin' | 'guest' | 'bare';
+  layout?: 'main' | 'admin' | 'guest' | 'bare' | 'public';
   module?: string;
 	action?: string;
 	permission?: string | string[];
@@ -23,7 +23,7 @@ export interface AppRoute {
 export type RouteDef = AppRoute;
 
 export function isAdminRoute(route: AppRoute): boolean {
-  return route.layout !== 'guest' && route.layout !== 'bare';
+  return route.layout !== 'guest' && route.layout !== 'bare' && route.layout !== 'public';
 }
 
 export function isMenuVisibleRoute(route: AppRoute): boolean {
