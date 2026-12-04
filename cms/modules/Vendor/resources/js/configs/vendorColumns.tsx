@@ -1,6 +1,6 @@
 import React from 'react';
 import { Space, Button, Popconfirm, Tag, Tooltip } from 'antd';
-import { EditOutlined, DeleteOutlined, KeyOutlined, MailOutlined, PhoneOutlined, UserAddOutlined } from '@ant-design/icons';
+import { EditOutlined, DeleteOutlined, KeyOutlined, MailOutlined, PhoneOutlined } from '@ant-design/icons';
 import { StatusTag } from '@core/components/StatusTag';
 import type { VendorItem } from '../types/vendor';
 
@@ -69,9 +69,11 @@ export const getVendorColumns = ({ onEdit, onDelete, onRegenerateKey }: ColumnAc
 				) : (
 					<Tag color="default">No Key</Tag>
 				)}
-				<Tooltip title="Regenerate API Key">
-					<Button size="small" icon={<KeyOutlined />} onClick={() => onRegenerateKey(record)} />
-				</Tooltip>
+				<Popconfirm title="Regenerate API Key?" description="This will immediately invalidate the current partner ingestion key." onConfirm={() => onRegenerateKey(record)} okText="Regenerate" okType="danger">
+					<Tooltip title="Regenerate API Key">
+						<Button size="small" icon={<KeyOutlined />} />
+					</Tooltip>
+				</Popconfirm>
 			</Space>
 		),
 	},
@@ -93,13 +95,24 @@ export const getVendorColumns = ({ onEdit, onDelete, onRegenerateKey }: ColumnAc
 		title: 'Actions',
 		key: 'actions',
 		width: 110,
-		render: (_: unknown, record: VendorItem) => (
-			<Space size="small">
-				<Button type="text" size="small" icon={<EditOutlined />} onClick={() => onEdit(record)} />
-				<Popconfirm title="Delete Vendor?" description="Are you sure you want to delete this vendor?" onConfirm={() => onDelete(record.id)} okText="Delete" okType="danger">
-					<Button type="text" size="small" danger icon={<DeleteOutlined />} />
-				</Popconfirm>
-			</Space>
-		),
+		render: (_: unknown, record: VendorItem) => {
+			const venuesCount = record.venues_count ?? 0;
+			return (
+				<Space size="small">
+					<Button type="text" size="small" icon={<EditOutlined />} onClick={() => onEdit(record)} />
+					{venuesCount > 0 ? (
+						<Tooltip title={`Cannot delete: linked media owner still has ${venuesCount} venue(s). Reassign or delete them first.`}>
+							<span>
+								<Button type="text" size="small" danger disabled icon={<DeleteOutlined />} />
+							</span>
+						</Tooltip>
+					) : (
+						<Popconfirm title="Delete Vendor?" description="Are you sure you want to delete this vendor?" onConfirm={() => onDelete(record.id)} okText="Delete" okType="danger">
+							<Button type="text" size="small" danger icon={<DeleteOutlined />} />
+						</Popconfirm>
+					)}
+				</Space>
+			);
+		},
 	},
 ];

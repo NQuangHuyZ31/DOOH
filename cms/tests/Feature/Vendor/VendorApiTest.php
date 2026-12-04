@@ -390,4 +390,97 @@ class VendorApiTest extends TestCase
 		]);
 		$keepRes->assertStatus(200);
 	}
+
+	public function test_delete_vendor_blocked_while_linked_owner_has_venues(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$role = \Modules\User\Models\Role::firstOrCreate(['name' => 'media_owner'], ['display_name' => 'Media Owner']);
+		$owner = \Modules\User\Models\User::create([
+			'name' => 'Venue Owner',
+			'email' => 'venue.owner@example.com',
+			'password' => 'secret123',
+			'role_id' => $role->id,
+			'permission_type' => 'role',
+		]);
+
+		$vendor = Vendor::create(['code' => 'VND-GUARD', 'name' => 'Guarded Vendor', 'user_id' => $owner->id, 'status' => 'active']);
+		$venue = \Modules\Venue\Models\Venue::create(['code' => 'VN-GUARD-01', 'name' => 'Guarded Venue', 'media_owner_id' => $owner->id, 'status' => 'active']);
+
+		$this->getJson('/admin/api/vendor?search=VND-GUARD')
+			->assertStatus(200)
+			->assertJsonPath('data.0.venues_count', 1);
+
+		$this->deleteJson("/admin/api/vendor/vendor/{$vendor->id}")
+			->assertStatus(422)
+			->assertJsonPath('status', 'error');
+
+		$venue->delete();
+
+		$this->deleteJson("/admin/api/vendor/vendor/{$vendor->id}")
+			->assertStatus(200)
+			->assertJsonPath('status', 'success');
+	}
+
+	public function test_create_vendor_auto_code_avoids_soft_deleted_collision_and_loads_defaults(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$first = $this->postJson('/admin/api/vendor', ['name' => 'Alpha Media'])->assertStatus(201);
+		$firstCode = $first->json('data.vendor.code');
+		$this->assertSame('active', $first->json('data.vendor.status'));
+		$this->assertGreaterThan(0, $first->json('data.vendor.rate_limit_per_minute'));
+
+		$this->deleteJson('/admin/api/vendor/vendor/' . $first->json('data.vendor.id'))->assertStatus(200);
+
+		$second = $this->postJson('/admin/api/vendor', ['name' => 'Alpha Media'])->assertStatus(201);
+		$this->assertNotEquals($firstCode, $second->json('data.vendor.code'));
+	}
+
+	public function test_create_vendor_rejects_both_create_user_and_user_id(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$role = \Modules\User\Models\Role::firstOrCreate(['name' => 'media_owner'], ['display_name' => 'Media Owner']);
+		$owner = \Modules\User\Models\User::create([
+			'name' => 'Conflict Owner',
+			'email' => 'conflict.owner@example.com',
+			'password' => 'secret123',
+			'role_id' => $role->id,
+			'permission_type' => 'role',
+		]);
+
+		$this->postJson('/admin/api/vendor', [
+			'name' => 'Conflict Vendor',
+			'create_user' => true,
+			'user_id' => $owner->id,
+			'user_name' => 'New Login',
+			'user_email' => 'new.login@example.com',
+			'user_password' => 'secret123',
+		])->assertStatus(422)->assertJsonValidationErrors(['user_id']);
+	}
+
+	public function test_internal_vendor_lookup_by_key_hash(): void
+	{
+		config()->set('modules.internal_secret', 'test-internal-secret');
+		$hash = hash('sha256', 'dooh_live_internal_key');
+		$vendor = Vendor::create([
+			'code' => 'VND-INT1',
+			'name' => 'Internal Partner',
+			'api_key_hash' => $hash,
+			'api_key_prefix' => 'dooh_live_in',
+			'status' => 'active',
+			'rate_limit_per_minute' => 150,
+		]);
+
+		$this->getJson("/admin/api/internal/auth/vendor?key_hash={$hash}")->assertStatus(401);
+
+		$headers = ['X-Internal-Secret' => 'test-internal-secret'];
+		$this->withHeaders($headers)->getJson('/admin/api/internal/auth/vendor')->assertStatus(422);
+		$this->withHeaders($headers)->getJson('/admin/api/internal/auth/vendor?key_hash=unknown')->assertStatus(404);
+		$this->withHeaders($headers)->getJson("/admin/api/internal/auth/vendor?key_hash={$hash}")
+			->assertStatus(200)
+			->assertJsonPath('data.name', $vendor->name)
+			->assertJsonPath('data.rate_limit_per_min', 150);
+	}
 }

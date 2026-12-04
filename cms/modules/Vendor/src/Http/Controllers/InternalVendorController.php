@@ -4,13 +4,11 @@ namespace Modules\Vendor\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Modules\Core\Support\ApiResponseTrait;
+use Modules\Core\Http\Controllers\BaseController;
 use Modules\Vendor\Services\VendorService;
 
-class InternalVendorController
+class InternalVendorController extends BaseController
 {
-	use ApiResponseTrait;
-
 	public function __construct(protected VendorService $vendorService) {}
 
 	public function showByKeyHash(Request $request): JsonResponse
@@ -29,7 +27,7 @@ class InternalVendorController
 			'vendor_id' => (int) ($vendor->user_id ?: $vendor->id),
 			'name' => $vendor->name,
 			'status' => $vendor->status,
-			'rate_limit_per_min' => (int) ($vendor->rate_limit_per_minute ?? 60),
+			'rate_limit_per_min' => (int) ($vendor->rate_limit_per_minute ?? config('vendor.default_rate_limit_per_minute', 120)),
 		]);
 	}
 }

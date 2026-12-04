@@ -19,6 +19,7 @@ export interface VendorItem {
 	rate_limit_per_minute: number;
 	revenue_share_percentage: number;
 	status: 'active' | 'inactive' | 'suspended';
+	venues_count?: number;
 	create_user?: boolean;
 	user_name?: string;
 	user_email?: string;
@@ -32,6 +33,7 @@ export interface VendorQueryParams {
 	search?: string;
 	status?: string;
 	user_id?: number;
+	unlinked?: boolean | number;
 	page?: number;
 	per_page?: number;
 }
@@ -41,7 +43,4 @@ export interface CreateVendorResponse {
 	plain_api_key: string;
 }
 
-export interface RegenerateApiKeyResponse {
-	vendor: VendorItem;
-	plain_api_key: string;
-}
+export type RegenerateApiKeyResponse = CreateVendorResponse;

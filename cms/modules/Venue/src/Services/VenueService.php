@@ -23,6 +23,11 @@ class VenueService
         return $this->venueRepo->find($id);
     }
 
+    public function getVenueCountsByOwnerIds(array $ownerIds): array
+    {
+        return $this->venueRepo->countByOwnerIds($ownerIds);
+    }
+
     public function createVenue(array $data): Venue
     {
         if (!empty($data['code'])) {

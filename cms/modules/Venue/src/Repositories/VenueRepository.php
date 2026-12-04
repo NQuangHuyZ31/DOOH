@@ -25,4 +25,20 @@ class VenueRepository extends BaseRepository implements VenueRepositoryInterface
 			->whereRaw('LOWER(city_province) = ?', [mb_strtolower(trim($city))])
 			->first();
 	}
+
+	public function countByOwnerIds(array $ownerIds): array
+	{
+		$ids = array_values(array_unique(array_filter(array_map('intval', $ownerIds))));
+		if (empty($ids)) {
+			return [];
+		}
+
+		return $this->model->newQuery()
+			->whereIn('media_owner_id', $ids)
+			->selectRaw('media_owner_id, COUNT(*) as cnt')
+			->groupBy('media_owner_id')
+			->pluck('cnt', 'media_owner_id')
+			->map(fn ($c) => (int) $c)
+			->all();
+	}
 }

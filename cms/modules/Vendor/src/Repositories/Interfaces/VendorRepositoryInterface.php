@@ -7,8 +7,6 @@ use Modules\Vendor\Models\Vendor;
 
 interface VendorRepositoryInterface extends BaseRepositoryInterface
 {
-	public function findByCode(string $code): ?Vendor;
-
 	public function findByApiKeyHash(string $hash): ?Vendor;
 
 	public function linkUser(int $vendorId, int $userId): bool;
