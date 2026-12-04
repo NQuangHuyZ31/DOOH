@@ -27,7 +27,7 @@ export const SimulatorToolbar: React.FC<SimulatorToolbarProps> = ({ syncedScreen
 					showSearch
 					optionFilterProp="label"
 					placeholder="Add a synced screen to wall..."
-					style={{ width: 290 }}
+					style={{ width: 260, maxWidth: '100%' }}
 					value={null}
 					disabled={activeCount >= MAX_ACTIVE_SCREENS}
 					onChange={(id: number) => onAddScreen(id)}
@@ -48,7 +48,7 @@ export const SimulatorToolbar: React.FC<SimulatorToolbarProps> = ({ syncedScreen
 					</Button>
 				)}
 			</Space>
-			<Space>
+			<Space wrap>
 				<Tag color={activeCount > 0 ? 'success' : 'default'}>{`Active: ${activeCount}/${MAX_ACTIVE_SCREENS}`}</Tag>
 				<Button icon={<PlusOutlined />} onClick={onOpenCreateModal}>
 					Add Local Screen

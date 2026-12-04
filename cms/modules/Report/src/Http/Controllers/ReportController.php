@@ -16,11 +16,6 @@ class ReportController extends BaseController
 		protected CsvExportService $csvExportService
 	) {}
 
-	public function index(): JsonResponse
-	{
-		return $this->respondSuccess(['module' => 'Report', 'version' => '1.0.0', 'reports' => ['overview', 'breakdown', 'export']], 'Report module ready');
-	}
-
 	public function overview(ReportFilterRequest $request): JsonResponse
 	{
 		return $this->respondSuccess($this->reportService->getOverview($request->validated()), 'Report overview retrieved successfully.');

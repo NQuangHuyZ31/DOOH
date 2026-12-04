@@ -72,7 +72,8 @@ class ReportBreakdownService
 
 	protected function buildCityBreakdown(array $rows): array
 	{
-		$venues = $this->venueRepo->all(['id', 'city_province'])->keyBy('id');
+		$venueIds = array_values(array_unique(array_filter(array_map(fn ($r) => (int) ($r['venue_id'] ?? 0), $rows))));
+		$venues = $this->venueRepo->findMinimalByIds($venueIds, ['id', 'city_province'])->keyBy('id');
 		$buckets = [];
 		foreach ($rows as $row) {
 			$v = $venues->get((int) ($row['venue_id'] ?? 0));
@@ -105,7 +106,8 @@ class ReportBreakdownService
 			return [];
 		}
 
-		$creatives = $this->creativeRepo->all(['id', 'name', 'type', 'duration_seconds'])->keyBy('id');
+		$creativeIds = array_values(array_unique(array_filter(array_map(fn ($b) => (int) ($b['creative_id'] ?? 0), $rawBuckets))));
+		$creatives = $this->creativeRepo->findMinimalByIds($creativeIds, ['id', 'name', 'type', 'duration_seconds'])->keyBy('id');
 		$result = [];
 		foreach ($rawBuckets as $b) {
 			$id = (int) $b['creative_id'];

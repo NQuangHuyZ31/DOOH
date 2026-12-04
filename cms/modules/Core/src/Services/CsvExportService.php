@@ -14,9 +14,18 @@ class CsvExportService
 			fwrite($out, "\xEF\xBB\xBF");
 			fputcsv($out, $headers);
 			foreach ($rows as $row) {
-				fputcsv($out, $row);
+				fputcsv($out, array_map([$this, 'sanitizeCell'], $row));
 			}
 			fclose($out);
 		}, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+	}
+
+	protected function sanitizeCell(mixed $value): mixed
+	{
+		if (is_string($value) && $value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+			return "'" . $value;
+		}
+
+		return $value;
 	}
 }

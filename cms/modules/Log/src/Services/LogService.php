@@ -79,10 +79,15 @@ class LogService
 			return [];
 		}
 
-		$lineItems = $this->lineItemRepo->all(['id', 'code', 'name'])->keyBy('id');
-		$venues = $this->venueRepo->all(['id', 'code', 'name'])->keyBy('id');
-		$screens = $this->screenRepo->all(['id', 'code', 'name'])->keyBy('id');
-		$creatives = $this->creativeRepo->all(['id', 'name', 'type'])->keyBy('id');
+		$lineItemIds = array_values(array_unique(array_filter(array_map(fn ($r) => (int) ($r['line_item_id'] ?? 0), $rows))));
+		$venueIds = array_values(array_unique(array_filter(array_map(fn ($r) => (int) ($r['venue_id'] ?? 0), $rows))));
+		$screenIds = array_values(array_unique(array_filter(array_map(fn ($r) => (int) ($r['screen_id'] ?? 0), $rows))));
+		$creativeIds = array_values(array_unique(array_filter(array_map(fn ($r) => (int) ($r['creative_id'] ?? 0), $rows))));
+
+		$lineItems = $this->lineItemRepo->findMinimalByIds($lineItemIds, ['id', 'code', 'name'])->keyBy('id');
+		$venues = $this->venueRepo->findMinimalByIds($venueIds, ['id', 'code', 'name'])->keyBy('id');
+		$screens = $this->screenRepo->findMinimalByIds($screenIds, ['id', 'code', 'name'])->keyBy('id');
+		$creatives = $this->creativeRepo->findMinimalByIds($creativeIds, ['id', 'name', 'type'])->keyBy('id');
 
 		return array_map(function (array $row) use ($lineItems, $venues, $screens, $creatives, $timezone) {
 			$li = $lineItems->get((int) ($row['line_item_id'] ?? 0));
@@ -122,6 +127,9 @@ class LogService
 	{
 		$dateTo = !empty($filters['date_to']) ? (string) $filters['date_to'] : now()->toDateString();
 		$dateFrom = !empty($filters['date_from']) ? (string) $filters['date_from'] : now()->subDays(6)->toDateString();
+		if ($dateFrom > $dateTo) {
+			[$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+		}
 		$query = ['date_from' => $dateFrom, 'date_to' => $dateTo];
 
 		foreach (['event_type', 'creative_id', 'search'] as $key) {

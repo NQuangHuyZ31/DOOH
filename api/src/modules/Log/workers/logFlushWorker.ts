@@ -34,7 +34,9 @@ const defaultMongoSink: LogFlushMongoSink = {
 		const db = await getMongoDb();
 		await Promise.all([
 			db.collection(RAW_LOGS_COLLECTION).createIndex({ client_hash: 1 }, { unique: true }),
+			db.collection(RAW_LOGS_COLLECTION).createIndex({ epoch_ms: -1 }),
 			db.collection(RAW_LOGS_COLLECTION).createIndex({ line_item_id: 1, epoch_ms: -1 }),
+			db.collection(RAW_LOGS_COLLECTION).createIndex({ venue_id: 1, epoch_ms: -1 }),
 			db.collection(RAW_LOGS_COLLECTION).createIndex({ screen_id: 1, epoch_ms: -1 }),
 			db.collection(DAILY_REPORTS_COLLECTION).createIndex({ date: 1, line_item_id: 1, venue_id: 1, screen_id: 1 }, { unique: true }),
 			db.collection(DAILY_REPORTS_COLLECTION).createIndex({ date: 1, venue_id: 1 }),

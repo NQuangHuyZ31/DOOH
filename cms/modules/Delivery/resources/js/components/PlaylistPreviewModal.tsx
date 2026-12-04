@@ -55,15 +55,15 @@ export const PlaylistPreviewModal: React.FC<PlaylistPreviewModalProps> = ({ open
 	];
 
 	return (
-		<Modal open={open} title="Live Ad Loop Playlist Preview" onCancel={onClose} footer={null} width={760}>
-			<Row gutter={16} style={{ marginBottom: 16 }}>
-				<Col span={8}>
+		<Modal open={open} title="Live Ad Loop Playlist Preview" onCancel={onClose} footer={null} width={760} style={{ maxWidth: 'calc(100vw - 24px)' }}>
+			<Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+				<Col xs={24} sm={8}>
 					<Card size="small"><Statistic title="Total Loop Duration" value={data?.total_duration_seconds || 0} suffix="seconds" /></Card>
 				</Col>
-				<Col span={8}>
+				<Col xs={24} sm={8}>
 					<Card size="small"><Statistic title="Total Ad Slots" value={data?.slots_count || 0} suffix="items" /></Card>
 				</Col>
-				<Col span={8}>
+				<Col xs={24} sm={8}>
 					<Card size="small"><Statistic title="Player Poll Interval" value={data?.refresh_seconds || 120} suffix="seconds" /></Card>
 				</Col>
 			</Row>
@@ -74,6 +74,7 @@ export const PlaylistPreviewModal: React.FC<PlaylistPreviewModalProps> = ({ open
 				rowKey={(_, idx) => String(idx)}
 				loading={loading}
 				pagination={false}
+				scroll={{ x: 'max-content' }}
 				size="small"
 			/>
 		</Modal>

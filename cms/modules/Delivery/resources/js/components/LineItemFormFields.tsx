@@ -27,55 +27,55 @@ export const LineItemFormFields: React.FC<LineItemFormFieldsProps> = ({ currentO
 
 	return (
 		<>
-			<Row gutter={16}>
-				<Col span={7}>
+			<Row gutter={[16, 0]}>
+				<Col xs={24} md={12} lg={7}>
 					<Form.Item name="campaign_id" label="Campaign" rules={[{ required: true, message: 'Please select a campaign' }]}>
 						<RemoteSearchSelect<CampaignItem> placeholder="Search and select Campaign" endpoint="/delivery/campaign" mapOption={mapCampaign} initialOption={initialCampaignOption} />
 					</Form.Item>
 				</Col>
-				<Col span={7}>
+				<Col xs={24} md={12} lg={7}>
 					<Form.Item name="name" label="Line Item Name" rules={[{ required: true, message: 'Name is required' }]}>
 						<Input placeholder="e.g. Landmark Prime Video Loop" />
 					</Form.Item>
 				</Col>
-				<Col span={4}>
+				<Col xs={24} sm={8} lg={4}>
 					<Form.Item name="orientation" label="Orientation" rules={[{ required: true }]}>
 						<Select onChange={onOrientationChange} options={orientationOptions} />
 					</Form.Item>
 				</Col>
-				<Col span={3}>
+				<Col xs={12} sm={8} lg={3}>
 					<Form.Item name="priority" label="Priority (1-10)" rules={[{ required: true }]}>
 						<InputNumber min={1} max={10} style={{ width: '100%' }} />
 					</Form.Item>
 				</Col>
-				<Col span={3}>
+				<Col xs={12} sm={8} lg={3}>
 					<Form.Item name="pacing_mode" label="Pacing" rules={[{ required: true }]}>
 						<Select options={PACING_MODE_OPTIONS} />
 					</Form.Item>
 				</Col>
 			</Row>
-			<Row gutter={16}>
-				<Col span={6}>
+			<Row gutter={[16, 0]}>
+				<Col xs={24} sm={12} lg={6}>
 					<Form.Item name="start_date" label="Start Date" rules={[{ required: true }]}>
 						<DatePicker style={{ width: '100%' }} format="YYYY-MM-DD" />
 					</Form.Item>
 				</Col>
-				<Col span={6}>
+				<Col xs={24} sm={12} lg={6}>
 					<Form.Item name="end_date" label="End Date" rules={[{ required: true }]}>
 						<DatePicker style={{ width: '100%' }} format="YYYY-MM-DD" />
 					</Form.Item>
 				</Col>
-				<Col span={4}>
+				<Col xs={12} sm={8} lg={4}>
 					<Form.Item name="daily_impression_cap" label="Daily Cap (imps)">
 						<InputNumber min={1} step={500} placeholder="Unlimited" style={{ width: '100%' }} />
 					</Form.Item>
 				</Col>
-				<Col span={4}>
+				<Col xs={12} sm={8} lg={4}>
 					<Form.Item name="target_impressions" label="Total Cap (Lifetime)">
 						<InputNumber min={1} step={1000} placeholder="Unlimited" style={{ width: '100%' }} />
 					</Form.Item>
 				</Col>
-				<Col span={4}>
+				<Col xs={24} sm={8} lg={4}>
 					<Form.Item name="status" label="Status" rules={[{ required: true }]}>
 						<Select options={LINE_ITEM_STATUS_OPTIONS} />
 					</Form.Item>

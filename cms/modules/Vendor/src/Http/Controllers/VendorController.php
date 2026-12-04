@@ -61,7 +61,12 @@ class VendorController extends BaseController
 
 	public function destroy(int|string $id): JsonResponse
 	{
-		$deleted = $this->vendorService->deleteVendor($id);
+		try {
+			$deleted = $this->vendorService->deleteVendor($id);
+		} catch (\DomainException $e) {
+			return $this->respondError($e->getMessage(), 422);
+		}
+
 		if (!$deleted) {
 			return $this->respondNotFound('Vendor not found.');
 		}

@@ -21,7 +21,8 @@ interface LogQueryState {
 export const useLogData = () => {
 	const dispatch = useAppDispatch();
 	const log = useAppSelector((s) => s.log);
-	const [query, setQuery] = useState<LogQueryState>({ dateRange: [dayjs().subtract(6, 'day'), dayjs()], page: 1, perPage: 25 });
+	const defaultPerPage = useAppSelector((s) => s.metadata.data?.pagination?.default_per_page ?? 20);
+	const [query, setQuery] = useState<LogQueryState>(() => ({ dateRange: [dayjs().subtract(6, 'day'), dayjs()], page: 1, perPage: defaultPerPage }));
 	const [exporting, setExporting] = useState(false);
 
 	const filters = useMemo<TrackingLogFilters>(
@@ -39,11 +40,14 @@ export const useLogData = () => {
 	);
 
 	const reloadLogs = useCallback(() => {
-		dispatch(fetchTrackingLogs(filters));
+		return dispatch(fetchTrackingLogs(filters));
 	}, [dispatch, filters]);
 
 	useEffect(() => {
-		reloadLogs();
+		const promise = reloadLogs();
+		return () => {
+			promise.abort();
+		};
 	}, [reloadLogs]);
 
 	const patchQuery = <K extends keyof LogQueryState>(key: K) => (val: LogQueryState[K]) => {
@@ -53,7 +57,8 @@ export const useLogData = () => {
 	const handleExportCsv = async () => {
 		setExporting(true);
 		try {
-			const blob = await logApi.exportCsv(filters);
+			const { page: _p, per_page: _pp, ...exportFilters } = filters;
+			const blob = await logApi.exportCsv(exportFilters);
 			downloadBlob(blob, `dooh-proof-of-play-${filters.date_from}-to-${filters.date_to}.csv`);
 		} catch (err: unknown) {
 			message.error(extractErrorMessage(err, 'Failed to export Proof-of-Play CSV.'));

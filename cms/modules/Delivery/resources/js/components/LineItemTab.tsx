@@ -28,7 +28,7 @@ export const LineItemTab: React.FC = () => {
 				<RemoteSearchSelect<CampaignItem>
 					allowClear
 					placeholder="Filter Campaign"
-					style={{ width: 200 }}
+					style={{ width: '100%' }}
 					endpoint="/delivery/campaign"
 					mapOption={mapCampaign}
 					value={val as number | undefined}
@@ -94,7 +94,7 @@ export const LineItemTab: React.FC = () => {
 		<Space direction="vertical" size="middle" style={{ width: '100%', padding: '12px 0' }}>
 			<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
 				<DynamicFilterBar filters={filterConfigs} onChange={handleFilterChange} />
-				<Space>
+				<Space wrap>
 					<Button icon={<ReloadOutlined />} onClick={loadData}>
 						Refresh
 					</Button>
@@ -110,10 +110,10 @@ export const LineItemTab: React.FC = () => {
 					</Button>
 				</Space>
 			</div>
-			<div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+			<div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
 				<RemoteSearchSelect<ScreenItem>
 					placeholder="Search screen to preview playlist"
-					style={{ width: 340 }}
+					style={{ flex: '1 1 240px', maxWidth: 340, minWidth: 0 }}
 					allowClear
 					endpoint="/venue/screen"
 					mapOption={mapPreviewScreen}

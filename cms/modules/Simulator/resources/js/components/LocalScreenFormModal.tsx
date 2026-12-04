@@ -48,85 +48,85 @@ export const LocalScreenFormModal: React.FC<LocalScreenFormModalProps> = ({ open
 	};
 
 	return (
-		<Modal open={open} title="Add Partner Local Screen" okText="Save Local Screen" confirmLoading={loading} onCancel={onCancel} onOk={handleOk} width={640} destroyOnHidden>
+		<Modal open={open} title="Add Partner Local Screen" okText="Save Local Screen" confirmLoading={loading} onCancel={onCancel} onOk={handleOk} width={640} style={{ maxWidth: 'calc(100vw - 24px)' }} destroyOnHidden>
 			<Form form={form} layout="vertical">
-				<Row gutter={12}>
-					<Col span={14}>
+				<Row gutter={[12, 0]}>
+					<Col xs={24} sm={14}>
 						<Form.Item name="name" label="Screen Name" rules={[{ required: true, message: 'Screen name is required' }]}>
 							<Input placeholder="e.g. Landmark 81 - Lobby LED 01" />
 						</Form.Item>
 					</Col>
-					<Col span={10}>
+					<Col xs={24} sm={10}>
 						<Form.Item name="screen_type" label="Screen Type">
 							<Select options={screenTypeOptions} />
 						</Form.Item>
 					</Col>
 				</Row>
-				<Row gutter={12}>
-					<Col span={12}>
+				<Row gutter={[12, 0]}>
+					<Col xs={24} sm={12}>
 						<Form.Item name="location_name" label="Location / Building Name" rules={[{ required: true, message: 'Location name is required' }]}>
 							<Input placeholder="e.g. Landmark 81" />
 						</Form.Item>
 					</Col>
-					<Col span={12}>
+					<Col xs={24} sm={12}>
 						<Form.Item name="city" label="City / Province" rules={[{ required: true, message: 'City is required' }]}>
 							<Input placeholder="e.g. Ho Chi Minh" />
 						</Form.Item>
 					</Col>
 				</Row>
-				<Row gutter={12}>
-					<Col span={12}>
+				<Row gutter={[12, 0]}>
+					<Col xs={24} sm={12}>
 						<Form.Item name="sub_location" label="Sub-location (Optional)">
 							<Input placeholder="e.g. Floor 1 - Main Hall" />
 						</Form.Item>
 					</Col>
-					<Col span={12}>
+					<Col xs={24} sm={12}>
 						<Form.Item name="hardware_device_uid" label="Hardware Device UID (Optional)">
 							<Input placeholder="e.g. HW-LM81-01" />
 						</Form.Item>
 					</Col>
 				</Row>
-				<Row gutter={12}>
-					<Col span={8}>
+				<Row gutter={[12, 0]}>
+					<Col xs={12} sm={8}>
 						<Form.Item name="resolution_width" label="Width (px)" rules={[{ required: true }]}>
 							<InputNumber min={100} max={16384} style={{ width: '100%' }} />
 						</Form.Item>
 					</Col>
-					<Col span={8}>
+					<Col xs={12} sm={8}>
 						<Form.Item name="resolution_height" label="Height (px)" rules={[{ required: true }]}>
 							<InputNumber min={100} max={16384} style={{ width: '100%' }} />
 						</Form.Item>
 					</Col>
-					<Col span={8}>
+					<Col xs={24} sm={8}>
 						<Form.Item name="has_audio" label="Audio Support" valuePropName="checked">
 							<Switch />
 						</Form.Item>
 					</Col>
 				</Row>
-				<Row gutter={12}>
-					<Col span={8}>
+				<Row gutter={[12, 0]}>
+					<Col xs={24} sm={8}>
 						<Form.Item name="is_24_7" label="24/7 Playback" valuePropName="checked">
 							<Switch />
 						</Form.Item>
 					</Col>
-					<Col span={8}>
+					<Col xs={12} sm={8}>
 						<Form.Item name="opening_time" label="Opening Time">
 							<TimePicker format="HH:mm" needConfirm={false} disabled={Boolean(is247)} style={{ width: '100%' }} />
 						</Form.Item>
 					</Col>
-					<Col span={8}>
+					<Col xs={12} sm={8}>
 						<Form.Item name="closing_time" label="Closing Time">
 							<TimePicker format="HH:mm" needConfirm={false} disabled={Boolean(is247)} style={{ width: '100%' }} />
 						</Form.Item>
 					</Col>
 				</Row>
-				<Row gutter={12}>
-					<Col span={12}>
+				<Row gutter={[12, 0]}>
+					<Col xs={12} sm={12}>
 						<Form.Item name="loop_duration_seconds" label="Loop Duration (s)">
 							<InputNumber min={10} max={3600} style={{ width: '100%' }} />
 						</Form.Item>
 					</Col>
-					<Col span={12}>
+					<Col xs={12} sm={12}>
 						<Form.Item name="default_slot_seconds" label="Default Slot (s)">
 							<InputNumber min={3} max={300} style={{ width: '100%' }} />
 						</Form.Item>

@@ -1,4 +1,4 @@
-import React, { useEffect, useCallback, useMemo, useState } from 'react';
+import React, { useEffect, useCallback, useMemo } from 'react';
 import { Button, Space } from 'antd';
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { ListLayout } from '@core/components/ListLayout';
@@ -16,6 +16,8 @@ import type { VendorItem, VendorQueryParams } from '../types/vendor';
 export const VendorListPage: React.FC = () => {
 	const dispatch = useAppDispatch();
 	const { vendors, pagination, filters, loading, submitting, selectedVendor, formModalOpen, keyModalOpen, generatedApiKey } = useAppSelector((state) => state.vendor);
+	const statusOptions = useAppSelector((state) => state.metadata.data?.statuses?.vendor) ?? [];
+	const filterConfigs = useMemo(() => getVendorFilterConfigs({ statusOptions }), [statusOptions]);
 
 	const loadData = useCallback(() => {
 		dispatch(fetchVendors({ ...filters, page: pagination.current || 1, per_page: pagination.pageSize || 15 }));
@@ -70,7 +72,7 @@ export const VendorListPage: React.FC = () => {
 					</Button>
 				</Space>
 			}
-			filters={getVendorFilterConfigs()}
+			filters={filterConfigs}
 			onFilterChange={(newFilters) => dispatch(setFilters(newFilters as VendorQueryParams))}
 		>
 			<Table<VendorItem>

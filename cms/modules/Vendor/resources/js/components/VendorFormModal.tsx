@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { Form, Input, InputNumber, Select, Row, Col, Alert } from 'antd';
 import { UserOutlined } from '@ant-design/icons';
 import { CustomModal } from '@core/components/CustomModal';
-import { VENDOR_STATUS_OPTIONS } from '../configs/vendorFilterConfigs';
+import { useAppSelector } from '@core/store/hooks';
 import { VendorUserAccountFields } from './VendorUserAccountFields';
 import type { VendorItem } from '../types/vendor';
 
@@ -16,6 +16,7 @@ interface VendorFormModalProps {
 
 export const VendorFormModal: React.FC<VendorFormModalProps> = ({ open, initialValues, loading, onCancel, onSubmit }) => {
 	const [form] = Form.useForm();
+	const statusOptions = useAppSelector((state) => state.metadata.data?.statuses?.vendor) ?? [];
 	const isEdit = Boolean(initialValues?.id);
 
 	useEffect(() => {
@@ -40,14 +41,7 @@ export const VendorFormModal: React.FC<VendorFormModalProps> = ({ open, initialV
 	};
 
 	return (
-		<CustomModal
-			open={open}
-			title={isEdit ? 'Edit Vendor / Media Owner' : 'Add New Vendor / Media Owner'}
-			onCancel={onCancel}
-			onOk={handleOk}
-			confirmLoading={loading}
-			width={680}
-		>
+		<CustomModal open={open} title={isEdit ? 'Edit Vendor / Media Owner' : 'Add New Vendor / Media Owner'} onCancel={onCancel} onOk={handleOk} confirmLoading={loading} width={680}>
 			<Form form={form} layout="vertical">
 				<Row gutter={[16, 0]}>
 					<Col xs={24} sm={10}>
@@ -110,20 +104,12 @@ export const VendorFormModal: React.FC<VendorFormModalProps> = ({ open, initialV
 					</Col>
 					<Col xs={24} sm={8}>
 						<Form.Item name="status" label="Status" rules={[{ required: true }]}>
-							<Select options={VENDOR_STATUS_OPTIONS} />
+							<Select options={statusOptions} />
 						</Form.Item>
 					</Col>
 				</Row>
 
-				{isEdit && initialValues?.user && (
-					<Alert
-						type="info"
-						showIcon
-						icon={<UserOutlined />}
-						message={`Linked Portal Account: ${initialValues.user.name} (${initialValues.user.email})`}
-						style={{ marginTop: 8 }}
-					/>
-				)}
+				{isEdit && initialValues?.user && <Alert type="info" showIcon icon={<UserOutlined />} message={`Linked Portal Account: ${initialValues.user.name} (${initialValues.user.email})`} style={{ marginTop: 8 }} />}
 
 				{!isEdit && <VendorUserAccountFields form={form} open={open} />}
 			</Form>

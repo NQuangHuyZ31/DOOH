@@ -37,22 +37,22 @@ class LogServiceTest extends TestCase
 		$campaignRepo->shouldReceive('all')->andReturn(new EloquentCollection([]));
 
 		$lineItemRepo = Mockery::mock(LineItemRepositoryInterface::class);
-		$lineItemRepo->shouldReceive('all')->andReturn(new EloquentCollection([
+		$lineItemRepo->shouldReceive('findMinimalByIds')->andReturn(new EloquentCollection([
 			(object) ['id' => 101, 'campaign_id' => 1, 'code' => 'LI-101', 'name' => 'Vincom Video'],
 		]));
 
 		$venueRepo = Mockery::mock(VenueRepositoryInterface::class);
-		$venueRepo->shouldReceive('all')->andReturn(new EloquentCollection([
+		$venueRepo->shouldReceive('findMinimalByIds')->andReturn(new EloquentCollection([
 			(object) ['id' => 10, 'code' => 'SGN-VINCOM', 'name' => 'Vincom Center'],
 		]));
 
 		$screenRepo = Mockery::mock(ScreenRepositoryInterface::class);
-		$screenRepo->shouldReceive('all')->andReturn(new EloquentCollection([
+		$screenRepo->shouldReceive('findMinimalByIds')->andReturn(new EloquentCollection([
 			(object) ['id' => 20, 'code' => 'SCR-20', 'name' => 'Main LED'],
 		]));
 
 		$creativeRepo = Mockery::mock(CreativeRepositoryInterface::class);
-		$creativeRepo->shouldReceive('all')->andReturn(new EloquentCollection([
+		$creativeRepo->shouldReceive('findMinimalByIds')->andReturn(new EloquentCollection([
 			(object) ['id' => 301, 'name' => 'Tet Hero Video', 'type' => 'video'],
 		]));
 
@@ -116,5 +116,19 @@ class LogServiceTest extends TestCase
 		$this->assertSame('2026-11-30 10:38:52', $export['rows'][0][0]);
 		$this->assertSame('COMPLETE', $export['rows'][0][1]);
 		$this->assertSame('Tet Hero Video', $export['rows'][0][7]);
+	}
+
+	public function test_csv_export_service_neutralizes_formula_injection(): void
+	{
+		$csvService = new \Modules\Core\Services\CsvExportService();
+		$response = $csvService->streamDownload('test.csv', ['Name', 'Safe'], [['=CMD()', '+SUM(1,2)'], ['Normal', '-100']]);
+
+		ob_start();
+		$response->sendContent();
+		$output = (string) ob_get_clean();
+
+		$this->assertStringContainsString("'=CMD()", $output);
+		$this->assertStringContainsString("'+SUM(1,2)", $output);
+		$this->assertStringContainsString("'-100", $output);
 	}
 }
