@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, Input, InputNumber, Select, Button, Space, Tag, Radio, message, Typography } from 'antd';
+import { Card, Input, InputNumber, Select, Button, Space, Tag, Radio, message, Typography, Row, Col } from 'antd';
 import { DeleteOutlined } from '@ant-design/icons';
 import { FileUpload } from '@core/components/FileUpload';
 import { useAppSelector } from '@core/store/hooks';
@@ -57,7 +57,9 @@ export const CreativeBatchRow: React.FC<CreativeBatchRowProps> = ({ row, index, 
 		} catch (e: unknown) {
 			message.error(extractErrorMessage(e, 'Failed to inspect VAST XML.'));
 			onChange(row.id, { error: { ...row.error, media: 'Invalid VAST endpoint.' } });
-		} finally { setInspecting(false); }
+		} finally {
+			setInspecting(false);
+		}
 	};
 
 	const handleTypeChange = (type: CreativeType) => {
@@ -68,8 +70,8 @@ export const CreativeBatchRow: React.FC<CreativeBatchRowProps> = ({ row, index, 
 
 	return (
 		<Card size="small" style={{ marginBottom: 12, border: hasError ? '1px solid #ff4d4f' : '1px solid #e2e8f0', background: hasError ? '#fffaf9' : '#fafafa' }}>
-			<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-				<Space>
+			<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+				<Space wrap>
 					<Tag color={hasError ? 'error' : 'blue'} style={{ fontWeight: 600 }}>{`Row #${index + 1}`}</Tag>
 					<Radio.Group size="small" value={row.type === 'vast' ? 'url' : row.sourceType} onChange={(e) => onChange(row.id, { sourceType: e.target.value })}>
 						<Radio.Button value="file" disabled={row.type === 'vast'}>Upload File</Radio.Button>
@@ -83,15 +85,17 @@ export const CreativeBatchRow: React.FC<CreativeBatchRowProps> = ({ row, index, 
 				<Button type="text" danger icon={<DeleteOutlined />} disabled={!canDelete} onClick={() => onDelete(row.id)} />
 			</div>
 
-			<div style={{ display: 'grid', gridTemplateColumns: '2fr 1.2fr 2.4fr 1.6fr 0.9fr', gap: 10, alignItems: 'start' }}>
-				<div>
+			<Row gutter={[10, 10]} align="top">
+				<Col xs={24} md={12} lg={6}>
 					<Input status={row.error?.name ? 'error' : undefined} placeholder="Creative Name..." value={row.name} onChange={(e) => onChange(row.id, { name: e.target.value, error: row.error ? { ...row.error, name: undefined } : undefined })} />
 					{row.error?.name && <Text type="danger" style={{ fontSize: 11, display: 'block' }}>{row.error.name}</Text>}
-				</div>
+				</Col>
 
-				<Select value={row.type} onChange={handleTypeChange} options={typeOptions} />
+				<Col xs={24} sm={10} md={12} lg={3}>
+					<Select style={{ width: '100%' }} value={row.type} onChange={handleTypeChange} options={typeOptions} />
+				</Col>
 
-				<div>
+				<Col xs={24} sm={14} md={12} lg={7}>
 					{row.sourceType === 'file' && row.type !== 'vast' ? (
 						<FileUpload
 							folder="creatives" accept={uploadCfg.accept} maxSizeMb={uploadCfg.maxSizeMb} value={row.media_url} buttonText={uploadCfg.buttonText}
@@ -108,22 +112,24 @@ export const CreativeBatchRow: React.FC<CreativeBatchRowProps> = ({ row, index, 
 							{row.error?.media && <Text type="danger" style={{ fontSize: 11, display: 'block' }}>{row.error.media}</Text>}
 						</>
 					)}
-				</div>
+				</Col>
 
-				<div>
+				<Col xs={16} md={8} lg={5}>
 					<Space.Compact style={{ width: '100%' }}>
 						<InputNumber status={row.error?.orientation ? 'error' : undefined} prefix="W:" placeholder="Width" value={row.width} min={100} max={10000} onChange={(val) => onChange(row.id, { width: val || 1920, error: row.error ? { ...row.error, orientation: undefined } : undefined })} style={{ width: '50%' }} />
 						<InputNumber status={row.error?.orientation ? 'error' : undefined} prefix="H:" placeholder="Height" value={row.height} min={100} max={10000} onChange={(val) => onChange(row.id, { height: val || 1080, error: row.error ? { ...row.error, orientation: undefined } : undefined })} style={{ width: '50%' }} />
 					</Space.Compact>
 					{row.error?.orientation && <Text type="danger" style={{ fontSize: 11, display: 'block', lineHeight: 1.2 }}>{row.error.orientation}</Text>}
-				</div>
+				</Col>
 
-				{row.type === 'image' ? (
-					<Input disabled value="—" placeholder="N/A" style={{ textAlign: 'center', background: '#f1f5f9', color: '#94a3b8' }} />
-				) : (
-					<InputNumber addonAfter="s" value={row.duration_seconds ?? 15} min={1} max={300} onChange={(val) => onChange(row.id, { duration_seconds: val || 15 })} style={{ width: '100%' }} />
-				)}
-			</div>
+				<Col xs={8} md={4} lg={3}>
+					{row.type === 'image' ? (
+						<Input disabled value="—" placeholder="N/A" style={{ textAlign: 'center', background: '#f1f5f9', color: '#94a3b8' }} />
+					) : (
+						<InputNumber addonAfter="s" value={row.duration_seconds ?? 15} min={1} max={300} onChange={(val) => onChange(row.id, { duration_seconds: val || 15 })} style={{ width: '100%' }} />
+					)}
+				</Col>
+			</Row>
 		</Card>
 	);
 };
