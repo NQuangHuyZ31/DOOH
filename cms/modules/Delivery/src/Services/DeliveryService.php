@@ -165,6 +165,11 @@ class DeliveryService
 		return $this->lineItemRepo->countActiveLineItemsByCreativeIds($creativeIds);
 	}
 
+	public function getActiveLineItemCountsByScreenIds(array $screenIds): array
+	{
+		return $this->lineItemRepo->countActiveLineItemsByScreenIds($screenIds);
+	}
+
 	protected function extractCampaignScreenIds(?Campaign $campaign): array
 	{
 		if (!$campaign) {

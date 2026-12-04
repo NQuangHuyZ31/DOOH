@@ -8,6 +8,7 @@ use Modules\Core\Support\CodeGenerator;
 use Modules\Core\Support\DisplaySpecHelper;
 use Modules\Core\Support\HmacKeyUtil;
 use Modules\Core\Support\PlaylistCacheHelper;
+use Modules\Delivery\Services\DeliveryService;
 use Modules\Venue\Models\Screen;
 use Modules\Venue\Repositories\Interfaces\ScreenRepositoryInterface;
 use Modules\Venue\Repositories\Interfaces\VenueRepositoryInterface;
@@ -16,12 +17,20 @@ class ScreenService
 {
     public function __construct(
         protected ScreenRepositoryInterface $screenRepo,
-        protected VenueRepositoryInterface $venueRepo
+        protected VenueRepositoryInterface $venueRepo,
+        protected DeliveryService $deliveryService
     ) {}
 
     public function listScreens(array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
-        return $this->screenRepo->paginate($perPage, $filters);
+        $paginator = $this->screenRepo->paginate($perPage, $filters);
+        $ids = collect($paginator->items())->pluck('id')->all();
+        $counts = $this->deliveryService->getActiveLineItemCountsByScreenIds($ids);
+        foreach ($paginator->items() as $screen) {
+            $screen->setAttribute('active_line_items_count', (int) ($counts[(int) $screen->id] ?? 0));
+        }
+
+        return $paginator;
     }
 
     public function getScreen(int|string $id): ?Screen
@@ -102,8 +111,18 @@ class ScreenService
     public function deleteScreen(int|string $id): bool
     {
         $screen = $this->getScreen($id);
+        if (!$screen) {
+            return false;
+        }
+
+        $counts = $this->deliveryService->getActiveLineItemCountsByScreenIds([(int) $id]);
+        $activeCount = (int) ($counts[(int) $id] ?? 0);
+        if ($activeCount > 0) {
+            throw new \DomainException("Cannot delete screen: it is currently targeted by {$activeCount} active line item(s). Pause or detach it first.");
+        }
+
         $deleted = $this->screenRepo->delete($id);
-        if ($deleted && $screen) {
+        if ($deleted) {
             PlaylistCacheHelper::evictTargets([$screen->id], [$screen->code]);
         }
 

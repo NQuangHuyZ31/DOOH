@@ -360,4 +360,29 @@ class ScreenApiTest extends TestCase
 			'default_slot_seconds' => 60,
 		])->assertStatus(422)->assertJsonValidationErrors(['default_slot_seconds']);
 	}
+
+	public function test_delete_screen_blocked_when_targeted_by_active_line_item_and_allowed_when_paused(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$venue = Venue::create(['code' => 'VN-SCR-GUARD', 'name' => 'Screen Guard Venue', 'status' => 'active']);
+		$screen = Screen::create(['venue_id' => $venue->id, 'code' => 'SCR-LI-GUARD', 'name' => 'Protected Screen', 'resolution_width' => 1920, 'resolution_height' => 1080, 'orientation' => 'landscape', 'status' => 'active']);
+		$campaign = \Modules\Delivery\Models\Campaign::create(['code' => 'CMP-SCR-GUARD', 'name' => 'Guard Campaign', 'start_date' => '2026-01-01', 'end_date' => '2026-12-31', 'status' => 'active']);
+		$lineItem = \Modules\Delivery\Models\LineItem::create(['campaign_id' => $campaign->id, 'code' => 'LI-SCR-GUARD', 'name' => 'Guard LI', 'start_date' => '2026-01-01', 'end_date' => '2026-12-31', 'status' => 'active']);
+		$lineItem->screens()->attach($screen->id);
+
+		$this->getJson('/admin/api/venue/screen?search=SCR-LI-GUARD')
+			->assertStatus(200)
+			->assertJsonPath('data.0.active_line_items_count', 1);
+
+		$this->deleteJson("/admin/api/venue/screen/{$screen->id}")
+			->assertStatus(422)
+			->assertJsonPath('status', 'error');
+
+		$lineItem->update(['status' => 'paused']);
+
+		$this->deleteJson("/admin/api/venue/screen/{$screen->id}")
+			->assertStatus(200)
+			->assertJsonPath('status', 'success');
+	}
 }

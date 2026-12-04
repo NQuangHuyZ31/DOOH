@@ -18,4 +18,6 @@ interface LineItemRepositoryInterface extends BaseRepositoryInterface
 	public function getAffectedScreenIdsByCreativeIds(array $creativeIds): array;
 
 	public function countActiveLineItemsByCreativeIds(array $creativeIds): array;
+
+	public function countActiveLineItemsByScreenIds(array $screenIds): array;
 }

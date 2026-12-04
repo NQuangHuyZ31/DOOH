@@ -70,7 +70,12 @@ class ScreenController extends BaseController
 
     public function destroy(int|string $id): JsonResponse
     {
-        $deleted = $this->screenService->deleteScreen($id);
+        try {
+            $deleted = $this->screenService->deleteScreen($id);
+        } catch (\DomainException $e) {
+            return $this->respondError($e->getMessage(), 422);
+        }
+
         if (!$deleted) {
             return $this->respondNotFound('Screen not found.');
         }

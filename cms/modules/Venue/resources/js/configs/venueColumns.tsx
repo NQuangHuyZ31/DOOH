@@ -1,5 +1,5 @@
 import React from 'react';
-import { Space, Button, Popconfirm, Tag } from 'antd';
+import { Space, Button, Popconfirm, Tag, Tooltip } from 'antd';
 import { EditOutlined, DeleteOutlined, EnvironmentOutlined } from '@ant-design/icons';
 import { StatusTag } from '@core/components/StatusTag';
 import type { VenueItem } from '../types/venue';
@@ -70,13 +70,24 @@ export const getVenueColumns = ({ onEdit, onDelete }: ColumnActions) => [
 		title: 'Actions',
 		key: 'actions',
 		width: 110,
-		render: (_: unknown, record: VenueItem) => (
-			<Space size="small">
-				<Button type="link" size="small" icon={<EditOutlined />} onClick={() => onEdit(record)} />
-				<Popconfirm title="Delete Venue" description="Delete this venue and its associated screens?" onConfirm={() => onDelete(record.id)} okText="Yes" cancelText="No">
-					<Button type="link" size="small" danger icon={<DeleteOutlined />} />
-				</Popconfirm>
-			</Space>
-		),
+		render: (_: unknown, record: VenueItem) => {
+			const screensCount = record.screens_count ?? 0;
+			return (
+				<Space size="small">
+					<Button type="link" size="small" icon={<EditOutlined />} onClick={() => onEdit(record)} />
+					{screensCount > 0 ? (
+						<Tooltip title={`Cannot delete: venue still has ${screensCount} screen(s). Delete or reassign them first.`}>
+							<span>
+								<Button type="link" size="small" danger disabled icon={<DeleteOutlined />} />
+							</span>
+						</Tooltip>
+					) : (
+						<Popconfirm title="Delete Venue" description="Delete this venue?" onConfirm={() => onDelete(record.id)} okText="Yes" cancelText="No">
+							<Button type="link" size="small" danger icon={<DeleteOutlined />} />
+						</Popconfirm>
+					)}
+				</Space>
+			);
+		},
 	},
 ];

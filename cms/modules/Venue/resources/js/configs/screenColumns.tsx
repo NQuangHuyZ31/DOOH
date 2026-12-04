@@ -77,26 +77,45 @@ export const getScreenColumns = ({ onEdit, onDelete, onPreview, onShowCredential
 		title: 'Status',
 		dataIndex: 'status',
 		key: 'status',
-		width: 100,
-		render: (status: string) => <StatusTag status={status || 'active'} />,
+		width: 120,
+		render: (status: string, record: ScreenItem) => {
+			const activeCount = record.active_line_items_count || 0;
+			return (
+				<Space direction="vertical" size={2}>
+					<StatusTag status={status || 'active'} />
+					{activeCount > 0 && <Tag color="blue" style={{ margin: 0, fontSize: 11 }}>{`In use (${activeCount})`}</Tag>}
+				</Space>
+			);
+		},
 	},
 	{
 		title: 'Actions',
 		key: 'actions',
 		width: 150,
-		render: (_: unknown, record: ScreenItem) => (
-			<Space size="small">
-				<Tooltip title="Edge Player Simulator">
-					<Button type="link" size="small" icon={<PlayCircleOutlined />} onClick={() => onPreview(record)} />
-				</Tooltip>
-				<Tooltip title="Player Auth Key">
-					<Button type="link" size="small" icon={<KeyOutlined />} onClick={() => onShowCredentials(record)} />
-				</Tooltip>
-				<Button type="link" size="small" icon={<EditOutlined />} onClick={() => onEdit(record)} />
-				<Popconfirm title="Delete Screen" description="Delete this screen from delivery playlists?" onConfirm={() => onDelete(record.id)} okText="Yes" cancelText="No">
-					<Button type="link" size="small" danger icon={<DeleteOutlined />} />
-				</Popconfirm>
-			</Space>
-		),
+		render: (_: unknown, record: ScreenItem) => {
+			const activeCount = record.active_line_items_count || 0;
+			return (
+				<Space size="small">
+					<Tooltip title="Open Edge Player Simulator">
+						<Button type="link" size="small" icon={<PlayCircleOutlined />} onClick={() => onPreview(record)} />
+					</Tooltip>
+					<Tooltip title="Player Auth Key">
+						<Button type="link" size="small" icon={<KeyOutlined />} onClick={() => onShowCredentials(record)} />
+					</Tooltip>
+					<Button type="link" size="small" icon={<EditOutlined />} onClick={() => onEdit(record)} />
+					{activeCount > 0 ? (
+						<Tooltip title={`Cannot delete: targeted by ${activeCount} active line item(s). Pause or detach it first.`}>
+							<span>
+								<Button type="link" size="small" danger disabled icon={<DeleteOutlined />} />
+							</span>
+						</Tooltip>
+					) : (
+						<Popconfirm title="Delete Screen" description="Delete this screen from delivery playlists?" onConfirm={() => onDelete(record.id)} okText="Yes" cancelText="No">
+							<Button type="link" size="small" danger icon={<DeleteOutlined />} />
+						</Popconfirm>
+					)}
+				</Space>
+			);
+		},
 	},
 ];

@@ -56,6 +56,13 @@ class VenueService
     public function deleteVenue(int|string $id): bool
     {
         $venue = $this->getVenue($id);
+        if ($venue) {
+            $screenCount = (int) ($venue->screens_count ?? $venue->screens()->count());
+            if ($screenCount > 0) {
+                throw new \DomainException("Cannot delete venue: it still has {$screenCount} screen(s). Delete or reassign them first.");
+            }
+        }
+
         $deleted = $this->venueRepo->delete($id);
         if ($deleted) {
             $this->evictChildScreens($venue);

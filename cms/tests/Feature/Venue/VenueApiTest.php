@@ -272,4 +272,30 @@ class VenueApiTest extends TestCase
 		$clearRes->assertStatus(200)->assertJsonPath('data.daily_traffic', null);
 		$this->assertDatabaseHas('venues', ['id' => $venueId, 'daily_traffic' => null]);
 	}
+
+	public function test_delete_venue_blocked_while_screens_exist(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$venue = Venue::create(['code' => 'SGN-HAS-SCR', 'name' => 'Venue With Screen', 'status' => 'active']);
+		$screen = \Modules\Venue\Models\Screen::create([
+			'venue_id' => $venue->id,
+			'code' => 'SCR-GUARD-01',
+			'name' => 'Lobby LED',
+			'resolution_width' => 1920,
+			'resolution_height' => 1080,
+			'orientation' => 'landscape',
+			'status' => 'active',
+		]);
+
+		$this->deleteJson("/admin/api/venue/{$venue->id}")
+			->assertStatus(422)
+			->assertJsonPath('status', 'error');
+
+		$screen->delete();
+
+		$this->deleteJson("/admin/api/venue/{$venue->id}")
+			->assertStatus(200)
+			->assertJsonPath('status', 'success');
+	}
 }

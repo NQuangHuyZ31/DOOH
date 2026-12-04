@@ -35,6 +35,7 @@ class ScreenResource extends JsonResource
             'ip_address' => $this->ip_address,
             'storage_free_mb' => $this->storage_free_mb !== null ? (int) $this->storage_free_mb : null,
             'status' => $this->status,
+            'active_line_items_count' => (int) ($this->active_line_items_count ?? 0),
             'venue' => $this->whenLoaded('venue', fn() => [
                 'id' => $this->venue->id,
                 'name' => $this->venue->name,
