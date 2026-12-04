@@ -59,9 +59,3 @@ export interface ReportBreakdownRow {
 	progress_percent: number | null;
 	estimated_spend: number | null;
 }
-
-export interface ReportApiEnvelope<T> {
-	status: string;
-	message: string;
-	data: T;
-}

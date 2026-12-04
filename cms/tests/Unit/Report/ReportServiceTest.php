@@ -40,28 +40,36 @@ class ReportServiceTest extends TestCase
 			(object) ['id' => 2, 'code' => 'CMP-2', 'name' => 'New Year', 'total_budget' => null, 'user_id' => 1],
 		]));
 
-		$lineItemRepo = Mockery::mock(LineItemRepositoryInterface::class);
-		$lineItemRepo->shouldReceive('all')->andReturn(new EloquentCollection([
+		$lineItemItems = new EloquentCollection([
 			(object) ['id' => 101, 'campaign_id' => 1, 'code' => 'LI-101', 'name' => 'Vincom Video', 'target_impressions' => 1000, 'daily_impression_cap' => 200],
 			(object) ['id' => 102, 'campaign_id' => 2, 'code' => 'LI-102', 'name' => 'Airport Banner', 'target_impressions' => 500, 'daily_impression_cap' => 100],
-		]));
+		]);
+		$lineItemRepo = Mockery::mock(LineItemRepositoryInterface::class);
+		$lineItemRepo->shouldReceive('all')->andReturn($lineItemItems);
+		$lineItemRepo->shouldReceive('findMinimalByIds')->andReturn($lineItemItems);
 
-		$venueRepo = Mockery::mock(VenueRepositoryInterface::class);
-		$venueRepo->shouldReceive('all')->andReturn(new EloquentCollection([
+		$venueItems = new EloquentCollection([
 			(object) ['id' => 10, 'code' => 'SGN-VINCOM', 'name' => 'Vincom Center', 'city_province' => 'Ho Chi Minh', 'venue_type' => 'mall'],
 			(object) ['id' => 11, 'code' => 'HAN-AIRPORT', 'name' => 'Noi Bai T2', 'city_province' => 'Ha Noi', 'venue_type' => 'airport'],
-		]));
+		]);
+		$venueRepo = Mockery::mock(VenueRepositoryInterface::class);
+		$venueRepo->shouldReceive('all')->andReturn($venueItems);
+		$venueRepo->shouldReceive('findMinimalByIds')->andReturn($venueItems);
 
-		$screenRepo = Mockery::mock(ScreenRepositoryInterface::class);
-		$screenRepo->shouldReceive('all')->andReturn(new EloquentCollection([
+		$screenItems = new EloquentCollection([
 			(object) ['id' => 20, 'venue_id' => 10, 'code' => 'SCR-20', 'name' => 'Main LED', 'orientation' => 'landscape'],
 			(object) ['id' => 21, 'venue_id' => 11, 'code' => 'SCR-21', 'name' => 'Gate 3 Totem', 'orientation' => 'portrait'],
-		]));
+		]);
+		$screenRepo = Mockery::mock(ScreenRepositoryInterface::class);
+		$screenRepo->shouldReceive('all')->andReturn($screenItems);
+		$screenRepo->shouldReceive('findMinimalByIds')->andReturn($screenItems);
 
-		$creativeRepo = Mockery::mock(CreativeRepositoryInterface::class);
-		$creativeRepo->shouldReceive('all')->andReturn(new EloquentCollection([
+		$creativeItems = new EloquentCollection([
 			(object) ['id' => 301, 'name' => 'Tet Hero Video', 'type' => 'video', 'duration_seconds' => 15],
-		]));
+		]);
+		$creativeRepo = Mockery::mock(CreativeRepositoryInterface::class);
+		$creativeRepo->shouldReceive('all')->andReturn($creativeItems);
+		$creativeRepo->shouldReceive('findMinimalByIds')->andReturn($creativeItems);
 
 		$breakdownService = new ReportBreakdownService($dailyRepo, $campaignRepo, $lineItemRepo, $venueRepo, $screenRepo, $creativeRepo);
 

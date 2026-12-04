@@ -58,6 +58,21 @@ abstract class BaseRepository implements BaseRepositoryInterface
         return $this->newQuery()->whereIn($this->model->getKeyName(), $ids)->get($columns);
     }
 
+    public function findMinimalByIds(array $ids, array $columns = ['*'], bool $withTrashed = true): Collection
+    {
+        $ids = array_values(array_unique(array_filter($ids)));
+        if (empty($ids)) {
+            return $this->model->newCollection();
+        }
+
+        $query = $this->model->newQuery();
+        if ($withTrashed && method_exists($this->model, 'bootSoftDeletes')) {
+            $query->withTrashed();
+        }
+
+        return $query->whereIn($this->model->getKeyName(), $ids)->get($columns);
+    }
+
     public function create(array $data): Model
     {
         return $this->model->create($data);

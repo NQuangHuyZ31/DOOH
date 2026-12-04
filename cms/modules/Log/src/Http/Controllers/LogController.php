@@ -17,11 +17,6 @@ class LogController extends BaseController
 		protected CsvExportService $csvExportService
 	) {}
 
-	public function index(): JsonResponse
-	{
-		return $this->respondSuccess(['module' => 'Log', 'version' => '1.0.0', 'collections' => ['tracking_logs', 'system_audit_logs']], 'Log module ready');
-	}
-
 	public function tracking(TrackingLogFilterRequest $request): JsonResponse
 	{
 		$result = $this->logService->listTrackingLogs($request->validated());

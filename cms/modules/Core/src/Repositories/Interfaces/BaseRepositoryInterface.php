@@ -16,6 +16,8 @@ interface BaseRepositoryInterface
 
     public function findByIds(array $ids, array $columns = ['*']): Collection;
 
+    public function findMinimalByIds(array $ids, array $columns = ['*'], bool $withTrashed = true): Collection;
+
     public function create(array $data): Model;
 
     public function update(int|string $id, array $data): bool;

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, Empty, Segmented, Space, Tag, Tooltip, Typography } from 'antd';
+import { Card, Empty, Segmented, Space, Tag, theme, Tooltip, Typography } from 'antd';
 import { UREKA_COLORS } from '@core/configs/theme';
 import type { DailyTrendPoint, HourlyTrendPoint } from '../types/report';
 
@@ -11,6 +11,7 @@ interface DailyTrendChartProps {
 
 export const DailyTrendChart: React.FC<DailyTrendChartProps> = ({ dailyData, hourlyData, loading }) => {
 	const [mode, setMode] = useState<'daily' | 'hourly'>('daily');
+	const { token } = theme.useToken();
 
 	const points =
 		mode === 'daily'
@@ -26,8 +27,9 @@ export const DailyTrendChart: React.FC<DailyTrendChartProps> = ({ dailyData, hou
 			size="small"
 			loading={loading}
 			title={mode === 'daily' ? 'Daily Delivery Trend (Impressions vs Completes)' : 'Hourly Delivery Distribution (00h–23h)'}
+			styles={{ header: { flexWrap: 'wrap', gap: 8 } }}
 			extra={
-				<Space size={8}>
+				<Space wrap size={8}>
 					<Tag color="magenta" style={{ margin: 0 }}>
 						Impressions
 					</Tag>
@@ -57,8 +59,8 @@ export const DailyTrendChart: React.FC<DailyTrendChartProps> = ({ dailyData, hou
 							<Tooltip key={point.key} title={`${point.fullLabel} • IMP: ${point.impressions.toLocaleString()} • COMP: ${point.completes.toLocaleString()} (${point.rate}%)`}>
 								<div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: mode === 'hourly' ? 28 : 48, flex: 1 }}>
 									<div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 136 }}>
-										<div style={{ width: barWidth, height: impHeight, background: point.impressions > 0 ? UREKA_COLORS.primary : '#e5e7eb', borderRadius: '3px 3px 0 0' }} />
-										<div style={{ width: barWidth, height: compHeight, background: point.completes > 0 ? UREKA_COLORS.success : '#e5e7eb', borderRadius: '3px 3px 0 0' }} />
+										<div style={{ width: barWidth, height: impHeight, background: point.impressions > 0 ? UREKA_COLORS.primary : token.colorBorderSecondary, borderRadius: '3px 3px 0 0' }} />
+										<div style={{ width: barWidth, height: compHeight, background: point.completes > 0 ? UREKA_COLORS.success : token.colorBorderSecondary, borderRadius: '3px 3px 0 0' }} />
 									</div>
 									<Typography.Text type="secondary" style={{ fontSize: 10, marginTop: 6 }}>
 										{point.shortLabel}

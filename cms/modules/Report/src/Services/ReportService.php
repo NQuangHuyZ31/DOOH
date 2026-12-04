@@ -103,9 +103,13 @@ class ReportService
 	protected function buildDailyDetailCsv(array $queryFilters, string $dateFrom, string $dateTo): array
 	{
 		$rows = $this->dailyReportRepo->queryFiltered($queryFilters);
-		$lineItems = $this->lineItemRepo->all(['id', 'code', 'name'])->keyBy('id');
-		$venues = $this->venueRepo->all(['id', 'code', 'name', 'city_province'])->keyBy('id');
-		$screens = $this->screenRepo->all(['id', 'code', 'name'])->keyBy('id');
+		$liIds = array_values(array_unique(array_filter(array_map(fn ($r) => (int) ($r['line_item_id'] ?? 0), $rows))));
+		$vIds = array_values(array_unique(array_filter(array_map(fn ($r) => (int) ($r['venue_id'] ?? 0), $rows))));
+		$sIds = array_values(array_unique(array_filter(array_map(fn ($r) => (int) ($r['screen_id'] ?? 0), $rows))));
+
+		$lineItems = $this->lineItemRepo->findMinimalByIds($liIds, ['id', 'code', 'name'])->keyBy('id');
+		$venues = $this->venueRepo->findMinimalByIds($vIds, ['id', 'code', 'name', 'city_province'])->keyBy('id');
+		$screens = $this->screenRepo->findMinimalByIds($sIds, ['id', 'code', 'name'])->keyBy('id');
 
 		$headers = ['Date', 'Line Item Code', 'Line Item Name', 'Venue Code', 'Venue Name', 'City', 'Screen Code', 'Screen Name', 'Impressions', 'Completes', 'Completion Rate (%)'];
 		$csvRows = array_map(function (array $row) use ($lineItems, $venues, $screens) {
@@ -157,6 +161,9 @@ class ReportService
 	{
 		$dateTo = !empty($filters['date_to']) ? (string) $filters['date_to'] : now()->toDateString();
 		$dateFrom = !empty($filters['date_from']) ? (string) $filters['date_from'] : now()->subDays(6)->toDateString();
+		if ($dateFrom > $dateTo) {
+			[$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+		}
 		$query = ['date_from' => $dateFrom, 'date_to' => $dateTo];
 
 		if (!empty($filters['campaign_id'])) {

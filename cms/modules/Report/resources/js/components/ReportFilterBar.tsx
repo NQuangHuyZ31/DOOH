@@ -1,7 +1,7 @@
 import React, { useCallback } from 'react';
 import { DatePicker, Flex, Grid } from 'antd';
 import type { Dayjs } from 'dayjs';
-import { RemoteSearchSelect } from '@core/components/RemoteSearchSelect';
+import { RemoteSearchSelect, type RemoteOption } from '@core/components/RemoteSearchSelect';
 import { DATE_RANGE_PRESETS } from '@core/configs/datePresets';
 import type { CampaignItem } from '@modules/Delivery/resources/js/types/delivery';
 
@@ -11,10 +11,11 @@ interface ReportFilterBarProps {
 	dateRange: [Dayjs, Dayjs];
 	onDateRangeChange: (range: [Dayjs, Dayjs]) => void;
 	campaignId?: number;
+	initialCampaignOption?: RemoteOption | null;
 	onCampaignChange: (val?: number) => void;
 }
 
-export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ dateRange, onDateRangeChange, campaignId, onCampaignChange }) => {
+export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ dateRange, onDateRangeChange, campaignId, initialCampaignOption = null, onCampaignChange }) => {
 	const mapCampaign = useCallback((c: CampaignItem) => ({ value: c.id, label: `${c.code} — ${c.name}` }), []);
 	const screens = Grid.useBreakpoint();
 	const isCompact = Object.keys(screens).length > 0 && !screens.sm;
@@ -28,6 +29,7 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ dateRange, onD
 				style={isCompact ? { width: '100%' } : { width: 240 }}
 				endpoint="/delivery/campaign"
 				mapOption={mapCampaign}
+				initialOption={initialCampaignOption}
 				value={campaignId}
 				onChange={(val) => onCampaignChange(val as number | undefined)}
 			/>

@@ -6,6 +6,7 @@ import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { extractErrorMessage } from '@core/utils/error';
 import { downloadBlob } from '@core/utils/fileDownload';
 import { hasPermission } from '@core/utils/permission';
+import type { RemoteOption } from '@core/components/RemoteSearchSelect';
 import { reportApi } from '../Action/reportApi';
 import { setReportGroupBy } from '../store/reportSlice';
 import { fetchReportBreakdown, fetchReportOverview } from '../store/reportThunk';
@@ -18,6 +19,7 @@ export const useReportData = () => {
 
 	const [dateRange, setDateRange] = useState<[Dayjs, Dayjs]>([dayjs().subtract(6, 'day'), dayjs()]);
 	const [campaignId, setCampaignId] = useState<number | undefined>(undefined);
+	const [campaignOption, setCampaignOption] = useState<RemoteOption | null>(null);
 	const [tableSearch, setTableSearch] = useState('');
 	const [exporting, setExporting] = useState(false);
 
@@ -37,11 +39,13 @@ export const useReportData = () => {
 	);
 
 	useEffect(() => {
-		dispatch(fetchReportOverview(overviewFilters));
+		const promise = dispatch(fetchReportOverview(overviewFilters));
+		return () => promise.abort();
 	}, [dispatch, overviewFilters]);
 
 	useEffect(() => {
-		dispatch(fetchReportBreakdown({ ...overviewFilters, group_by: report.groupBy }));
+		const promise = dispatch(fetchReportBreakdown({ ...overviewFilters, group_by: report.groupBy }));
+		return () => promise.abort();
 	}, [dispatch, overviewFilters, report.groupBy]);
 
 	const reloadReport = useCallback(() => {
@@ -54,9 +58,15 @@ export const useReportData = () => {
 		dispatch(setReportGroupBy(nextGroup));
 	};
 
+	const handleCampaignChange = (nextId?: number) => {
+		setCampaignId(nextId);
+		if (!nextId) setCampaignOption(null);
+	};
+
 	const handleRowDrillDown = (record: ReportBreakdownRow) => {
 		if (report.groupBy === 'campaign') {
 			setCampaignId(record.id);
+			setCampaignOption({ value: record.id, label: `${record.code} — ${record.name}` });
 			setTableSearch('');
 			dispatch(setReportGroupBy('line_item'));
 		}
@@ -81,7 +91,8 @@ export const useReportData = () => {
 		dateRange,
 		setDateRange,
 		campaignId,
-		setCampaignId,
+		campaignOption,
+		setCampaignId: handleCampaignChange,
 		tableSearch,
 		setTableSearch,
 		canExport,
