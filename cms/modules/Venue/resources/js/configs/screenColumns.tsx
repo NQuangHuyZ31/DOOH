@@ -18,12 +18,13 @@ export const getScreenColumns = ({ onEdit, onDelete, onPreview, onShowCredential
 		title: 'Screen Code',
 		dataIndex: 'code',
 		key: 'code',
-		width: 170,
-		render: (code: string) => <Tag color="purple">{code}</Tag>,
+		width: 210,
+		render: (code: string) => <Tag color="purple" style={{ margin: 0 }}>{code}</Tag>,
 	},
 	{
 		title: 'Screen / Venue',
 		key: 'name_venue',
+		width: 240,
 		render: (_: unknown, record: ScreenItem) => (
 			<div>
 				<strong>{record.name}</strong>

@@ -21,7 +21,7 @@ interface ScreenTableProps {
 export const ScreenTable: React.FC<ScreenTableProps> = ({ data, loading, pagination, onEdit, onDelete, onPreview, onShowCredentials }) => {
 	const columns = useMemo(() => getScreenColumns({ onEdit, onDelete, onPreview, onShowCredentials }), [onEdit, onDelete, onPreview, onShowCredentials]);
 
-	return <Table rowKey="id" columns={columns} dataSource={data} loading={loading} pagination={pagination} scroll={{ x: 950 }} />;
+	return <Table rowKey="id" columns={columns} dataSource={data} loading={loading} pagination={pagination} />;
 };
 
 export default ScreenTable;

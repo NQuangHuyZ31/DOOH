@@ -25,21 +25,27 @@ export const getCreativeColumns = ({ typeOptions = [], onPreview, onEdit, onDele
 		title: 'Asset',
 		key: 'asset',
 		width: 260,
-		render: (_, record) => (
-			<Space direction="horizontal" align="center" size="middle">
-				{record.thumbnail_url || (record.type === 'image' && record.media_url) ? (
-					<Image src={record.thumbnail_url || record.media_url} alt={record.name} width={54} height={36} style={{ objectFit: 'cover', borderRadius: 4 }} preview={false} />
-				) : (
-					<div style={{ width: 54, height: 36, background: '#f1f5f9', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b' }}>{typeIconMap[record.type]}</div>
-				)}
-				<div>
-					<div style={{ fontWeight: 600, color: '#1e293b' }}>{record.name}</div>
-					<div style={{ fontSize: 12, color: '#94a3b8' }}>
-						{record.code} • By {record.creator?.name || 'System'}
+		render: (_, record) => {
+			const isGif = /\.gif(\?.*)?$/i.test(record.media_url || '');
+			const thumbSrc = record.thumbnail_url || (record.type === 'image' && !isGif ? record.media_url : null);
+			return (
+				<Space direction="horizontal" align="center" size="middle">
+					{thumbSrc ? (
+						<Image src={thumbSrc} alt={record.name} width={54} height={36} loading="lazy" style={{ objectFit: 'cover', borderRadius: 4 }} preview={false} />
+					) : (
+						<div style={{ width: 54, height: 36, background: '#f1f5f9', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', fontSize: 11, fontWeight: 700 }}>
+							{isGif ? 'GIF' : typeIconMap[record.type]}
+						</div>
+					)}
+					<div>
+						<div style={{ fontWeight: 600, color: '#1e293b' }}>{record.name}</div>
+						<div style={{ fontSize: 12, color: '#94a3b8' }}>
+							{record.code} • By {record.creator?.name || 'System'}
+						</div>
 					</div>
-				</div>
-			</Space>
-		),
+				</Space>
+			);
+		},
 	},
 	{
 		title: 'Type',

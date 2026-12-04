@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { Form, Input, Select, Switch, TimePicker } from 'antd';
+import { Form, Input, Select, Switch, TimePicker, Row, Col } from 'antd';
 import { RemoteSearchSelect, type RemoteOption } from '@core/components/RemoteSearchSelect';
 import type { UserItem } from '@modules/User/resources/js/types/user';
 
@@ -20,23 +20,31 @@ export const VenueOperationsTab: React.FC<VenueOperationsTabProps> = ({ is247, s
 				<Switch checkedChildren="24/7 Active" unCheckedChildren="Custom Hours" />
 			</Form.Item>
 
-			<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-				<Form.Item name="opening_time" label="Opening Time (Display On)">
-					<TimePicker format="HH:mm" needConfirm={false} style={{ width: '100%' }} disabled={is247} placeholder="06:00" />
-				</Form.Item>
-				<Form.Item name="closing_time" label="Closing Time (Display Off)">
-					<TimePicker format="HH:mm" needConfirm={false} style={{ width: '100%' }} disabled={is247} placeholder="23:00" />
-				</Form.Item>
-			</div>
+			<Row gutter={[12, 0]}>
+				<Col xs={24} sm={12}>
+					<Form.Item name="opening_time" label="Opening Time (Display On)">
+						<TimePicker format="HH:mm" needConfirm={false} style={{ width: '100%' }} disabled={is247} placeholder="06:00" />
+					</Form.Item>
+				</Col>
+				<Col xs={24} sm={12}>
+					<Form.Item name="closing_time" label="Closing Time (Display Off)">
+						<TimePicker format="HH:mm" needConfirm={false} style={{ width: '100%' }} disabled={is247} placeholder="23:00" />
+					</Form.Item>
+				</Col>
+			</Row>
 
-			<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-				<Form.Item name="contact_name" label="On-site Contact Person">
-					<Input placeholder="e.g. Nguyen Van A" />
-				</Form.Item>
-				<Form.Item name="contact_phone" label="Contact Phone Number">
-					<Input placeholder="e.g. 0901234567" />
-				</Form.Item>
-			</div>
+			<Row gutter={[12, 0]}>
+				<Col xs={24} sm={12}>
+					<Form.Item name="contact_name" label="On-site Contact Person">
+						<Input placeholder="e.g. Nguyen Van A" />
+					</Form.Item>
+				</Col>
+				<Col xs={24} sm={12}>
+					<Form.Item name="contact_phone" label="Contact Phone Number">
+						<Input placeholder="e.g. 0901234567" />
+					</Form.Item>
+				</Col>
+			</Row>
 
 			<Form.Item name="status" label="Status">
 				<Select options={statusOptions} />

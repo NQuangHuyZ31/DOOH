@@ -20,8 +20,8 @@ export const ListLayout: React.FC<ListLayoutProps> = ({ title, description, extr
 
 	return (
 		<Space direction="vertical" size="middle" style={{ width: '100%' }}>
-			<Flex justify="space-between" align="center">
-				<div>
+			<Flex justify="space-between" align="center" wrap="wrap" gap={12}>
+				<div style={{ minWidth: 0 }}>
 					<Title level={4} style={{ margin: 0 }}>
 						{title}
 					</Title>
@@ -31,7 +31,7 @@ export const ListLayout: React.FC<ListLayoutProps> = ({ title, description, extr
 						</Paragraph>
 					)}
 				</div>
-				{extraActions && <Space>{extraActions}</Space>}
+				{extraActions && <Space wrap>{extraActions}</Space>}
 			</Flex>
 
 			{renderedFilter && <Card size="small">{renderedFilter}</Card>}

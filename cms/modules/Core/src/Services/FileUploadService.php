@@ -8,12 +8,8 @@ use Illuminate\Support\Str;
 
 class FileUploadService
 {
-	public function upload(
-		UploadedFile $file,
-		string $folder = 'general',
-		string $disk = 'public',
-		bool $temporary = true
-	): array {
+	public function upload(UploadedFile $file, string $folder = 'general', string $disk = 'public', bool $temporary = true): array
+	{
 		$sanitizedFolder = preg_replace('/[^a-zA-Z0-9_\-]/', '', $folder) ?: 'general';
 		$dateFolder = now()->format('Y/m');
 		$clientExt = strtolower($file->getClientOriginalExtension());
@@ -57,6 +53,55 @@ class FileUploadService
 		$storage->move($relativePath, $permanentPath);
 
 		return $storage->url($permanentPath);
+	}
+
+	public function generateGifThumbnail(string $urlOrPath, string $targetFolder = 'creatives', int $maxWidth = 240, string $disk = 'public'): ?string
+	{
+		$relativePath = $this->resolveStoragePath($urlOrPath);
+		if (!$relativePath || !preg_match('/\.gif$/i', $relativePath) || !function_exists('imagecreatefromgif')) {
+			return null;
+		}
+
+		$storage = Storage::disk($disk);
+		if (!$storage->exists($relativePath)) {
+			return null;
+		}
+
+		$source = @imagecreatefromgif($storage->path($relativePath));
+		if (!$source) {
+			return null;
+		}
+
+		$srcW = imagesx($source);
+		$srcH = imagesy($source);
+		if ($srcW <= 0 || $srcH <= 0) {
+			imagedestroy($source);
+			return null;
+		}
+
+		$targetW = $srcW > $maxWidth ? $maxWidth : $srcW;
+		$targetH = max(1, (int) round(($srcH * $targetW) / $srcW));
+		$canvas = imagecreatetruecolor($targetW, $targetH);
+		$white = imagecolorallocate($canvas, 255, 255, 255);
+		imagefilledrectangle($canvas, 0, 0, $targetW, $targetH, $white);
+		imagecopyresampled($canvas, $source, 0, 0, 0, 0, $targetW, $targetH, $srcW, $srcH);
+
+		ob_start();
+		imagejpeg($canvas, null, 82);
+		$binary = ob_get_clean();
+
+		imagedestroy($canvas);
+		imagedestroy($source);
+
+		if (!$binary) {
+			return null;
+		}
+
+		$sanitizedFolder = preg_replace('/[^a-zA-Z0-9_\-]/', '', $targetFolder) ?: 'general';
+		$thumbPath = "{$sanitizedFolder}/thumbs/" . now()->format('Y/m') . '/' . pathinfo($relativePath, PATHINFO_FILENAME) . '.jpg';
+		$storage->put($thumbPath, $binary);
+
+		return $storage->url($thumbPath);
 	}
 
 	public function pruneTemporaryFiles(int $olderThanHours = 24, string $disk = 'public'): int

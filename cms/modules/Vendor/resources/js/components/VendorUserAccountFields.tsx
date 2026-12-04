@@ -45,7 +45,7 @@ export const VendorUserAccountFields: React.FC<VendorUserAccountFieldsProps> = (
 			<Form.Item name="create_user" hidden>
 				<Input />
 			</Form.Item>
-			<Radio.Group value={mode} onChange={(e) => handleModeChange(e.target.value)} style={{ marginBottom: 16 }}>
+			<Radio.Group value={mode} onChange={(e) => handleModeChange(e.target.value)} style={{ marginBottom: 16, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
 				<Radio value="none">
 					<DisconnectOutlined /> No User Account
 				</Radio>
@@ -64,13 +64,13 @@ export const VendorUserAccountFields: React.FC<VendorUserAccountFieldsProps> = (
 			)}
 
 			{mode === 'create' && (
-				<Row gutter={16}>
-					<Col span={8}>
+				<Row gutter={[16, 0]}>
+					<Col xs={24} sm={8}>
 						<Form.Item name="user_name" label="Login Name" rules={[{ required: true, message: 'User name is required' }]}>
 							<Input prefix={<UserOutlined />} placeholder="Full Name" />
 						</Form.Item>
 					</Col>
-					<Col span={8}>
+					<Col xs={24} sm={8}>
 						<Form.Item
 							name="user_email"
 							label="Login Email"
@@ -82,7 +82,7 @@ export const VendorUserAccountFields: React.FC<VendorUserAccountFieldsProps> = (
 							<Input placeholder="user@company.com" />
 						</Form.Item>
 					</Col>
-					<Col span={8}>
+					<Col xs={24} sm={8}>
 						<Form.Item
 							name="user_password"
 							label="Initial Password"

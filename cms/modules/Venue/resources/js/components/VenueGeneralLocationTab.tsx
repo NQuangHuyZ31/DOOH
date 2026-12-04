@@ -1,5 +1,5 @@
 import React from 'react';
-import { Form, Input, InputNumber, Select, Button, Space } from 'antd';
+import { Form, Input, InputNumber, Select, Button, Space, Row, Col } from 'antd';
 import { ThunderboltOutlined } from '@ant-design/icons';
 
 interface VenueGeneralLocationTabProps {
@@ -11,14 +11,18 @@ interface VenueGeneralLocationTabProps {
 export const VenueGeneralLocationTab: React.FC<VenueGeneralLocationTabProps> = ({ venueTypeOptions, generating, onAutoGenerateCode }) => {
 	return (
 		<>
-			<div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
-				<Form.Item name="name" label="Venue Name" rules={[{ required: true, message: 'Please enter venue name' }]}>
-					<Input placeholder="e.g. Landmark 81 Mall" />
-				</Form.Item>
-				<Form.Item name="venue_type" label="Environment Type">
-					<Select options={venueTypeOptions} />
-				</Form.Item>
-			</div>
+			<Row gutter={[12, 0]}>
+				<Col xs={24} sm={16}>
+					<Form.Item name="name" label="Venue Name" rules={[{ required: true, message: 'Please enter venue name' }]}>
+						<Input placeholder="e.g. Landmark 81 Mall" />
+					</Form.Item>
+				</Col>
+				<Col xs={24} sm={8}>
+					<Form.Item name="venue_type" label="Environment Type">
+						<Select options={venueTypeOptions} />
+					</Form.Item>
+				</Col>
+			</Row>
 
 			<Form.Item label="Venue Code" required>
 				<Space.Compact style={{ width: '100%' }}>
@@ -35,23 +39,31 @@ export const VenueGeneralLocationTab: React.FC<VenueGeneralLocationTabProps> = (
 				<Input placeholder="e.g. 720A Dien Bien Phu" />
 			</Form.Item>
 
-			<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-				<Form.Item name="city_province" label="City / Province">
-					<Input placeholder="e.g. Ho Chi Minh City" />
-				</Form.Item>
-				<Form.Item name="district" label="District">
-					<Input placeholder="e.g. Binh Thanh" />
-				</Form.Item>
-			</div>
+			<Row gutter={[12, 0]}>
+				<Col xs={24} sm={12}>
+					<Form.Item name="city_province" label="City / Province">
+						<Input placeholder="e.g. Ho Chi Minh City" />
+					</Form.Item>
+				</Col>
+				<Col xs={24} sm={12}>
+					<Form.Item name="district" label="District">
+						<Input placeholder="e.g. Binh Thanh" />
+					</Form.Item>
+				</Col>
+			</Row>
 
-			<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-				<Form.Item name="latitude" label="Latitude (GPS)">
-					<InputNumber style={{ width: '100%' }} step={0.000001} min={-90} max={90} placeholder="e.g. 10.795200" />
-				</Form.Item>
-				<Form.Item name="longitude" label="Longitude (GPS)">
-					<InputNumber style={{ width: '100%' }} step={0.000001} min={-180} max={180} placeholder="e.g. 106.721800" />
-				</Form.Item>
-			</div>
+			<Row gutter={[12, 0]}>
+				<Col xs={24} sm={12}>
+					<Form.Item name="latitude" label="Latitude (GPS)">
+						<InputNumber style={{ width: '100%' }} step={0.000001} min={-90} max={90} placeholder="e.g. 10.795200" />
+					</Form.Item>
+				</Col>
+				<Col xs={24} sm={12}>
+					<Form.Item name="longitude" label="Longitude (GPS)">
+						<InputNumber style={{ width: '100%' }} step={0.000001} min={-180} max={180} placeholder="e.g. 106.721800" />
+					</Form.Item>
+				</Col>
+			</Row>
 
 			<Form.Item name="daily_traffic" label="Daily Traffic (Est. OTS)">
 				<InputNumber style={{ width: '100%' }} min={0} placeholder="85000" />
