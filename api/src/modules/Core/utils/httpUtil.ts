@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { RouteContext } from '../router/router.js';
+import { config } from '@core/config/config.js';
+import { timingSafeEqual } from 'node:crypto';
 
 export interface ApiResponse<T = unknown> {
 	status: 'success' | 'error';
@@ -76,4 +78,12 @@ export const readJsonBody = async <T = Record<string, unknown>>(req: IncomingMes
 
 		req.on('error', (err) => reject(err));
 	});
+};
+
+export const verifySecretKey = (key: string | string[] | undefined): boolean => {
+	const expected = config.internal.internalToken;
+	if (!expected || typeof key !== 'string') return false;
+	const a = Buffer.from(key);
+	const b = Buffer.from(expected);
+	return a.length === b.length && timingSafeEqual(a, b);
 };
