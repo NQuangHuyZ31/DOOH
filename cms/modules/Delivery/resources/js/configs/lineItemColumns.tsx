@@ -2,14 +2,14 @@ import React from 'react';
 import { Space, Button, Popconfirm, Tag, Tooltip } from 'antd';
 import { EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import { StatusTag } from '@core/components/StatusTag';
+import { UREKA_COLORS } from '@core/configs/theme';
+import { ORIENT_COLORS } from './deliveryFilterConfigs';
 import type { LineItem } from '../types/delivery';
 
 interface LineItemColumnActions {
 	onEdit: (item: LineItem) => void;
 	onDelete: (id: number) => void;
 }
-
-const ORIENT_COLORS: Record<string, string> = { landscape: 'cyan', portrait: 'magenta', square: 'blue', ribbon: 'purple', custom: 'default' };
 
 export const getLineItemColumns = ({ onEdit, onDelete }: LineItemColumnActions) => [
 	{
@@ -26,7 +26,7 @@ export const getLineItemColumns = ({ onEdit, onDelete }: LineItemColumnActions) 
 		render: (name: string, record: LineItem) => (
 			<div>
 				<strong>{name}</strong>
-				{record.campaign && <div style={{ fontSize: 12, color: '#1890ff' }}>Campaign: {record.campaign.name}</div>}
+				{record.campaign && <div style={{ fontSize: 12, color: UREKA_COLORS.primary }}>Campaign: {record.campaign.name}</div>}
 				{(record.start_date || record.end_date) && <div style={{ fontSize: 11, color: '#8c8c8c' }}>{`${record.start_date || '—'} → ${record.end_date || '—'}`}</div>}
 			</div>
 		),

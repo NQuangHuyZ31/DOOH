@@ -18,6 +18,7 @@ export interface DeliveryState {
 
 	playlistPreview: PlaylistPreviewData | null;
 	playlistModalOpen: boolean;
+	playlistLoading: boolean;
 
 	loading: boolean;
 	submitting: boolean;
@@ -39,6 +40,7 @@ const initialState: DeliveryState = {
 
 	playlistPreview: null,
 	playlistModalOpen: false,
+	playlistLoading: false,
 
 	loading: false,
 	submitting: false,
@@ -183,14 +185,14 @@ export const deliverySlice = createSlice({
 				state.lineItemPagination.total = Math.max(0, state.lineItemPagination.total - 1);
 			})
 			// Playlist Preview
-			.addCase(fetchPlaylistPreview.pending, (state) => { state.loading = true; })
+			.addCase(fetchPlaylistPreview.pending, (state) => { state.playlistLoading = true; })
 			.addCase(fetchPlaylistPreview.fulfilled, (state, action) => {
-				state.loading = false;
+				state.playlistLoading = false;
 				state.playlistPreview = action.payload;
 				state.playlistModalOpen = true;
 			})
 			.addCase(fetchPlaylistPreview.rejected, (state, action) => {
-				state.loading = false;
+				state.playlistLoading = false;
 				state.error = (action.payload as string) || 'Failed to generate playlist preview';
 			});
 	},

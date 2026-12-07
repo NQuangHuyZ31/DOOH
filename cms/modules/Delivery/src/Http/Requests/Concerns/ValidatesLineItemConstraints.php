@@ -2,7 +2,9 @@
 
 namespace Modules\Delivery\Http\Requests\Concerns;
 
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
+use Modules\Core\Services\MetadataService;
 use Modules\Core\Support\DisplaySpecHelper;
 use Modules\Creative\Services\CreativeService;
 use Modules\Delivery\Models\LineItem;
@@ -11,74 +13,125 @@ use Modules\Venue\Services\ScreenService;
 
 trait ValidatesLineItemConstraints
 {
-	protected function validateLineItemConstraints(Validator $validator, ?LineItem $existing = null): void
+	protected function lineItemRules(bool $isUpdate = false, ?int $ignoreId = null, string $prefix = ''): array
 	{
-		$this->validateFlightDatesWithinCampaign($validator, $existing);
-		$this->validateCapBounds($validator, $existing);
-		$this->validateOrientationCompatibility($validator, $existing);
+		$req = $isUpdate ? ['sometimes', 'required'] : ['required'];
+		$codeRule = Rule::unique('line_items', 'code')->whereNull('deleted_at');
+		if ($ignoreId) {
+			$codeRule->ignore($ignoreId);
+		}
+
+		return [
+			"{$prefix}campaign_id" => [...$req, 'integer', Rule::exists('campaigns', 'id')->whereNull('deleted_at')],
+			"{$prefix}name" => [...$req, 'string', 'max:255'],
+			"{$prefix}code" => ['nullable', 'string', 'max:64', $codeRule],
+			"{$prefix}priority" => ['nullable', 'integer', 'between:1,10'],
+			"{$prefix}pacing_mode" => ['nullable', 'in:evenly,asap'],
+			"{$prefix}orientation" => ['nullable', Rule::in(MetadataService::enumValues('orientations'))],
+			"{$prefix}start_date" => [...$req, 'date'],
+			"{$prefix}end_date" => $isUpdate ? ['sometimes', 'required', 'date'] : ['required', 'date', "after_or_equal:{$prefix}start_date"],
+			"{$prefix}target_impressions" => ['nullable', 'integer', 'min:1'],
+			"{$prefix}daily_impression_cap" => ['nullable', 'integer', 'min:1'],
+			"{$prefix}status" => ['nullable', 'in:draft,active,paused,completed'],
+			"{$prefix}screen_ids" => ['nullable', 'array'],
+			"{$prefix}screen_ids.*" => ['integer', Rule::exists('screens', 'id')->whereNull('deleted_at')],
+			"{$prefix}creative_ids" => ['nullable', 'array'],
+			"{$prefix}creative_ids.*" => ['integer', Rule::exists('creatives', 'id')->whereNull('deleted_at')],
+			"{$prefix}creatives" => ['nullable', 'array'],
+			"{$prefix}creatives.*.id" => ["required_with:{$prefix}creatives", 'integer', Rule::exists('creatives', 'id')->whereNull('deleted_at')],
+			"{$prefix}creatives.*.weight" => ['nullable', 'integer', 'min:1', 'max:100'],
+		];
 	}
 
-	protected function validateFlightDatesWithinCampaign(Validator $validator, ?LineItem $existing): void
+	protected function validateLineItemConstraints(Validator $validator, ?LineItem $existing = null, ?array $payload = null, string $prefix = ''): void
 	{
-		$campaignId = $this->input('campaign_id', $existing?->campaign_id);
-		if (!$campaignId) {
-			return;
+		$data = $payload ?? $this->all();
+		$this->checkFlightDates($validator, $data, $existing, $prefix);
+		$this->checkCapBounds($validator, $data, $existing, $prefix);
+		$this->checkResourcesAndOrientation($validator, $data, $existing, $prefix);
+	}
+
+	private function checkFlightDates(Validator $validator, array $data, ?LineItem $existing, string $prefix): void
+	{
+		$start = $data['start_date'] ?? $existing?->start_date?->toDateString();
+		$end = $data['end_date'] ?? $existing?->end_date?->toDateString();
+
+		if ($start && $end && $end < $start) {
+			$validator->errors()->add("{$prefix}end_date", 'Line item end date must be on or after start date.');
 		}
+
+		$campaignId = $data['campaign_id'] ?? $existing?->campaign_id;
+		if (!$campaignId) return;
 
 		$campaign = app(DeliveryService::class)->getCampaign($campaignId);
 		if (!$campaign) {
+			$validator->errors()->add("{$prefix}campaign_id", 'Selected campaign does not exist or you do not have access to it.');
 			return;
 		}
 
-		$startDate = $this->input('start_date', $existing?->start_date?->toDateString());
-		$endDate = $this->input('end_date', $existing?->end_date?->toDateString());
 		$campStart = $campaign->start_date?->toDateString();
 		$campEnd = $campaign->end_date?->toDateString();
-
-		if ($startDate && $campStart && $startDate < $campStart) {
-			$validator->errors()->add('start_date', "Line item start date cannot be before campaign start date ({$campStart}).");
+		if ($start && $campStart && $start < $campStart) {
+			$validator->errors()->add("{$prefix}start_date", "Line item start date cannot be before campaign start date ({$campStart}).");
 		}
-		if ($endDate && $campEnd && $endDate > $campEnd) {
-			$validator->errors()->add('end_date', "Line item end date cannot be after campaign end date ({$campEnd}).");
-		}
-	}
-
-	protected function validateCapBounds(Validator $validator, ?LineItem $existing): void
-	{
-		$dailyCap = $this->has('daily_impression_cap') ? $this->input('daily_impression_cap') : $existing?->daily_impression_cap;
-		$totalCap = $this->has('target_impressions') ? $this->input('target_impressions') : $existing?->target_impressions;
-
-		if ($dailyCap !== null && $totalCap !== null && (int) $dailyCap > (int) $totalCap) {
-			$validator->errors()->add('daily_impression_cap', 'Daily impression cap cannot exceed total target impressions.');
+		if ($end && $campEnd && $end > $campEnd) {
+			$validator->errors()->add("{$prefix}end_date", "Line item end date cannot be after campaign end date ({$campEnd}).");
 		}
 	}
 
-	protected function validateOrientationCompatibility(Validator $validator, ?LineItem $existing): void
+	private function checkCapBounds(Validator $validator, array $data, ?LineItem $existing, string $prefix): void
 	{
-		$orientation = $this->input('orientation', $existing?->orientation ?? 'landscape');
-		if ($orientation === 'custom') {
-			return;
-		}
+		$daily = array_key_exists('daily_impression_cap', $data) ? $data['daily_impression_cap'] : $existing?->daily_impression_cap;
+		$total = array_key_exists('target_impressions', $data) ? $data['target_impressions'] : $existing?->target_impressions;
 
-		$screenIds = $this->has('screen_ids') ? $this->input('screen_ids', []) : ($existing ? $existing->screens->pluck('id')->all() : []);
+		if ($daily !== null && $total !== null && (int) $daily > (int) $total) {
+			$validator->errors()->add("{$prefix}daily_impression_cap", 'Daily impression cap cannot exceed total target impressions.');
+		}
+	}
+
+	private function checkResourcesAndOrientation(Validator $validator, array $data, ?LineItem $existing, string $prefix): void
+	{
+		$orientation = $data['orientation'] ?? $existing?->orientation ?? 'landscape';
+
+		$rawScreenIds = array_key_exists('screen_ids', $data) ? ($data['screen_ids'] ?? []) : ($existing?->screens->pluck('id')->all() ?? []);
+		$screenIds = array_values(array_unique(array_filter(array_map('intval', (array) $rawScreenIds))));
+
 		if (!empty($screenIds)) {
-			foreach (app(ScreenService::class)->getScreensByIds($screenIds) as $screen) {
-				if ($screen->orientation !== $orientation && $screen->orientation !== 'custom') {
-					$validator->errors()->add('screen_ids', "Screen '{$screen->name}' ({$screen->orientation}) is incompatible with line item orientation ({$orientation}).");
+			$screens = app(ScreenService::class)->getScreensByIds($screenIds);
+			if ($screens->count() < count($screenIds)) {
+				$validator->errors()->add("{$prefix}screen_ids", 'One or more selected screens do not exist or you do not have access to them.');
+			} elseif ($orientation !== 'custom') {
+				foreach ($screens as $screen) {
+					if ($screen->orientation !== $orientation && $screen->orientation !== 'custom') {
+						$validator->errors()->add("{$prefix}screen_ids", "Screen '{$screen->name}' ({$screen->orientation}) is incompatible with line item orientation ({$orientation}).");
+					}
 				}
 			}
 		}
 
-		$hasCreativeInput = $this->has('creatives') || $this->has('creative_ids');
-		$allCrIds = $hasCreativeInput
-			? array_filter(array_unique(array_merge($this->input('creative_ids', []), array_column($this->input('creatives', []), 'id'))))
-			: ($existing ? $existing->creatives->pluck('id')->all() : []);
+		$hasCreativeInput = array_key_exists('creatives', $data) || array_key_exists('creative_ids', $data);
+		$rawCrIds = $hasCreativeInput
+			? array_merge((array) ($data['creative_ids'] ?? []), array_column((array) ($data['creatives'] ?? []), 'id'))
+			: ($existing?->creatives->pluck('id')->all() ?? []);
+		$crIds = array_values(array_unique(array_filter(array_map('intval', $rawCrIds))));
 
-		if (!empty($allCrIds)) {
-			foreach (app(CreativeService::class)->getCreativesByIds($allCrIds) as $cr) {
-				$crOrientation = DisplaySpecHelper::deriveOrientation((int) ($cr->width ?: 1920), (int) ($cr->height ?: 1080));
+		if (empty($crIds)) return;
+
+		$creatives = app(CreativeService::class)->getCreativesByIds($crIds);
+		if ($creatives->count() < count($crIds)) {
+			$validator->errors()->add("{$prefix}creatives", 'One or more selected creatives do not exist or you do not have access to them.');
+			return;
+		}
+
+		foreach ($creatives as $cr) {
+			if ($cr->status === 'rejected') {
+				$validator->errors()->add("{$prefix}creatives", "Creative '{$cr->name}' is rejected and cannot be attached to a line item.");
+				continue;
+			}
+			if ($orientation !== 'custom' && $cr->width && $cr->height) {
+				$crOrientation = DisplaySpecHelper::deriveOrientation((int) $cr->width, (int) $cr->height);
 				if ($crOrientation !== $orientation) {
-					$validator->errors()->add('creatives', "Creative '{$cr->name}' ({$crOrientation}) is incompatible with line item orientation ({$orientation}).");
+					$validator->errors()->add("{$prefix}creatives", "Creative '{$cr->name}' ({$crOrientation}) is incompatible with line item orientation ({$orientation}).");
 				}
 			}
 		}

@@ -16,11 +16,6 @@ class LineItemRepository extends BaseRepository implements LineItemRepositoryInt
 		parent::__construct($model);
 	}
 
-	public function findByCode(string $code): ?LineItem
-	{
-		return $this->newQuery()->where('code', $code)->first();
-	}
-
 	public function syncScreens(int $lineItemId, array $screenIds): void
 	{
 		$item = $this->find($lineItemId);
@@ -47,9 +42,9 @@ class LineItemRepository extends BaseRepository implements LineItemRepositoryInt
 
 	public function getActiveLineItemsForScreen(int $screenId, ?string $date = null): array
 	{
-		$targetDate = $date ?? now()->toDateString();
+		$targetDate = $date ?? now(config('app.timezone'))->toDateString();
 
-		return $this->newQuery()
+		return $this->model->newQuery()
 			->where('status', 'active')
 			->where('start_date', '<=', $targetDate)
 			->where('end_date', '>=', $targetDate)
@@ -83,6 +78,18 @@ class LineItemRepository extends BaseRepository implements LineItemRepositoryInt
 			->all();
 	}
 
+	public function getScreenIdsByCampaignId(int $campaignId): array
+	{
+		return DB::table('line_item_screens')
+			->join('line_items', 'line_items.id', '=', 'line_item_screens.line_item_id')
+			->where('line_items.campaign_id', $campaignId)
+			->whereNull('line_items.deleted_at')
+			->distinct()
+			->pluck('line_item_screens.screen_id')
+			->map(fn ($id) => (int) $id)
+			->all();
+	}
+
 	public function countActiveLineItemsByCreativeIds(array $creativeIds): array
 	{
 		return $this->countActiveLineItemsByPivot('line_item_creatives', 'creative_id', $creativeIds);
@@ -91,6 +98,15 @@ class LineItemRepository extends BaseRepository implements LineItemRepositoryInt
 	public function countActiveLineItemsByScreenIds(array $screenIds): array
 	{
 		return $this->countActiveLineItemsByPivot('line_item_screens', 'screen_id', $screenIds);
+	}
+
+	public function countActiveLineItemsByCampaignId(int $campaignId): int
+	{
+		return (int) DB::table('line_items')
+			->where('campaign_id', $campaignId)
+			->whereNull('deleted_at')
+			->where('status', 'active')
+			->count();
 	}
 
 	protected function countActiveLineItemsByPivot(string $pivotTable, string $foreignKey, array $entityIds): array
@@ -102,7 +118,9 @@ class LineItemRepository extends BaseRepository implements LineItemRepositoryInt
 
 		return DB::table($pivotTable)
 			->join('line_items', 'line_items.id', '=', "{$pivotTable}.line_item_id")
+			->join('campaigns', 'campaigns.id', '=', 'line_items.campaign_id')
 			->whereNull('line_items.deleted_at')
+			->whereNull('campaigns.deleted_at')
 			->where('line_items.status', 'active')
 			->whereIn("{$pivotTable}.{$foreignKey}", $ids)
 			->groupBy("{$pivotTable}.{$foreignKey}")

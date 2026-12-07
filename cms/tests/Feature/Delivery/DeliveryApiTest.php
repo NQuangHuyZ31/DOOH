@@ -6,6 +6,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Creative\Models\Creative;
 use Modules\Delivery\Models\Campaign;
 use Modules\Delivery\Models\LineItem;
+use Modules\User\Models\Permission;
+use Modules\User\Models\Role;
+use Modules\User\Models\User;
 use Modules\Venue\Models\Screen;
 use Modules\Venue\Models\Venue;
 use Tests\TestCase;
@@ -607,5 +610,133 @@ class DeliveryApiTest extends TestCase
 			'screen_ids' => [$ribbonScreen->id],
 			'creative_ids' => [$ribbonCr->id],
 		])->assertStatus(201)->assertJsonPath('data.orientation', 'ribbon');
+	}
+
+	public function test_non_admin_cannot_access_or_attach_other_users_line_items_and_campaigns(): void
+	{
+		$role = Role::create(['name' => 'advertiser_test', 'display_name' => 'Advertiser Test', 'level' => 10]);
+		$perms = collect(['delivery.view', 'delivery.create', 'delivery.edit', 'delivery.delete'])->map(
+			fn ($name) => Permission::firstOrCreate(['name' => $name], ['module' => 'delivery', 'display_name' => $name]),
+		);
+		$role->permissions()->sync($perms->pluck('id')->all());
+
+		$ownerA = User::create(['name' => 'Owner A', 'email' => 'ownera@test.local', 'password' => bcrypt('secret'), 'role_id' => $role->id, 'permission_type' => User::PERMISSION_TYPE_ROLE, 'status' => 'active']);
+		$ownerB = User::create(['name' => 'Owner B', 'email' => 'ownerb@test.local', 'password' => bcrypt('secret'), 'role_id' => $role->id, 'permission_type' => User::PERMISSION_TYPE_ROLE, 'status' => 'active']);
+
+		$campA = Campaign::create(['user_id' => $ownerA->id, 'code' => 'CMP-OWN-A', 'name' => 'Camp A', 'start_date' => '2026-01-01', 'end_date' => '2026-12-31', 'status' => 'active']);
+		$liA = LineItem::create(['campaign_id' => $campA->id, 'code' => 'LI-OWN-A', 'name' => 'Item A', 'start_date' => '2026-02-01', 'end_date' => '2026-02-28', 'status' => 'active']);
+
+		$this->actingAs($ownerB, 'web');
+
+		$this->getJson('/admin/api/delivery/line-item')->assertStatus(200)->assertJsonCount(0, 'data');
+		$this->getJson("/admin/api/delivery/line-item/{$liA->id}")->assertStatus(404);
+		$this->putJson("/admin/api/delivery/line-item/{$liA->id}", ['name' => 'Hijacked'])->assertStatus(404);
+		$this->deleteJson("/admin/api/delivery/line-item/{$liA->id}")->assertStatus(404);
+
+		$this->postJson('/admin/api/delivery/line-item', [
+			'campaign_id' => $campA->id,
+			'name' => 'Foreign Campaign Item',
+			'start_date' => '2026-02-01',
+			'end_date' => '2026-02-28',
+		])->assertStatus(422)->assertJsonValidationErrors(['campaign_id']);
+	}
+
+	public function test_rejects_soft_deleted_references_and_rejected_creatives_on_line_item(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$campaign = Campaign::create(['code' => 'CMP-DEL-REF', 'name' => 'Active Camp', 'start_date' => '2026-01-01', 'end_date' => '2026-12-31', 'status' => 'active']);
+		$deletedCamp = Campaign::create(['code' => 'CMP-SOFT', 'name' => 'Deleted Camp', 'start_date' => '2026-01-01', 'end_date' => '2026-12-31', 'status' => 'draft']);
+		$deletedCamp->delete();
+
+		$rejectedCr = Creative::create(['code' => 'CR-REJ-1', 'name' => 'Rejected Ad', 'type' => 'image', 'media_url' => 'https://cdn.example.com/r.jpg', 'width' => 1920, 'height' => 1080, 'status' => 'rejected']);
+
+		$this->postJson('/admin/api/delivery/line-item', [
+			'campaign_id' => $deletedCamp->id,
+			'name' => 'Deleted Camp Item',
+			'start_date' => '2026-02-01',
+			'end_date' => '2026-02-28',
+		])->assertStatus(422)->assertJsonValidationErrors(['campaign_id']);
+
+		$this->postJson('/admin/api/delivery/line-item', [
+			'campaign_id' => $campaign->id,
+			'name' => 'Rejected Cr Item',
+			'orientation' => 'landscape',
+			'start_date' => '2026-02-01',
+			'end_date' => '2026-02-28',
+			'creative_ids' => [$rejectedCr->id],
+		])->assertStatus(422)->assertJsonValidationErrors(['creatives']);
+	}
+
+	public function test_batch_create_line_items_validates_constraints_atomically(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$campaign = Campaign::create(['code' => 'CMP-BVAL', 'name' => 'Batch Val Camp', 'start_date' => '2026-03-01', 'end_date' => '2026-03-31', 'status' => 'active']);
+
+		$this->postJson('/admin/api/delivery/line-item/batch', [
+			'items' => [
+				['campaign_id' => $campaign->id, 'name' => 'Valid Batch Item', 'start_date' => '2026-03-01', 'end_date' => '2026-03-15'],
+				['campaign_id' => $campaign->id, 'name' => 'Out Of Bounds Item', 'start_date' => '2026-03-01', 'end_date' => '2026-04-05'],
+			],
+		])->assertStatus(422)->assertJsonValidationErrors(['items.1.end_date']);
+
+		$this->assertDatabaseMissing('line_items', ['name' => 'Valid Batch Item']);
+	}
+
+	public function test_delete_campaign_blocks_active_line_items_and_cascades_paused_ones(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$campaign = Campaign::create(['code' => 'CMP-GUARD', 'name' => 'Guarded Camp', 'start_date' => '2026-01-01', 'end_date' => '2026-12-31', 'status' => 'active']);
+		$lineItem = LineItem::create(['campaign_id' => $campaign->id, 'code' => 'LI-GUARD', 'name' => 'Active LI', 'start_date' => '2026-02-01', 'end_date' => '2026-02-28', 'status' => 'active']);
+
+		$this->deleteJson("/admin/api/delivery/campaign/{$campaign->id}")
+			->assertStatus(422)
+			->assertJsonValidationErrors(['campaign']);
+
+		$lineItem->update(['status' => 'paused']);
+		$this->deleteJson("/admin/api/delivery/campaign/{$campaign->id}")->assertStatus(200);
+		$this->assertSoftDeleted('campaigns', ['id' => $campaign->id]);
+		$this->assertSoftDeleted('line_items', ['id' => $lineItem->id]);
+	}
+
+	public function test_partial_date_updates_enforce_order_and_campaign_bounds(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$campaign = Campaign::create(['code' => 'CMP-PART', 'name' => 'Partial Camp', 'start_date' => '2026-05-01', 'end_date' => '2026-05-31', 'status' => 'active']);
+		$lineItem = LineItem::create(['campaign_id' => $campaign->id, 'code' => 'LI-PART', 'name' => 'Partial LI', 'start_date' => '2026-05-10', 'end_date' => '2026-05-20', 'status' => 'active']);
+
+		$this->putJson("/admin/api/delivery/campaign/{$campaign->id}", ['end_date' => '2026-04-15'])
+			->assertStatus(422)
+			->assertJsonValidationErrors(['end_date']);
+
+		$this->putJson("/admin/api/delivery/campaign/{$campaign->id}", ['end_date' => '2026-05-15'])
+			->assertStatus(422)
+			->assertJsonValidationErrors(['end_date']);
+
+		$this->putJson("/admin/api/delivery/line-item/{$lineItem->id}", ['end_date' => '2026-05-05'])
+			->assertStatus(422)
+			->assertJsonValidationErrors(['end_date']);
+	}
+
+	public function test_playlist_preview_returns_404_for_missing_screen_and_empty_for_inactive_screen(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$this->getJson('/admin/api/delivery/playlist/preview?screen_id=999999')->assertStatus(404);
+
+		$venue = Venue::create(['code' => 'VN-INACT', 'name' => 'Inactive Screen Venue', 'status' => 'active']);
+		$screen = Screen::create(['venue_id' => $venue->id, 'code' => 'SCR-INACT', 'name' => 'Maintenance Screen', 'resolution_width' => 1920, 'resolution_height' => 1080, 'orientation' => 'landscape', 'status' => 'inactive']);
+		$campaign = Campaign::create(['code' => 'CMP-INACT', 'name' => 'Active Camp', 'start_date' => now()->subDay()->toDateString(), 'end_date' => now()->addDays(5)->toDateString(), 'status' => 'active']);
+		$cr = Creative::create(['code' => 'CR-INACT', 'name' => 'Ad', 'type' => 'image', 'media_url' => 'https://cdn.example.com/ad.jpg', 'width' => 1920, 'height' => 1080, 'status' => 'approved']);
+		$li = LineItem::create(['campaign_id' => $campaign->id, 'code' => 'LI-INACT', 'name' => 'LI', 'orientation' => 'landscape', 'start_date' => now()->subDay()->toDateString(), 'end_date' => now()->addDays(5)->toDateString(), 'status' => 'active']);
+		$li->screens()->sync([$screen->id]);
+		$li->creatives()->sync([$cr->id => ['weight' => 1, 'status' => 'active']]);
+
+		$this->getJson("/admin/api/delivery/playlist/preview?screen_id={$screen->id}")
+			->assertStatus(200)
+			->assertJsonPath('data.slots_count', 0);
 	}
 }

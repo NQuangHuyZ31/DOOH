@@ -2,7 +2,9 @@ import React from 'react';
 import { Alert, Table, Tag, InputNumber, Button, Empty, Space, Typography } from 'antd';
 import { DeleteOutlined, VideoCameraOutlined, PictureOutlined, AppstoreAddOutlined, UploadOutlined } from '@ant-design/icons';
 import { StatusTag } from '@core/components/StatusTag';
+import { UREKA_COLORS } from '@core/configs/theme';
 import type { ColumnsType } from 'antd/es/table';
+import { ORIENT_COLORS, TYPE_COLORS } from '../configs/deliveryFilterConfigs';
 import type { LineItemCreativeItem } from '../types/delivery';
 
 const { Text } = Typography;
@@ -15,9 +17,6 @@ interface LineItemCreativeListProps {
 	onChange: (updated: LineItemCreativeItem[]) => void;
 	onRemove: (id: number) => void;
 }
-
-const TYPE_COLORS: Record<string, string> = { video: 'blue', image: 'green', html5: 'orange', vast: 'purple' };
-const ORIENT_COLORS: Record<string, string> = { landscape: 'cyan', portrait: 'magenta', square: 'blue', ribbon: 'purple', custom: 'default' };
 
 export const LineItemCreativeList: React.FC<LineItemCreativeListProps> = ({ creatives, currentOrientation, onOpenLibrary, onOpenUpload, onChange, onRemove }) => {
 	const handleWeightChange = (id: number, weight: number | null) => {
@@ -33,7 +32,7 @@ export const LineItemCreativeList: React.FC<LineItemCreativeListProps> = ({ crea
 			dataIndex: 'name',
 			render: (name, r) => (
 				<Space>
-					{r.type === 'video' ? <VideoCameraOutlined style={{ color: '#1890ff' }} /> : <PictureOutlined style={{ color: '#52c41a' }} />}
+					{r.type === 'video' ? <VideoCameraOutlined style={{ color: UREKA_COLORS.primary }} /> : <PictureOutlined style={{ color: '#52c41a' }} />}
 					<div>
 						<div style={{ fontWeight: 600 }}>{name}</div>
 						{r.code && <div style={{ fontSize: 11, color: '#8c8c8c', fontFamily: 'monospace' }}>{r.code}</div>}

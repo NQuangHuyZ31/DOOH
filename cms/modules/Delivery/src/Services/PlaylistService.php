@@ -24,16 +24,41 @@ class PlaylistService
 	public function generatePlaylistForScreen(int $screenId): array
 	{
 		$screen = $this->screenService->getScreen($screenId);
-		$targetOrientation = $screen?->orientation;
+		if (!$this->isScreenEligible($screen)) {
+			return $this->buildResponse([], [
+				'screen_id' => $screenId,
+				'venue_id' => $screen?->venue_id,
+				'orientation' => $screen?->orientation,
+			]);
+		}
 
+		$targetOrientation = $screen->orientation;
 		$items = $this->lineItemRepo->getActiveLineItemsForScreen($screenId);
 		$slots = $this->buildLoopSlots($items, $targetOrientation);
 
 		return $this->buildResponse($slots, [
 			'screen_id' => $screenId,
-			'venue_id' => $screen?->venue_id,
+			'venue_id' => $screen->venue_id,
 			'orientation' => $targetOrientation,
 		]);
+	}
+
+	protected function isScreenEligible(?object $screen): bool
+	{
+		if (!$screen) {
+			return false;
+		}
+		if ($screen->status !== null && $screen->status !== 'active') {
+			return false;
+		}
+		if ($screen->relationLoaded('venue') || $screen->exists) {
+			$venue = $screen->venue;
+			if (!$venue || ($venue->status !== null && $venue->status !== 'active')) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	protected function buildResponse(array $slots, array $meta): array

@@ -8,6 +8,7 @@ use Modules\Delivery\Models\LineItem;
 use Modules\Delivery\Repositories\Interfaces\LineItemRepositoryInterface;
 use Modules\Delivery\Services\PlaylistService;
 use Modules\Venue\Models\Screen;
+use Modules\Venue\Models\Venue;
 use Modules\Venue\Services\ScreenService;
 use PHPUnit\Framework\TestCase;
 
@@ -88,6 +89,26 @@ class PlaylistServiceTest extends TestCase
 
 		$this->assertSame(4, $result['slots_count']);
 		$this->assertSame([10, 20, 10, 20], array_column($result['playlist'], 'campaign_id'));
+	}
+
+	public function test_returns_empty_playlist_when_screen_or_venue_is_inactive_or_missing(): void
+	{
+		$lineItemRepo = Mockery::mock(LineItemRepositoryInterface::class);
+		$lineItemRepo->shouldNotReceive('getActiveLineItemsForScreen');
+
+		$inactiveScreen = new Screen(['venue_id' => 1, 'orientation' => 'landscape', 'status' => 'inactive']);
+		$screenWithInactiveVenue = new Screen(['venue_id' => 2, 'orientation' => 'landscape', 'status' => 'active']);
+		$screenWithInactiveVenue->setRelation('venue', new Venue(['status' => 'inactive']));
+
+		$screenService = Mockery::mock(ScreenService::class);
+		$screenService->shouldReceive('getScreen')->once()->with(99)->andReturn(null);
+		$screenService->shouldReceive('getScreen')->once()->with(100)->andReturn($inactiveScreen);
+		$screenService->shouldReceive('getScreen')->once()->with(101)->andReturn($screenWithInactiveVenue);
+
+		$service = new PlaylistService($lineItemRepo, $screenService);
+		$this->assertSame(0, $service->generatePlaylistForScreen(99)['slots_count']);
+		$this->assertSame(0, $service->generatePlaylistForScreen(100)['slots_count']);
+		$this->assertSame(0, $service->generatePlaylistForScreen(101)['slots_count']);
 	}
 
 	protected function makeCreative(int $id, string $status, int $width, int $height, int $duration, string $pivotStatus, int $weight): Creative

@@ -72,6 +72,7 @@ class RolePermissionSeeder extends Seeder
             ['name' => 'delivery.view', 'module' => 'delivery', 'display_name' => 'View Delivery', 'description' => 'View campaigns, line items, and flight schedules'],
             ['name' => 'delivery.create', 'module' => 'delivery', 'display_name' => 'Create Delivery', 'description' => 'Create campaigns and schedule line items'],
             ['name' => 'delivery.edit', 'module' => 'delivery', 'display_name' => 'Edit Delivery', 'description' => 'Modify flight dates, targets, and ad loops'],
+            ['name' => 'delivery.delete', 'module' => 'delivery', 'display_name' => 'Delete Delivery', 'description' => 'Delete campaigns and line items'],
             ['name' => 'delivery.publish', 'module' => 'delivery', 'display_name' => 'Publish Delivery', 'description' => 'Publish playlists live to edge players'],
 
             // Report module
@@ -110,7 +111,7 @@ class RolePermissionSeeder extends Seeder
             'venue.view', 'venue.create', 'venue.edit', 'venue.delete',
             'vendor.view', 'vendor.create', 'vendor.edit', 'vendor.delete',
             'creative.view', 'creative.upload', 'creative.approve', 'creative.delete',
-            'delivery.view', 'delivery.create', 'delivery.edit', 'delivery.publish',
+            'delivery.view', 'delivery.create', 'delivery.edit', 'delivery.delete', 'delivery.publish',
             'report.view', 'report.export',
             'log.view',
             'simulator.view',
@@ -123,7 +124,7 @@ class RolePermissionSeeder extends Seeder
         $operatorPermissions = [
             'venue.view', 'venue.edit',
             'creative.view', 'creative.upload',
-            'delivery.view', 'delivery.create', 'delivery.edit', 'delivery.publish',
+            'delivery.view', 'delivery.create', 'delivery.edit', 'delivery.delete', 'delivery.publish',
             'simulator.view', 'simulator.control',
             'report.view',
             'log.view',
