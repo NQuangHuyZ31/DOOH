@@ -3,10 +3,12 @@ import { Modal, Input, Select, Space, Tag, Table, Button } from 'antd';
 import { SearchOutlined, CheckOutlined } from '@ant-design/icons';
 import { http } from '@core/Action/api';
 import { useDebounce } from '@core/hooks/useDebounce';
+import { useAppSelector } from '@core/store/hooks';
 import { calcOrientation } from '@core/utils/mediaExtractor';
 import type { PaginatedResponse } from '@core/types/api';
 import type { ColumnsType } from 'antd/es/table';
 import type { CreativeItem } from '@modules/Creative/resources/js/types/creative';
+import { ORIENT_COLORS, TYPE_COLORS } from '../configs/deliveryFilterConfigs';
 import type { LineItemCreativeItem } from '../types/delivery';
 
 interface CreativeLibraryModalProps {
@@ -17,8 +19,6 @@ interface CreativeLibraryModalProps {
 	onConfirm: (selected: LineItemCreativeItem[]) => void;
 }
 
-const TYPE_COLORS: Record<string, string> = { video: 'blue', image: 'green', html5: 'orange', vast: 'purple' };
-const ORIENT_COLORS: Record<string, string> = { landscape: 'cyan', portrait: 'magenta', square: 'blue', ribbon: 'purple', custom: 'default' };
 const PAGE_SIZE = 8;
 
 const COLUMNS: ColumnsType<CreativeItem> = [
@@ -42,6 +42,7 @@ const COLUMNS: ColumnsType<CreativeItem> = [
 ];
 
 export const CreativeLibraryModal: React.FC<CreativeLibraryModalProps> = ({ open, alreadyAttachedIds = [], targetOrientation, onCancel, onConfirm }) => {
+	const creativeTypes = useAppSelector((s) => s.metadata.data?.enums?.creative_types || []);
 	const [list, setList] = useState<{ items: CreativeItem[]; loading: boolean; total: number }>({ items: [], loading: false, total: 0 });
 	const [query, setQuery] = useState<{ page: number; search: string; type?: string }>({ page: 1, search: '' });
 	const [selectedKeys, setSelectedKeys] = useState<React.Key[]>([]);
@@ -114,7 +115,7 @@ export const CreativeLibraryModal: React.FC<CreativeLibraryModalProps> = ({ open
 						value={query.type}
 						onChange={(type) => setQuery((p) => ({ ...p, type }))}
 						style={{ width: 140 }}
-						options={[{ label: 'All Types', value: '' }, { label: 'Video', value: 'video' }, { label: 'Image', value: 'image' }, { label: 'HTML5', value: 'html5' }, { label: 'VAST', value: 'vast' }]}
+						options={[{ label: 'All Types', value: '' }, ...creativeTypes.map((t) => ({ label: t.label, value: t.value }))]}
 					/>
 				</Space>
 			</div>

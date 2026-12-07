@@ -7,12 +7,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Modules\Core\Traits\Filterable;
+use Modules\Core\Traits\HasOwner;
 use Modules\Creative\Models\Creative;
 use Modules\Venue\Models\Screen;
 
 class LineItem extends Model
 {
-	use Filterable, SoftDeletes;
+	use Filterable, HasOwner, SoftDeletes;
+
+	protected ?string $ownerColumn = null;
+
+	protected string $ownerRelation = 'campaign';
 
 	protected $table = 'line_items';
 

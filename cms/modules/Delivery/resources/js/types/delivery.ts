@@ -52,6 +52,8 @@ export interface LineItem {
 	end_date: string;
 	target_impressions: number | null;
 	daily_impression_cap: number | null;
+	total_delivered_impressions?: number;
+	total_delivered_completes?: number;
 	status: 'draft' | 'active' | 'paused' | 'completed';
 	campaign?: {
 		id: number;
@@ -69,11 +71,14 @@ export interface PlaylistSlotItem {
 	line_item_id: number;
 	line_item_name: string;
 	campaign_id: number;
+	creative_id?: number;
 	priority: number;
 	type: string;
 	media_url: string;
 	duration: number;
-	tracking: {
+	daily_impression_cap?: number;
+	target_impressions?: number;
+	tracking?: {
 		impression_url: string;
 		complete_url: string;
 	};

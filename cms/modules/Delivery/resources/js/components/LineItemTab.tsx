@@ -4,6 +4,7 @@ import { PlusOutlined, ReloadOutlined, EyeOutlined } from '@ant-design/icons';
 import { DynamicFilterBar } from '@core/components/DynamicFilterBar';
 import { RemoteSearchSelect } from '@core/components/RemoteSearchSelect';
 import { Table } from '@core/components/Table';
+import { defaultPagination } from '@core/configs/pagination';
 import { useCrudHandlers } from '@core/hooks/useCrudHandlers';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { extractErrorMessage } from '@core/utils/error';
@@ -18,7 +19,7 @@ import type { CampaignItem, LineItem, DeliveryQueryParams } from '../types/deliv
 
 export const LineItemTab: React.FC = () => {
 	const dispatch = useAppDispatch();
-	const { lineItems, lineItemPagination, lineItemFilters, loading, submitting, selectedLineItem, lineItemModalOpen, playlistPreview, playlistModalOpen } = useAppSelector((state) => state.delivery);
+	const { lineItems, lineItemPagination, lineItemFilters, loading, submitting, selectedLineItem, lineItemModalOpen, playlistPreview, playlistModalOpen, playlistLoading } = useAppSelector((state) => state.delivery);
 	const [previewScreenId, setPreviewScreenId] = useState<number | undefined>();
 
 	const mapCampaign = useCallback((c: CampaignItem) => ({ label: c.name, value: c.id }), []);
@@ -39,7 +40,7 @@ export const LineItemTab: React.FC = () => {
 	);
 
 	const loadData = useCallback(() => {
-		dispatch(fetchLineItems({ ...lineItemFilters, page: lineItemPagination.current || 1, per_page: lineItemPagination.pageSize || 15 }));
+		dispatch(fetchLineItems({ ...lineItemFilters, page: lineItemPagination.current || 1, per_page: lineItemPagination.pageSize || defaultPagination.pageSize }));
 	}, [dispatch, lineItemFilters, lineItemPagination.current, lineItemPagination.pageSize]);
 
 	useEffect(() => {
@@ -138,7 +139,7 @@ export const LineItemTab: React.FC = () => {
 				}}
 			/>
 			<LineItemFormModal open={lineItemModalOpen} initialValues={selectedLineItem} loading={submitting} onCancel={() => dispatch(setLineItemModalOpen(false))} onSubmit={handleSave} />
-			<PlaylistPreviewModal open={playlistModalOpen} data={playlistPreview} loading={loading} onClose={() => dispatch(setPlaylistModalOpen(false))} />
+			<PlaylistPreviewModal open={playlistModalOpen} data={playlistPreview} loading={playlistLoading} onClose={() => dispatch(setPlaylistModalOpen(false))} />
 		</Space>
 	);
 };

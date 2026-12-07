@@ -3,12 +3,9 @@
 namespace Modules\Delivery\Repositories\Interfaces;
 
 use Modules\Core\Repositories\Interfaces\BaseRepositoryInterface;
-use Modules\Delivery\Models\LineItem;
 
 interface LineItemRepositoryInterface extends BaseRepositoryInterface
 {
-	public function findByCode(string $code): ?LineItem;
-
 	public function syncScreens(int $lineItemId, array $screenIds): void;
 
 	public function syncCreatives(int $lineItemId, array $creativeData): void;
@@ -17,7 +14,11 @@ interface LineItemRepositoryInterface extends BaseRepositoryInterface
 
 	public function getAffectedScreenIdsByCreativeIds(array $creativeIds): array;
 
+	public function getScreenIdsByCampaignId(int $campaignId): array;
+
 	public function countActiveLineItemsByCreativeIds(array $creativeIds): array;
 
 	public function countActiveLineItemsByScreenIds(array $screenIds): array;
+
+	public function countActiveLineItemsByCampaignId(int $campaignId): int;
 }

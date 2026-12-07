@@ -3,6 +3,7 @@ import { Button, Space } from 'antd';
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { DynamicFilterBar } from '@core/components/DynamicFilterBar';
 import { Table } from '@core/components/Table';
+import { defaultPagination } from '@core/configs/pagination';
 import { useCrudHandlers } from '@core/hooks/useCrudHandlers';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { getCampaignColumns } from '../configs/campaignColumns';
@@ -18,14 +19,14 @@ export const CampaignTab: React.FC = () => {
 	const filterConfigs = useMemo(() => getCampaignFilterConfigs(), []);
 
 	const loadData = useCallback(() => {
-		dispatch(fetchCampaigns({ ...campaignFilters, page: campaignPagination.current || 1, per_page: campaignPagination.pageSize || 15 }));
+		dispatch(fetchCampaigns({ ...campaignFilters, page: campaignPagination.current || 1, per_page: campaignPagination.pageSize || defaultPagination.pageSize }));
 	}, [dispatch, campaignFilters, campaignPagination.current, campaignPagination.pageSize]);
 
 	useEffect(() => {
 		loadData();
 	}, [loadData]);
 
-	const handleFilterChange = (filters: Record<string, any>) => {
+	const handleFilterChange = (filters: Record<string, unknown>) => {
 		dispatch(setCampaignFilters(filters as DeliveryQueryParams));
 	};
 
