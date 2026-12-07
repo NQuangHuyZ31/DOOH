@@ -1,5 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { Readable } from 'node:stream';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { config } from '@core/config/config.js';
+import { createLogController } from '../controllers/logController.js';
 import { aggregateTrackingEvents, LogFlushWorker } from '../workers/logFlushWorker.js';
 import type { DailyAggregatedDelta, LogFlushMongoSink, LogFlushQueueStore, RawTrackingLogEvent } from '../types/log.types.js';
 
@@ -142,5 +146,67 @@ describe('LogFlushWorker - Redis to MongoDB Batch Pipeline', () => {
 		assert.equal(deltas.length, 2);
 		assert.deepEqual(deltas.find((d) => d.date === '2026-11-29'), { date: '2026-11-29', line_item_id: 101, venue_id: 5, screen_id: 12, impressions: 1, completes: 0 });
 		assert.deepEqual(deltas.find((d) => d.date === '2026-11-30'), { date: '2026-11-30', line_item_id: 101, venue_id: 5, screen_id: 12, impressions: 1, completes: 1 });
+	});
+
+	it('persistEvents filters invalid records and skips duplicate client_hash without double-counting', async () => {
+		const mem = createInMemoryPipeline();
+		const worker = new LogFlushWorker({ queueStore: mem.queueStore, mongoSink: mem.mongoSink });
+		const first = await worker.persistEvents([makeEvent({ client_hash: 'bulk-1', event_type: 'imp' }), { bad: true } as unknown as RawTrackingLogEvent]);
+		assert.deepEqual(first, { insertedRaw: 1, skippedDuplicates: 0, aggregatedBuckets: 1 });
+
+		const second = await worker.persistEvents([makeEvent({ client_hash: 'bulk-1', event_type: 'imp' }), makeEvent({ client_hash: 'bulk-2', event_type: 'complete' })]);
+		assert.deepEqual(second, { insertedRaw: 1, skippedDuplicates: 1, aggregatedBuckets: 1 });
+		assert.deepEqual(mem.dailyReports.get('2026-11-27:101:5:12'), { date: '2026-11-27', line_item_id: 101, venue_id: 5, screen_id: 12, impressions: 1, completes: 1 });
+	});
+
+	it('recordBulkLogs enforces internal token, validates body, returns 200 on valid batch and 503 on sink error', async () => {
+		const prevEnabled = config.logstash.enabled;
+		const prevVerify = config.internal.isVerify;
+		const prevToken = config.internal.internalToken;
+		config.logstash.enabled = true;
+		config.internal.isVerify = true;
+		config.internal.internalToken = 'secret-test-token';
+
+		const invoke = async (body: string, token?: string, sinkOverride?: LogFlushMongoSink) => {
+			const mem = createInMemoryPipeline();
+			const worker = new LogFlushWorker({ queueStore: mem.queueStore, mongoSink: sinkOverride ?? mem.mongoSink });
+			const controller = createLogController(undefined, worker);
+			const req = Object.assign(Readable.from([Buffer.from(body)]), { headers: token ? { 'x-internal-token': token } : {} }) as unknown as IncomingMessage;
+			let statusCode = 0;
+			let rawBody = '';
+			const res = {
+				writeHead: (code: number) => {
+					statusCode = code;
+				},
+				end: (chunk?: string) => {
+					rawBody = chunk ?? '';
+				},
+			} as unknown as ServerResponse;
+			await controller.recordBulkLogs(req, res);
+			return { statusCode, json: rawBody ? JSON.parse(rawBody) : null };
+		};
+
+		try {
+			assert.equal((await invoke('[]', 'wrong-token')).statusCode, 401);
+			assert.equal((await invoke('{"not":"array"}', 'secret-test-token')).statusCode, 400);
+			assert.equal((await invoke('{bad-json', 'secret-test-token')).statusCode, 400);
+
+			const ok = await invoke(JSON.stringify([makeEvent({ client_hash: 'http-1', event_type: 'imp' })]), 'secret-test-token');
+			assert.equal(ok.statusCode, 200);
+			assert.equal(ok.json?.data?.insertedRaw, 1);
+
+			const failingSink: LogFlushMongoSink = {
+				ensureIndexes: async () => {},
+				insertRawLogs: async () => {
+					throw new Error('Mongo unavailable');
+				},
+				upsertDailyAggregates: async () => {},
+			};
+			assert.equal((await invoke(JSON.stringify([makeEvent({ client_hash: 'http-2' })]), 'secret-test-token', failingSink)).statusCode, 503);
+		} finally {
+			config.logstash.enabled = prevEnabled;
+			config.internal.isVerify = prevVerify;
+			config.internal.internalToken = prevToken;
+		}
 	});
 });

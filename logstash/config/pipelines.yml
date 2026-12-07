@@ -1,0 +1,5 @@
+- pipeline.id: dooh-tracking
+  path.config: "/usr/share/logstash/config/master.conf"
+  pipeline.workers: 2
+  pipeline.batch.size: 500
+  pipeline.batch.delay: 200

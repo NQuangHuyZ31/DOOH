@@ -1,4 +1,5 @@
 services:
+    # ======== DATABASE =========
     mysql:
         image: mysql:8.0
         container_name: dooh-mysql
@@ -23,7 +24,7 @@ services:
             start_period: 25s
         networks:
             - dooh-net
-
+    # ======== CACHE & MESSAGE QUEUE =========
     redis:
         image: redis:7-alpine
         container_name: dooh-redis
@@ -42,7 +43,7 @@ services:
             retries: 5
         networks:
             - dooh-net
-
+    # ======== CMS =========
     cms:
         build:
             context: ./cms
@@ -75,7 +76,7 @@ services:
                 condition: service_healthy
         networks:
             - dooh-net
-
+    # ======== CMS NGINX =========
     nginx:
         build:
             context: ./cms
@@ -93,7 +94,7 @@ services:
                 condition: service_started
         networks:
             - dooh-net
-
+    # ======== CMS SCHEDULE =========
     cms-scheduler:
         build:
             context: ./cms
@@ -127,7 +128,7 @@ services:
                 condition: service_started
         networks:
             - dooh-net
-
+    # ======== API =========
     api:
         build:
             context: ./api
@@ -138,26 +139,43 @@ services:
         env_file:
             - ./api/.env
         environment:
-            REDIS_HOST: redis
-            REDIS_PORT: 6379
-            REDIS_PASSWORD: ""
             CMS_BASE_URL: http://nginx
         ports:
             - "${API_PORT:-3000}:3000"
         extra_hosts:
             - "host.docker.internal:host-gateway"
         depends_on:
-            redis:
-                condition: service_healthy
             nginx:
                 condition: service_started
         networks:
             - dooh-net
-
+    # ======== LOGSTASH =========
+    logstash:
+        image: docker.elastic.co/logstash/logstash:8.17.0
+        container_name: dooh-logstash
+        restart: unless-stopped
+        env_file:
+            - ./api/.env
+        environment:
+            LS_JAVA_OPTS: "-Xms512m -Xmx512m"
+            TRACKING_API_URL: http://api:3000
+        ports:
+            - "9600:9600"
+        volumes:
+            - ./logstash/config/logstash.yml:/usr/share/logstash/config/logstash.yml:ro
+            - ./logstash/config/pipelines.yml:/usr/share/logstash/config/pipelines.yml:ro
+            - ./logstash/config/master.conf:/usr/share/logstash/config/master.conf:ro
+            - ./logstash_data:/usr/share/logstash/data
+        depends_on:
+            api:
+                condition: service_started
+        networks:
+            - dooh-net
 volumes:
     mysql_data:
     redis_data:
     cms_storage:
+    logstash_data:
 
 networks:
     dooh-net:

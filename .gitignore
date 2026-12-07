@@ -1,0 +1,2 @@
+# Logstash local persistent queue & DLQ data
+logstash_data/

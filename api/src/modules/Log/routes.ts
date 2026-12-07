@@ -8,6 +8,7 @@ export const createLogRouter = (service: LogService = defaultLogService): Router
 
 	router.get('/imp/:hash', controller.recordImpression);
 	router.get('/complete/:hash', controller.recordComplete);
+	router.post('/internal/logs/bulk', controller.recordBulkLogs);
 
 	return router;
 };

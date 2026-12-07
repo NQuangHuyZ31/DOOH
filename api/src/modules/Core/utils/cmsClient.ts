@@ -19,19 +19,21 @@ export type CmsPostResult<T> = { ok: true; status: number; data: T } | { ok: fal
 export class CmsClient {
 	private baseUrl: string;
 	private internalPrefix: string;
+	private isVerifyInternalSecret: boolean;
 	private internalSecret: string;
 	private timeoutMs: number;
 	private inFlight = new Map<string, Promise<unknown>>();
 
 	constructor(options: CmsClientOptions = {}) {
 		this.baseUrl = (options.baseUrl ?? config.cms.baseUrl).replace(/\/+$/, '');
+		this.isVerifyInternalSecret = config.internal.isVerify;
 		this.internalPrefix = normalizePathPrefix(options.internalPrefix ?? config.cms.internalPrefix);
-		this.internalSecret = options.internalSecret ?? config.cms.internalSecret;
+		this.internalSecret = options.internalSecret ?? config.internal.internalToken;
 		this.timeoutMs = options.timeoutMs ?? config.cms.timeoutMs;
 	}
 
 	public isConfigured(): boolean {
-		return this.baseUrl.length > 0 && this.internalSecret.length > 0;
+		return this.baseUrl.length > 0;
 	}
 
 	public async getJson<T>(path: string, query: Record<string, string | number | undefined> = {}): Promise<T | null> {
@@ -63,7 +65,7 @@ export class CmsClient {
 				method: 'GET',
 				headers: {
 					Accept: 'application/json',
-					'X-INTERNAL-SECRET': this.internalSecret,
+					...(this.isVerifyInternalSecret ? { 'X-INTERNAL-SECRET': this.internalSecret } : {}),
 				},
 				signal: AbortSignal.timeout(this.timeoutMs),
 			});
@@ -90,7 +92,7 @@ export class CmsClient {
 				headers: {
 					Accept: 'application/json',
 					'Content-Type': 'application/json',
-					'X-INTERNAL-SECRET': this.internalSecret,
+					...(this.isVerifyInternalSecret ? { 'X-INTERNAL-SECRET': this.internalSecret } : {}),
 				},
 				body: JSON.stringify(payload),
 				signal: AbortSignal.timeout(this.timeoutMs),

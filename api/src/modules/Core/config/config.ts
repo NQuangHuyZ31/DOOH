@@ -34,7 +34,6 @@ export const config = {
 	cms: {
 		baseUrl: envStr('CMS_BASE_URL').replace(/\/+$/, ''),
 		internalPrefix: normalizePathPrefix(envStr('CMS_INTERNAL_PREFIX', '/admin/api/internal')),
-		internalSecret: envStr('CMS_INTERNAL_SECRET'),
 		timeoutMs: envNum('CMS_TIMEOUT_MS', 3000),
 	},
 	cache: {
@@ -50,6 +49,13 @@ export const config = {
 		flushIntervalMs: Math.max(1000, envNum('LOG_FLUSH_INTERVAL_MS', 5000)),
 		flushBatchSize: Math.min(2000, Math.max(10, envNum('LOG_FLUSH_BATCH_SIZE', 500))),
 	},
+	logstash: {
+		enabled: process.env.LOGSTASH_ENABLED !== 'false',
+	},
+	internal: {
+		isVerify: process.env.IS_VERIFY_INTERNAL_SECRET !== 'false',
+		internalToken: envStr('INTERNAL_SECRET'),
+	},
 	rateLimit: {
 		enabled: process.env.RATE_LIMIT_ENABLED !== 'false' && !isTest,
 		windowSeconds: Math.max(1, envNum('RATE_LIMIT_WINDOW_SECONDS', 60)),
@@ -57,7 +63,10 @@ export const config = {
 		screenMax: Math.max(1, envNum('RATE_LIMIT_SCREEN_MAX', 60)),
 		publicIpMax: Math.max(1, envNum('RATE_LIMIT_PUBLIC_IP_MAX', 300)),
 	},
-	allowedOrigins: envStr('ALLOWED_ORIGINS').split(',').map((o) => o.trim()).filter(Boolean),
+	allowedOrigins: envStr('ALLOWED_ORIGINS')
+		.split(',')
+		.map((o) => o.trim())
+		.filter(Boolean),
 };
 
 export type AppConfig = typeof config;
@@ -71,7 +80,7 @@ export const assertProductionConfig = (cfg: AppConfig = config): void => {
 		['REDIS_HOST', cfg.redis.host],
 		['MONGODB_URI', cfg.mongodb.uri],
 		['CMS_BASE_URL', cfg.cms.baseUrl],
-		['CMS_INTERNAL_SECRET', cfg.cms.internalSecret],
+		['INTERNAL_SECRET', cfg.internal.internalToken],
 	];
 	const missing = required.filter(([, val]) => !val).map(([name]) => name);
 	if (missing.length > 0) throw new Error(`Missing required production environment variables: ${missing.join(', ')}`);

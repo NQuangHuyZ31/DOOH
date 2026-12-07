@@ -75,6 +75,12 @@ const defaultMongoSink: LogFlushMongoSink = {
 	},
 };
 
+const isValidTrackingEvent = (item: unknown): item is RawTrackingLogEvent => {
+	if (!item || typeof item !== 'object') return false;
+	const ev = item as Partial<RawTrackingLogEvent>;
+	return Boolean(ev.client_hash && (ev.event_type === 'imp' || ev.event_type === 'complete') && ev.line_item_id && ev.venue_id);
+};
+
 export const aggregateTrackingEvents = (events: RawTrackingLogEvent[], timeZone: string = config.timezone): DailyAggregatedDelta[] => {
 	const buckets = new Map<string, DailyAggregatedDelta>();
 	for (const ev of events) {
@@ -156,11 +162,6 @@ export class LogFlushWorker {
 			return { popped: 0, insertedRaw: 0, skippedDuplicates: 0, aggregatedBuckets: 0 };
 		}
 
-		if (!this.indexesReady) {
-			await this.mongoSink.ensureIndexes();
-			this.indexesReady = true;
-		}
-
 		const parsed: RawTrackingLogEvent[] = [];
 		for (const raw of rawItems) {
 			try {
@@ -173,27 +174,30 @@ export class LogFlushWorker {
 			}
 		}
 
-		let insertedIndices = new Set<number>();
-		let deltas: DailyAggregatedDelta[] = [];
-
-		if (parsed.length > 0) {
-			insertedIndices = await this.mongoSink.insertRawLogs(parsed);
-			const newlyInserted = parsed.filter((_, idx) => insertedIndices.has(idx));
-			deltas = aggregateTrackingEvents(newlyInserted, this.timeZone);
-			if (deltas.length > 0) {
-				await this.mongoSink.upsertDailyAggregates(deltas);
-			}
-		}
-
+		const persisted = await this.persistEvents(parsed);
 		// Trim Redis queue ONLY after MongoDB writes succeed
 		await this.queueStore.trimBatch(this.queueKey, rawItems.length);
 
-		return {
-			popped: rawItems.length,
-			insertedRaw: insertedIndices.size,
-			skippedDuplicates: parsed.length - insertedIndices.size,
-			aggregatedBuckets: deltas.length,
-		};
+		return { popped: rawItems.length, ...persisted };
+	}
+
+	public async persistEvents(events: RawTrackingLogEvent[]): Promise<Omit<LogFlushResult, 'popped'>> {
+		const valid = events.filter(isValidTrackingEvent);
+
+		if (valid.length === 0) return { insertedRaw: 0, skippedDuplicates: 0, aggregatedBuckets: 0 };
+
+		if (!this.indexesReady) {
+			await this.mongoSink.ensureIndexes();
+			this.indexesReady = true;
+		}
+
+		const insertedIndices = await this.mongoSink.insertRawLogs(valid);
+		const newlyInserted = valid.filter((_, idx) => insertedIndices.has(idx));
+
+		const deltas = aggregateTrackingEvents(newlyInserted, this.timeZone);
+		if (deltas.length > 0) await this.mongoSink.upsertDailyAggregates(deltas);
+
+		return { insertedRaw: insertedIndices.size, skippedDuplicates: valid.length - insertedIndices.size, aggregatedBuckets: deltas.length };
 	}
 }
 

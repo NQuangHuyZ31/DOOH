@@ -27,6 +27,7 @@ export interface CmsStatusesMetadata {
 	common: MetadataOption[];
 	venue?: MetadataOption[];
 	creative?: MetadataOption[];
+	vendor?: MetadataOption[];
 	tags: Record<string, StatusTagMetaItem>;
 }
 
