@@ -4,17 +4,12 @@ import { extractClientIp, readJsonBody, sendError, sendNoContent, sendSuccess, v
 import { LogService, defaultLogService } from '../services/logService.js';
 import type { LogEventType } from '../types/log.types.js';
 import { config } from '@core/config/config.js';
-import { defaultLogFlushWorker } from '../workers/logFlushWorker.js';
+import { LogFlushWorker, defaultLogFlushWorker } from '../workers/logFlushWorker.js';
 
-const isVerifyInternal = () => {
-	return config.internal.isVerify;
-};
+const isVerifyInternal = () => config.internal.isVerify;
+const isActiveLogStash = () => config.logstash.enabled;
 
-const isActiveLogStash = () => {
-	return config.logstash.enabled;
-};
-
-export const createLogController = (service: LogService = defaultLogService) => {
+export const createLogController = (service: LogService = defaultLogService, worker: LogFlushWorker = defaultLogFlushWorker) => {
 	const handleBeacon =
 		(eventType: LogEventType) =>
 		async (req: IncomingMessage, res: ServerResponse, ctx: RouteContext): Promise<void> => {
@@ -30,20 +25,25 @@ export const createLogController = (service: LogService = defaultLogService) => 
 		};
 
 	const recordBulkLogs = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-		if (!isActiveLogStash()) return sendError(res, 500, 'Service is busy, please try again later');
+		if (!isActiveLogStash()) return sendError(res, 503, 'Logstash bulk ingestion is disabled');
 
 		if (isVerifyInternal() && !verifySecretKey(req.headers['x-internal-token'])) {
 			sendError(res, 401, 'Invalid internal token');
 			return;
 		}
 
-		const body = await readJsonBody(req);
+		let body: unknown;
+		try {
+			body = await readJsonBody(req);
+		} catch {
+			return sendError(res, 400, 'Invalid JSON body');
+		}
 		if (!Array.isArray(body) || body.length > 2000) return sendError(res, 400, 'Invalid body format');
 
 		try {
-			const result = await defaultLogFlushWorker.persistEvents(body);
+			const result = await worker.persistEvents(body);
 			return sendSuccess(res, { status: 'ok', ...result });
-		} catch (error) {
+		} catch {
 			return sendError(res, 503, 'Failed to process bulk logs');
 		}
 	};

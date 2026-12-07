@@ -17,7 +17,7 @@ const server = http.createServer(app);
 
 server.listen(config.port, () => {
 	console.log(`[DOOH Tracking API Core] Listening on port ${config.port} (${config.nodeEnv})`);
-	if (config.worker.enabled) {
+	if (config.worker.enabled && !config.logstash.enabled) {
 		defaultLogFlushWorker.start();
 	}
 });

@@ -131,7 +131,8 @@ export const createAuthGuard = (options: AuthGuardOptions = {}): MiddlewareHandl
 	return async (req: IncomingMessage, res: ServerResponse, ctx: RouteContext, next: () => Promise<void>) => {
 		const policy = resolvePolicy(ctx.pathname, rules, apiPrefix);
 		if (policy === 'public') {
-			if (ctx.pathname !== '/' && ctx.pathname !== '/health') {
+			const internalLogPrefix = `${normalizePathPrefix(apiPrefix)}/log/internal/`;
+			if (ctx.pathname !== '/' && ctx.pathname !== '/health' && !ctx.pathname.startsWith(internalLogPrefix)) {
 				const ip = extractClientIp(req) || 'unknown';
 				if (!(await applyRateLimit(res, rateLimiter, 'ip', ip))) return;
 			}
