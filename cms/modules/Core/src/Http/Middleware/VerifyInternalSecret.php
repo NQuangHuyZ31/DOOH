@@ -11,6 +11,11 @@ class VerifyInternalSecret
 {
 	public function handle(Request $request, Closure $next): Response
 	{
+		$isVerify = (bool) config('modules.is_verify_internal_secret', false);
+		if (!$isVerify) {
+			return $next($request);
+		}
+
 		$expected = (string) config('modules.internal_secret', '');
 		$provided = (string) $request->header('X-INTERNAL-SECRET', '');
 
