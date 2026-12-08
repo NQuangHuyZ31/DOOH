@@ -4,7 +4,7 @@ import type { MiddlewareHandler, RouteContext } from '@core/router/router.js';
 import { extractClientIp, sendError } from '@core/utils/httpUtil.js';
 import type { AuthContext, AuthPolicy, AuthRouteRule } from '../types/auth.types.js';
 import { AuthService, defaultAuthService } from '../services/authService.js';
-import { extractApiKey, extractScreenKey, extractSignatureHeaders } from '../utils/hmacUtil.js';
+import { extractApiKey, extractScreenKey } from '../utils/hmacUtil.js';
 import { defaultRateLimiter, RateLimiter } from '../utils/rateLimiter.js';
 
 export const buildDefaultAuthRules = (apiPrefix: string = config.apiPrefix): AuthRouteRule[] => {
@@ -13,8 +13,6 @@ export const buildDefaultAuthRules = (apiPrefix: string = config.apiPrefix): Aut
 		{ prefix: '/', exact: true, policy: 'public' },
 		{ prefix: '/health', exact: true, policy: 'public' },
 		{ prefix: `${base}/log/`, policy: 'public' },
-		{ prefix: `${base}/partner/`, policy: 'vendor' },
-		{ prefix: `${base}/player/`, policy: 'screen' },
 		{ prefix: `${base}/delivery/`, policy: 'screen_or_vendor' },
 		{ prefix: `${base}/venue/screens/batch`, exact: true, policy: 'vendor' },
 		{ prefix: `${base}/venue/screens`, exact: true, policy: 'vendor' },
@@ -75,27 +73,6 @@ export const requireScreenOrVendorAuth = (service: AuthService = defaultAuthServ
 			return;
 		}
 		ctx.auth = result.auth;
-		await next();
-	};
-};
-
-export const requireHmacSignature = (service: AuthService = defaultAuthService, secretResolver?: (ctx: RouteContext) => string | null): MiddlewareHandler => {
-	return async (req: IncomingMessage, res: ServerResponse, ctx: RouteContext, next: () => Promise<void>) => {
-		const { signature, timestamp } = extractSignatureHeaders(req);
-		const auth = ctx.auth as AuthContext | undefined;
-		const secret = secretResolver ? secretResolver(ctx) : auth?.type === 'screen' ? auth.screen.secret_key : null;
-
-		if (!secret) {
-			sendError(res, 401, 'Unauthorized: signing secret unavailable');
-			return;
-		}
-
-		const canonicalPayload = `${(req.method || 'GET').toUpperCase()}:${ctx.pathname}`;
-		const result = service.verifyRequestSignature(canonicalPayload, signature, timestamp, secret);
-		if (!result.ok) {
-			sendError(res, result.code, result.message);
-			return;
-		}
 		await next();
 	};
 };

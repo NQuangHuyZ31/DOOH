@@ -35,12 +35,6 @@ export const verifyScopedKey = (key: string, scope: string, identifier: string, 
 	return verifyKeyMatch(signature, expected);
 };
 
-export const verifyPayload = (data: string | Record<string, unknown>, signature: string, secretKey: string | Buffer, algo = 'sha256'): boolean => {
-	const payload = typeof data === 'string' ? data : JSON.stringify(data);
-	const expected = crypto.createHmac(algo, secretKey).update(payload, 'utf8').digest('hex');
-	return verifyKeyMatch(signature.toLowerCase(), expected);
-};
-
 export const extractHeader = (req: IncomingMessage, name: string): string | null => {
 	const val = req.headers[name.toLowerCase()];
 	if (typeof val === 'string' && val.trim().length > 0) return val.trim();
@@ -50,8 +44,3 @@ export const extractHeader = (req: IncomingMessage, name: string): string | null
 export const extractApiKey = (req: IncomingMessage): string | null => extractHeader(req, 'x-dooh-api-key');
 
 export const extractScreenKey = (req: IncomingMessage): string | null => extractHeader(req, 'x-dooh-screen-key');
-
-export const extractSignatureHeaders = (req: IncomingMessage): { signature: string | null; timestamp: string | null } => ({
-	signature: extractHeader(req, 'x-dooh-signature'),
-	timestamp: extractHeader(req, 'x-dooh-timestamp'),
-});
