@@ -6,6 +6,7 @@ import { RemoteSearchSelect } from '@core/components/RemoteSearchSelect';
 import { Table } from '@core/components/Table';
 import { defaultPagination } from '@core/configs/pagination';
 import { useCrudHandlers } from '@core/hooks/useCrudHandlers';
+import { usePermission } from '@core/hooks/usePermission';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { extractErrorMessage } from '@core/utils/error';
 import type { ScreenItem } from '@modules/Venue/resources/js/types/venue';
@@ -19,6 +20,8 @@ import type { CampaignItem, LineItem, DeliveryQueryParams } from '../types/deliv
 
 export const LineItemTab: React.FC = () => {
 	const dispatch = useAppDispatch();
+	const { hasPermission } = usePermission();
+	const [canCreate, canEdit, canDelete] = [hasPermission('delivery.create'), hasPermission('delivery.edit'), hasPermission('delivery.delete')];
 	const { lineItems, lineItemPagination, lineItemFilters, loading, submitting, selectedLineItem, lineItemModalOpen, playlistPreview, playlistModalOpen, playlistLoading } = useAppSelector((state) => state.delivery);
 	const [previewScreenId, setPreviewScreenId] = useState<number | undefined>();
 
@@ -74,22 +77,18 @@ export const LineItemTab: React.FC = () => {
 	const columns = useMemo(
 		() =>
 			getLineItemColumns({
+				canEdit,
+				canDelete,
 				onEdit: (item) => {
 					dispatch(setSelectedLineItem(item));
 					dispatch(setLineItemModalOpen(true));
 				},
 				onDelete: handleDelete,
 			}),
-		[dispatch, handleDelete],
+		[dispatch, handleDelete, canEdit, canDelete],
 	);
 
-	const mapPreviewScreen = useCallback(
-		(s: ScreenItem) => ({
-			label: `${s.name} (${s.resolution_width}×${s.resolution_height} - ${s.orientation.toUpperCase()})`,
-			value: s.id,
-		}),
-		[],
-	);
+	const mapPreviewScreen = useCallback((s: ScreenItem) => ({ label: `${s.name} (${s.resolution_width}×${s.resolution_height} - ${s.orientation.toUpperCase()})`, value: s.id }), []);
 
 	return (
 		<Space direction="vertical" size="middle" style={{ width: '100%', padding: '12px 0' }}>
@@ -99,16 +98,18 @@ export const LineItemTab: React.FC = () => {
 					<Button icon={<ReloadOutlined />} onClick={loadData}>
 						Refresh
 					</Button>
-					<Button
-						type="primary"
-						icon={<PlusOutlined />}
-						onClick={() => {
-							dispatch(setSelectedLineItem(null));
-							dispatch(setLineItemModalOpen(true));
-						}}
-					>
-						Create Line Item
-					</Button>
+					{canCreate && (
+						<Button
+							type="primary"
+							icon={<PlusOutlined />}
+							onClick={() => {
+								dispatch(setSelectedLineItem(null));
+								dispatch(setLineItemModalOpen(true));
+							}}
+						>
+							Create Line Item
+						</Button>
+					)}
 				</Space>
 			</div>
 			<div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>

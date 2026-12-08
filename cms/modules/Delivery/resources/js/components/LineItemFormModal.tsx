@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Form, message } from 'antd';
 import dayjs from 'dayjs';
 import { CustomModal } from '@core/components/CustomModal';
-import { useAppSelector } from '@core/store/hooks';
+import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { extractErrorMessage } from '@core/utils/error';
 import { calcOrientation } from '@core/utils/mediaExtractor';
-import { creativeApi } from '@modules/Creative/resources/js/Action/creativeApi';
 import { CreativeFormModal } from '@modules/Creative/resources/js/components/CreativeFormModal';
+import { createBatchCreatives, createCreative } from '@modules/Creative/resources/js/store/creativeThunk';
 import type { CreativeFormData, CreativeItem } from '@modules/Creative/resources/js/types/creative';
 import type { ScreenItem } from '@modules/Venue/resources/js/types/venue';
 import { CreativeLibraryModal } from './CreativeLibraryModal';
@@ -26,13 +26,14 @@ interface LineItemFormModalProps {
 
 export const LineItemFormModal: React.FC<LineItemFormModalProps> = ({ open, initialValues, loading, onCancel, onSubmit }) => {
 	const [form] = Form.useForm();
+	const dispatch = useAppDispatch();
 	const isEdit = Boolean(initialValues?.id);
 	const metadata = useAppSelector((state) => state.metadata.data);
+	const submittingCreative = useAppSelector((state) => state.creative.submitting);
 	const orientationOptions = metadata?.enums?.orientations || [];
 	const [attachedCreatives, setAttachedCreatives] = useState<LineItemCreativeItem[]>([]);
 	const [libraryOpen, setLibraryOpen] = useState(false);
 	const [uploadOpen, setUploadOpen] = useState(false);
-	const [submittingCreative, setSubmittingCreative] = useState(false);
 	const screenMapRef = useRef<Map<number, ScreenRefMeta>>(new Map());
 	const currentOrientation = Form.useWatch('orientation', form) || 'landscape';
 
@@ -83,9 +84,8 @@ export const LineItemFormModal: React.FC<LineItemFormModalProps> = ({ open, init
 
 	const handleCreativeModalSave = async (items: CreativeFormData[]) => {
 		try {
-			setSubmittingCreative(true);
-			const res = items.length === 1 ? await creativeApi.createCreative(items[0]) : await creativeApi.createBatch(items);
-			const createdItems: CreativeItem[] = Array.isArray(res.data?.data) ? res.data.data : res.data?.data ? [res.data.data] : [];
+			const result = items.length === 1 ? await dispatch(createCreative(items[0])).unwrap() : await dispatch(createBatchCreatives(items)).unwrap();
+			const createdItems: CreativeItem[] = Array.isArray(result) ? result : result ? [result] : [];
 			const matched = createdItems.filter((c) => currentOrientation === 'custom' || calcOrientation(c.width || 1920, c.height || 1080) === currentOrientation);
 			if (matched.length < createdItems.length) message.warning(`${createdItems.length - matched.length} creative(s) skipped due to orientation mismatch.`);
 			const newCr: LineItemCreativeItem[] = matched.map((c) => ({ id: c.id, name: c.name, code: c.code, type: c.type, status: c.status, media_url: c.media_url, width: c.width, height: c.height, duration_seconds: c.duration_seconds, weight: 1 }));
@@ -93,8 +93,6 @@ export const LineItemFormModal: React.FC<LineItemFormModalProps> = ({ open, init
 			setUploadOpen(false);
 		} catch (err: unknown) {
 			message.error(extractErrorMessage(err, 'Failed to save creatives.'));
-		} finally {
-			setSubmittingCreative(false);
 		}
 	};
 

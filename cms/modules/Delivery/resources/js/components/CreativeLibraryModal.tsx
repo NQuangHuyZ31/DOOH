@@ -1,13 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Modal, Input, Select, Space, Tag, Table, Button } from 'antd';
 import { SearchOutlined, CheckOutlined } from '@ant-design/icons';
-import { http } from '@core/Action/api';
 import { useDebounce } from '@core/hooks/useDebounce';
 import { useAppSelector } from '@core/store/hooks';
 import { calcOrientation } from '@core/utils/mediaExtractor';
-import type { PaginatedResponse } from '@core/types/api';
 import type { ColumnsType } from 'antd/es/table';
-import type { CreativeItem } from '@modules/Creative/resources/js/types/creative';
+import { creativeApi } from '@modules/Creative/resources/js/Action/creativeApi';
+import type { CreativeItem, CreativeQueryParams, CreativeType } from '@modules/Creative/resources/js/types/creative';
 import { ORIENT_COLORS, TYPE_COLORS } from '../configs/deliveryFilterConfigs';
 import type { LineItemCreativeItem } from '../types/delivery';
 
@@ -44,7 +43,7 @@ const COLUMNS: ColumnsType<CreativeItem> = [
 export const CreativeLibraryModal: React.FC<CreativeLibraryModalProps> = ({ open, alreadyAttachedIds = [], targetOrientation, onCancel, onConfirm }) => {
 	const creativeTypes = useAppSelector((s) => s.metadata.data?.enums?.creative_types || []);
 	const [list, setList] = useState<{ items: CreativeItem[]; loading: boolean; total: number }>({ items: [], loading: false, total: 0 });
-	const [query, setQuery] = useState<{ page: number; search: string; type?: string }>({ page: 1, search: '' });
+	const [query, setQuery] = useState<{ page: number; search: string; type?: CreativeType }>({ page: 1, search: '' });
 	const [selectedKeys, setSelectedKeys] = useState<React.Key[]>([]);
 	const selectedMapRef = useRef<Map<number, CreativeItem>>(new Map());
 	const debouncedSearch = useDebounce(query.search.trim(), 350);
@@ -64,12 +63,12 @@ export const CreativeLibraryModal: React.FC<CreativeLibraryModalProps> = ({ open
 		if (!open) return;
 		let cancelled = false;
 		setList((prev) => ({ ...prev, loading: true }));
-		const params: Record<string, unknown> = { status: 'approved', page: query.page, per_page: PAGE_SIZE };
+		const params: CreativeQueryParams & { orientation?: string } = { status: 'approved', page: query.page, per_page: PAGE_SIZE };
 		if (debouncedSearch) params.search = debouncedSearch;
 		if (query.type) params.type = query.type;
 		if (targetOrientation && targetOrientation !== 'custom') params.orientation = targetOrientation;
 
-		http.get<PaginatedResponse<CreativeItem>>('/creative', { params })
+		creativeApi.getCreatives(params)
 			.then((res) => {
 				if (cancelled) return;
 				const rows = res.data?.data || [];
@@ -113,7 +112,7 @@ export const CreativeLibraryModal: React.FC<CreativeLibraryModalProps> = ({ open
 						placeholder="Filter by Type"
 						allowClear
 						value={query.type}
-						onChange={(type) => setQuery((p) => ({ ...p, type }))}
+						onChange={(type) => setQuery((p) => ({ ...p, type: (type || undefined) as CreativeType | undefined }))}
 						style={{ width: 140 }}
 						options={[{ label: 'All Types', value: '' }, ...creativeTypes.map((t) => ({ label: t.label, value: t.value }))]}
 					/>
