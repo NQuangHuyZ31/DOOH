@@ -4,6 +4,7 @@ namespace Modules\Core\Traits;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 trait HasOwner
 {
@@ -55,6 +56,11 @@ trait HasOwner
         }
 
         if (method_exists($user, 'hasRole') && ($user->hasRole('super_admin') || $user->hasRole('admin'))) {
+            return $query;
+        }
+
+        $approvePermission = Str::singular($this->getTable()) . '.approve';
+        if (method_exists($user, 'hasPermission') && $user->hasPermission($approvePermission)) {
             return $query;
         }
 

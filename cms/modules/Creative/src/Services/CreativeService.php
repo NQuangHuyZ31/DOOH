@@ -70,9 +70,9 @@ class CreativeService
 		});
 	}
 
-	public function updateCreative(int|string $id, array $data, ?int $userId = null, bool $canReview = false): ?Creative
+	public function updateCreative(int|string $id, array $data, ?int $userId = null, bool $canReview = false, ?Creative $existing = null): ?Creative
 	{
-		$existing = $this->getCreativeById($id);
+		$existing ??= $this->getCreativeById($id);
 		if (!$existing) {
 			return null;
 		}
@@ -86,7 +86,7 @@ class CreativeService
 			CreativeChanged::dispatch([(int) $id]);
 		}
 
-		return $updated ? $this->getCreativeById($id) : null;
+		return $updated ? $existing->refresh()->load(['creator', 'approver']) : null;
 	}
 
 	public function deleteCreative(int|string $id): bool
@@ -131,9 +131,20 @@ class CreativeService
 
 	public function batchReview(array $ids, string $status, ?string $rejectionReason = null, ?int $approverId = null): int
 	{
-		$count = $this->creativeRepository->batchUpdateStatus($ids, $status, $rejectionReason, $approverId);
+		$eligibleIds = $this->creativeRepository->findByIds($ids)
+			->filter(fn (Creative $c) => $c->status !== 'approved')
+			->pluck('id')
+			->map(fn ($id) => (int) $id)
+			->values()
+			->all();
+
+		if (empty($eligibleIds)) {
+			return 0;
+		}
+
+		$count = $this->creativeRepository->batchUpdateStatus($eligibleIds, $status, $rejectionReason, $approverId);
 		if ($count > 0) {
-			CreativeChanged::dispatch(array_map('intval', $ids));
+			CreativeChanged::dispatch($eligibleIds);
 		}
 
 		return $count;

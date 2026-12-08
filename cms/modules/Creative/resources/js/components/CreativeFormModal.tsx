@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Button, message, Alert } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
-import { useAppSelector } from '@core/store/hooks';
-import { hasRole } from '@core/utils/permission';
+import { usePermission } from '@core/hooks/usePermission';
 import { extractMediaMetadata, calcOrientation, getDimsForOrientation } from '@core/utils/mediaExtractor';
 import { CreativeBatchRow } from './CreativeBatchRow';
 import type { CreativeItem, CreativeFormData, CreativeRowItem } from '../types/creative';
@@ -19,8 +18,8 @@ interface CreativeFormModalProps {
 const createDefaultRow = (id: string, orient?: string): CreativeRowItem => ({ id, name: '', type: 'video', status: 'pending_review', sourceType: 'file', media_url: '', ...getDimsForOrientation(orient), duration_seconds: 15 });
 
 export const CreativeFormModal: React.FC<CreativeFormModalProps> = ({ open, initialValues, submitting = false, targetOrientation, onCancel, onSave }) => {
-	const currentUser = useAppSelector((state) => state.auth.user);
-	const canReview = hasRole(currentUser, ['admin', 'operator', 'ads_ops']);
+	const { hasPermission } = usePermission();
+	const canReview = hasPermission('creative.approve');
 	const [rows, setRows] = useState<CreativeRowItem[]>([createDefaultRow('row-1', targetOrientation)]);
 
 	useEffect(() => {

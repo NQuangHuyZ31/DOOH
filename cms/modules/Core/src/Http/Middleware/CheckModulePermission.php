@@ -84,6 +84,15 @@ class CheckModulePermission
         if ($module === 'simulator' && $method !== 'GET' && $method !== 'HEAD') {
             return 'simulator.control';
         }
+        if ($module === 'creative') {
+            $path = '/' . ltrim($request->path(), '/');
+            if ($method !== 'GET' && $method !== 'HEAD' && preg_match('#/creative/(\d+/status|batch-status)(/|$)#i', $path)) {
+                return 'creative.approve';
+            }
+            if ($method === 'POST') {
+                return 'creative.upload';
+            }
+        }
         if ($module === 'user' && $method !== 'GET' && $method !== 'HEAD' && preg_match('#/user/(role|permission)(/|$)#i', '/' . ltrim($request->path(), '/'), $matches)) {
             return strtolower($matches[1]) === 'permission' ? 'user.permissions' : 'user.roles';
         }

@@ -28,7 +28,7 @@ export interface CreativeItem {
 	mime_type: string | null;
 	rejection_reason: string | null;
 	active_line_items_count?: number;
-	metadata: Record<string, any> | null;
+	metadata: Record<string, unknown> | null;
 	created_at?: string;
 	updated_at?: string;
 }
@@ -53,7 +53,7 @@ export interface CreativeFormData {
 	duration_seconds?: number | null;
 	file_size_bytes?: number;
 	mime_type?: string;
-	metadata?: Record<string, any>;
+	metadata?: Record<string, unknown>;
 }
 
 export interface CreativeRowItem {

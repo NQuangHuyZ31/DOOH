@@ -86,3 +86,15 @@ export const batchReviewCreatives = createAsyncThunk(
 		}
 	},
 );
+
+export const parseVastCreative = createAsyncThunk(
+	'creative/parseVast',
+	async (payload: { url?: string; xml?: string }, { rejectWithValue }) => {
+		try {
+			const res = await creativeApi.parseVast(payload);
+			return res.data?.data;
+		} catch (err: unknown) {
+			return rejectWithValue(extractErrorMessage(err, 'Failed to inspect VAST XML.'));
+		}
+	},
+);

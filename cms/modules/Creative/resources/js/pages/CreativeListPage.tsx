@@ -4,9 +4,9 @@ import { PlusOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import { ListLayout } from '@core/components/ListLayout';
 import { Table } from '@core/components/Table';
 import { useCrudHandlers } from '@core/hooks/useCrudHandlers';
+import { usePermission } from '@core/hooks/usePermission';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { UREKA_COLORS } from '@core/configs/theme';
-import { hasRole, isSuperAdmin } from '@core/utils/permission';
 import { fetchCreatives, createCreative, updateCreative, deleteCreative, reviewCreative, createBatchCreatives, batchReviewCreatives } from '../store/creativeThunk';
 import { setCreativeFilters, setCreativePagination } from '../store/creativeSlice';
 import { getCreativeColumns } from '../configs/creativeColumns';
@@ -20,9 +20,9 @@ type ActiveModal = { type: 'form'; item: CreativeItem | null } | { type: 'previe
 export const CreativeListPage: React.FC = () => {
 	const dispatch = useAppDispatch();
 	const { creatives, pagination, filters, loading, submitting } = useAppSelector((state) => state.creative);
-	const currentUser = useAppSelector((state) => state.auth.user);
 	const metadata = useAppSelector((state) => state.metadata.data);
-	const canReview = isSuperAdmin(currentUser) || hasRole(currentUser, ['admin', 'operator', 'ads_ops']);
+	const { hasPermission } = usePermission();
+	const [canUpload, canEdit, canDelete, canReview] = [hasPermission('creative.upload'), hasPermission('creative.edit'), hasPermission('creative.delete'), hasPermission('creative.approve')];
 	const [modal, setModal] = useState<ActiveModal>(null);
 	const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
 
@@ -71,11 +71,13 @@ export const CreativeListPage: React.FC = () => {
 		() =>
 			getCreativeColumns({
 				typeOptions: metadata?.enums?.creative_types || [],
+				canEdit,
+				canDelete,
 				onPreview: (item) => setModal({ type: 'preview', item }),
 				onEdit: (item) => setModal({ type: 'form', item }),
 				onDelete: handleDelete,
 			}),
-		[metadata, handleDelete],
+		[metadata, canEdit, canDelete, handleDelete],
 	);
 
 	const filterConfigs = useMemo(() => getCreativeFilterConfigs(metadata?.enums?.creative_types || [], metadata?.statuses?.creative || []), [metadata]);
@@ -103,9 +105,11 @@ export const CreativeListPage: React.FC = () => {
 							{`Approve (${selectedRowKeys.length})`}
 						</Button>
 					)}
-					<Button type="primary" icon={<PlusOutlined />} onClick={() => setModal({ type: 'form', item: null })}>
-						Upload Creatives
-					</Button>
+					{canUpload && (
+						<Button type="primary" icon={<PlusOutlined />} onClick={() => setModal({ type: 'form', item: null })}>
+							Upload Creatives
+						</Button>
+					)}
 				</Space>
 			}
 		>

@@ -8,6 +8,7 @@ use Modules\Core\Http\Controllers\BaseController;
 use Modules\Core\Support\UserPermissionHelper;
 use Modules\Creative\Http\Requests\BatchCreateCreativeRequest;
 use Modules\Creative\Http\Requests\CreateCreativeRequest;
+use Modules\Creative\Http\Requests\ReviewCreativeRequest;
 use Modules\Creative\Http\Requests\UpdateCreativeRequest;
 use Modules\Creative\Resources\CreativeResource;
 use Modules\Creative\Services\CreativeService;
@@ -25,10 +26,7 @@ class CreativeController extends BaseController
 
 		$creatives = $this->creativeService->listCreatives($filters, $perPage);
 
-		return $this->respondPaginated(
-			CreativeResource::collection($creatives),
-			'Creatives retrieved successfully.'
-		);
+		return $this->respondPaginated(CreativeResource::collection($creatives), 'Creatives retrieved successfully.');
 	}
 
 	public function show(int|string $id): JsonResponse
@@ -60,7 +58,7 @@ class CreativeController extends BaseController
 	public function update(int|string $id, UpdateCreativeRequest $request): JsonResponse
 	{
 		[$user, $userId, $canReview] = $this->getAuthReviewContext($request);
-		$creative = $this->creativeService->updateCreative((int) $id, $request->validated(), $userId, $canReview);
+		$creative = $this->creativeService->updateCreative((int) $id, $request->validated(), $userId, $canReview, $request->resolvedCreative());
 		if (!$creative) {
 			return $this->respondNotFound('Creative not found.');
 		}
@@ -83,20 +81,14 @@ class CreativeController extends BaseController
 		return $this->respondSuccess(['deleted' => true], 'Creative deleted successfully.');
 	}
 
-	public function status(Request $request, int|string|null $id = null): JsonResponse
+	public function status(ReviewCreativeRequest $request, int|string|null $id = null): JsonResponse
 	{
 		[$user, $userId, $canReview] = $this->getAuthReviewContext($request);
 		if (!$canReview) {
 			return $this->respondForbidden('You are not authorized to review creatives.');
 		}
 
-		$validated = $request->validate([
-			'ids' => ['nullable', 'array'],
-			'ids.*' => ['integer'],
-			'status' => ['required', 'in:approved,rejected,pending_review,draft'],
-			'rejection_reason' => ['nullable', 'string', 'max:500'],
-		]);
-
+		$validated = $request->validated();
 		$ids = $id ? [(int) $id] : ($validated['ids'] ?? []);
 		if (empty($ids)) {
 			return $this->respondError('No creatives selected for review.', 422);
@@ -105,22 +97,19 @@ class CreativeController extends BaseController
 		try {
 			if ($id) {
 				$creative = $this->creativeService->reviewCreative((int) $id, $validated['status'], $validated['rejection_reason'] ?? null, $userId);
-				if (!$creative) {
-					return $this->respondNotFound('Creative not found.');
-				}
-
-				return $this->respondSuccess(new CreativeResource($creative), "Creative status updated to {$validated['status']}.");
+				return $creative
+					? $this->respondSuccess(new CreativeResource($creative), "Creative status updated to {$validated['status']}.")
+					: $this->respondNotFound('Creative not found.');
 			}
 
 			$count = $this->creativeService->batchReview($ids, $validated['status'], $validated['rejection_reason'] ?? null, $userId);
-
 			return $this->respondSuccess(['updated_count' => $count], "Successfully updated status for {$count} creative(s).");
 		} catch (\DomainException $e) {
 			return $this->respondError($e->getMessage(), 422);
 		}
 	}
 
-	public function batchStatus(Request $request): JsonResponse
+	public function batchStatus(ReviewCreativeRequest $request): JsonResponse
 	{
 		return $this->status($request);
 	}

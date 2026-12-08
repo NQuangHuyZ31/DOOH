@@ -8,6 +8,8 @@ import type { CreativeItem, CreativeType, CreativeStatus } from '../types/creati
 
 interface CreativeColumnsProps {
 	typeOptions?: MetadataOption[];
+	canEdit?: boolean;
+	canDelete?: boolean;
 	onPreview: (creative: CreativeItem) => void;
 	onEdit: (creative: CreativeItem) => void;
 	onDelete: (id: number) => void;
@@ -20,7 +22,7 @@ const typeIconMap: Record<CreativeType, React.ReactNode> = {
 	vast: <LinkOutlined />,
 };
 
-export const getCreativeColumns = ({ typeOptions = [], onPreview, onEdit, onDelete }: CreativeColumnsProps): ColumnsType<CreativeItem> => [
+export const getCreativeColumns = ({ typeOptions = [], canEdit = true, canDelete = true, onPreview, onEdit, onDelete }: CreativeColumnsProps): ColumnsType<CreativeItem> => [
 	{
 		title: 'Asset',
 		key: 'asset',
@@ -110,22 +112,25 @@ export const getCreativeColumns = ({ typeOptions = [], onPreview, onEdit, onDele
 					<Tooltip title="Preview & Review">
 						<Button type="text" icon={<EyeOutlined />} onClick={() => onPreview(record)} />
 					</Tooltip>
-					<Tooltip title="Edit Asset">
-						<Button type="text" icon={<EditOutlined />} onClick={() => onEdit(record)} />
-					</Tooltip>
-					{activeCount > 0 ? (
-						<Tooltip title={`Cannot delete: used by ${activeCount} active line item(s). Pause or detach it first.`}>
-							<span>
-								<Button type="text" danger disabled icon={<DeleteOutlined />} />
-							</span>
+					{canEdit && (
+						<Tooltip title="Edit Asset">
+							<Button type="text" icon={<EditOutlined />} onClick={() => onEdit(record)} />
 						</Tooltip>
-					) : (
-						<Popconfirm title="Delete Asset" description={`Delete creative asset [${record.code}]?`} onConfirm={() => onDelete(record.id)} okText="Yes" cancelText="No">
-							<Tooltip title="Delete Asset">
-								<Button type="text" danger icon={<DeleteOutlined />} />
-							</Tooltip>
-						</Popconfirm>
 					)}
+					{canDelete &&
+						(activeCount > 0 ? (
+							<Tooltip title={`Cannot delete: used by ${activeCount} active line item(s). Pause or detach it first.`}>
+								<span>
+									<Button type="text" danger disabled icon={<DeleteOutlined />} />
+								</span>
+							</Tooltip>
+						) : (
+							<Popconfirm title="Delete Asset" description={`Delete creative asset [${record.code}]?`} onConfirm={() => onDelete(record.id)} okText="Yes" cancelText="No">
+								<Tooltip title="Delete Asset">
+									<Button type="text" danger icon={<DeleteOutlined />} />
+								</Tooltip>
+							</Popconfirm>
+						))}
 				</Space>
 			);
 		},
