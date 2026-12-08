@@ -18,6 +18,7 @@ export const uploadApi = {
 
 		return http.post<ApiResponse<UploadResponseData>>('/core/upload', formData, {
 			headers: { 'Content-Type': 'multipart/form-data' },
+			timeout: 120000,
 			onUploadProgress: (progressEvent) => {
 				if (onProgress && progressEvent.total) {
 					const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);

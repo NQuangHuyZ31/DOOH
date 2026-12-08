@@ -21,9 +21,4 @@ class UploadController extends BaseController
 
 		return $this->respondSuccess($result, 'File uploaded successfully.');
 	}
-
-	public function upload(UploadFileRequest $request): JsonResponse
-	{
-		return $this->store($request);
-	}
 }

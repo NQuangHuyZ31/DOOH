@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Upload, Button, message, Space, Progress, Typography } from 'antd';
 import { UploadOutlined, LoadingOutlined, CheckCircleOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
+import { UREKA_COLORS } from '../configs/theme';
+import { extractErrorMessage } from '../utils/error';
 import { uploadApi, type UploadResponseData } from '../Action/uploadApi';
 
 const { Text } = Typography;
@@ -70,7 +72,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({ folder = 'general', acce
 				onChange?.(data.url, data, file);
 			}
 		} catch (err: unknown) {
-			const msg = `Failed to upload ${file.name}`;
+			const msg = extractErrorMessage(err, `Failed to upload ${file.name}`);
 			setLocalError(msg);
 			message.error(msg);
 			onError?.(msg);
@@ -85,10 +87,10 @@ export const FileUpload: React.FC<FileUploadProps> = ({ folder = 'general', acce
 		<Space direction="vertical" style={{ width: '100%' }} size={2}>
 			<Upload beforeUpload={handleBeforeUpload} showUploadList={false} accept={accept} disabled={disabled || uploading}>
 				<Button
-					icon={uploading ? <LoadingOutlined /> : isError ? <ExclamationCircleOutlined style={{ color: '#ff4d4f' }} /> : value ? <CheckCircleOutlined style={{ color: '#52c41a' }} /> : <UploadOutlined />}
+					icon={uploading ? <LoadingOutlined /> : isError ? <ExclamationCircleOutlined style={{ color: UREKA_COLORS.error }} /> : value ? <CheckCircleOutlined style={{ color: UREKA_COLORS.success }} /> : <UploadOutlined />}
 					loading={uploading}
 					disabled={disabled}
-					style={{ width: '100%', textOverflow: 'ellipsis', overflow: 'hidden', borderColor: isError ? '#ff4d4f' : undefined, color: isError ? '#ff4d4f' : undefined }}
+					style={{ width: '100%', textOverflow: 'ellipsis', overflow: 'hidden', borderColor: isError ? UREKA_COLORS.error : undefined, color: isError ? UREKA_COLORS.error : undefined }}
 				>
 					{uploading ? `Uploading (${progress}%)` : fileName || (value ? 'File Ready' : buttonText)}
 				</Button>
