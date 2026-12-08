@@ -4,17 +4,19 @@ import { Avatar, Button, Popconfirm, Space, Tag, Tooltip, Typography } from 'ant
 import { DeleteOutlined, EditOutlined, KeyOutlined, UserOutlined } from '@ant-design/icons';
 import { UREKA_COLORS } from '@core/configs/theme';
 import type { UserItem } from '../types/user';
+import { ROLE_COLORS } from '../utils/userHelpers';
 
 const { Text } = Typography;
 
-const ROLE_COLORS: Record<string, string> = {
-	super_admin: 'red',
-	admin: 'blue',
-	operator: 'green',
-	viewer: 'orange',
-};
-
-export const getUserColumns = (currentUser: { id: number } | null | undefined, onEdit: (user: UserItem) => void, onDelete: (id: number) => void, onResetPassword: (id: number) => void): ColumnsType<UserItem> => [
+export const getUserColumns = (
+	currentUser: { id: number } | null | undefined,
+	onEdit: (user: UserItem) => void,
+	onDelete: (id: number) => void,
+	onResetPassword: (id: number) => void,
+	access: { isSuperAdmin?: boolean; canEdit?: boolean; canDelete?: boolean } = {},
+): ColumnsType<UserItem> => {
+	const { isSuperAdmin = false, canEdit = true, canDelete = true } = access;
+	const columns: ColumnsType<UserItem> = [
 	{
 		title: 'User',
 		dataIndex: 'name',
@@ -54,52 +56,72 @@ export const getUserColumns = (currentUser: { id: number } | null | undefined, o
 		key: 'created_at',
 		render: (date?: string) => (date ? new Date(date).toLocaleDateString() : '-'),
 	},
-	{
-		title: 'Actions',
-		key: 'actions',
-		width: 170,
-		align: 'center',
-		render: (_: unknown, record: UserItem) => {
-			const isCurrentUser = Boolean(currentUser?.id && record.id === currentUser.id);
-			const roleName = typeof record.role === 'object' && record.role !== null ? record.role.name : typeof record.role === 'string' ? record.role : '';
-			const isAdminOrSuperAdmin = roleName === 'admin' || roleName === 'super_admin' || Boolean(record.roles?.some((r) => r === 'admin' || r === 'super_admin'));
-			const isResetDisabled = isCurrentUser || isAdminOrSuperAdmin;
-			const resetTooltip = isCurrentUser ? 'You cannot reset password for your own account' : isAdminOrSuperAdmin ? 'Cannot reset password for Admin or Super Admin accounts' : 'Send password reset email';
-
-			return (
-				<Space size="small">
-					<Tooltip title={resetTooltip}>
-						<span>
-							<Popconfirm
-								title="Reset Password"
-								description={`Send a password reset email to ${record.name}?`}
-								onConfirm={() => onResetPassword(record.id)}
-								okText="Send Email"
-								cancelText="Cancel"
-								disabled={isResetDisabled}
-							>
-								<Button type="text" icon={<KeyOutlined style={{ color: isResetDisabled ? undefined : '#1890ff' }} />} size="small" disabled={isResetDisabled} />
-							</Popconfirm>
-						</span>
-					</Tooltip>
-					<Button type="text" icon={<EditOutlined />} size="small" onClick={() => onEdit(record)} />
-					<Tooltip title={isCurrentUser ? 'You cannot delete your own account' : undefined}>
-						<span>
-							<Popconfirm
-								title="Delete user"
-								description={`Are you sure you want to delete ${record.name}?`}
-								onConfirm={() => onDelete(record.id)}
-								okText="Yes"
-								cancelText="No"
-								okButtonProps={{ danger: true }}
-								disabled={isCurrentUser}
-							>
-								<Button type="text" danger icon={<DeleteOutlined />} size="small" disabled={isCurrentUser} />
-							</Popconfirm>
-						</span>
-					</Tooltip>
-				</Space>
-			);
-		},
-	},
 ];
+
+	if (canEdit || canDelete) {
+		columns.push({
+			title: 'Actions',
+			key: 'actions',
+			width: 170,
+			align: 'center',
+			render: (_: unknown, record: UserItem) => {
+				const isCurrentUser = Boolean(currentUser?.id && record.id === currentUser.id);
+				const roleName = typeof record.role === 'object' && record.role !== null ? record.role.name : typeof record.role === 'string' ? record.role : '';
+				const isTargetSuperAdmin = roleName === 'super_admin' || Boolean(record.roles?.includes('super_admin'));
+				const isAdminOrSuperAdmin = roleName === 'admin' || isTargetSuperAdmin || Boolean(record.roles?.includes('admin'));
+				const isProtectedForActor = !isSuperAdmin && isTargetSuperAdmin;
+				const isResetDisabled = isCurrentUser || isAdminOrSuperAdmin;
+				const resetTooltip = isCurrentUser ? 'You cannot reset password for your own account' : isAdminOrSuperAdmin ? 'Cannot reset password for Admin or Super Admin accounts' : 'Send password reset email';
+				const deleteDisabled = isCurrentUser || isProtectedForActor;
+				const deleteTooltip = isCurrentUser ? 'You cannot delete your own account' : isProtectedForActor ? 'Only Super Admin can delete a Super Admin' : undefined;
+
+				return (
+					<Space size="small">
+						{canEdit && (
+							<>
+								<Tooltip title={resetTooltip}>
+									<span>
+										<Popconfirm
+											title="Reset Password"
+											description={`Send a password reset email to ${record.name}?`}
+											onConfirm={() => onResetPassword(record.id)}
+											okText="Send Email"
+											cancelText="Cancel"
+											disabled={isResetDisabled}
+										>
+											<Button type="text" icon={<KeyOutlined style={{ color: isResetDisabled ? undefined : UREKA_COLORS.info }} />} size="small" disabled={isResetDisabled} />
+										</Popconfirm>
+									</span>
+								</Tooltip>
+								<Tooltip title={isProtectedForActor ? 'Only Super Admin can edit a Super Admin' : undefined}>
+									<span>
+										<Button type="text" icon={<EditOutlined />} size="small" disabled={isProtectedForActor} onClick={() => onEdit(record)} />
+									</span>
+								</Tooltip>
+							</>
+						)}
+						{canDelete && (
+							<Tooltip title={deleteTooltip}>
+								<span>
+									<Popconfirm
+										title="Delete user"
+										description={`Are you sure you want to delete ${record.name}?`}
+										onConfirm={() => onDelete(record.id)}
+										okText="Yes"
+										cancelText="No"
+										okButtonProps={{ danger: true }}
+										disabled={deleteDisabled}
+									>
+										<Button type="text" danger icon={<DeleteOutlined />} size="small" disabled={deleteDisabled} />
+									</Popconfirm>
+								</span>
+							</Tooltip>
+						)}
+					</Space>
+				);
+			},
+		});
+	}
+
+	return columns;
+};

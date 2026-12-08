@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { Form, Input, Modal, Select } from 'antd';
 import { KeyOutlined } from '@ant-design/icons';
+import { UREKA_COLORS } from '@core/configs/theme';
 import { useAppSelector } from '@core/store/hooks';
 import type { PermissionFormData, PermissionItem } from '../types/permission';
 
@@ -88,7 +89,7 @@ export const PermissionFormModal: React.FC<PermissionFormModalProps> = ({ open, 
 						{ pattern: /^[a-z0-9_-]+\.[a-z0-9_-]+$/, message: 'Must match module.action format' },
 					]}
 				>
-					<Input placeholder="Auto-generated e.g. venue.export" disabled prefix={<KeyOutlined style={{ color: '#1890ff' }} />} style={{ backgroundColor: '#f9f9f9', color: '#1890ff', fontWeight: 600 }} />
+					<Input placeholder="Auto-generated e.g. venue.export" disabled prefix={<KeyOutlined style={{ color: UREKA_COLORS.info }} />} style={{ backgroundColor: '#f9f9f9', color: UREKA_COLORS.info, fontWeight: 600 }} />
 				</Form.Item>
 
 				<Form.Item

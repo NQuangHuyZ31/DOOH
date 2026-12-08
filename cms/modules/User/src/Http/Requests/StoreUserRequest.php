@@ -17,7 +17,7 @@ class StoreUserRequest extends FormRequest
 		return [
 			'name' => ['required', 'string', 'max:255'],
 			'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-			'password' => ['required', 'string', 'min:6'],
+			'password' => ['required', 'string', 'min:8'],
 			'permission_type' => ['required', 'string', 'in:role,direct'],
 			'role_id' => ['nullable', 'required_if:permission_type,role', 'integer', 'exists:roles,id'],
 			'vendor_id' => ['nullable', 'integer', Rule::exists('vendors', 'id')->whereNull('deleted_at')->whereNull('user_id')],

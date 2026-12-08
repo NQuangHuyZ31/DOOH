@@ -1,12 +1,10 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { defaultPagination } from '@core/configs/pagination';
-import type { PermissionItem, RoleItem, UserFilterParams, UserItem } from '../types/user';
-import { createUser, deleteUser, fetchPermissions, fetchRoles, fetchUsers, updateUser } from './userThunk';
+import type { UserFilterParams, UserItem } from '../types/user';
+import { createUser, deleteUser, fetchUsers, updateUser } from './userThunk';
 
 export interface UserState {
 	users: UserItem[];
-	roles: RoleItem[];
-	permissions: PermissionItem[];
 	loading: boolean;
 	submitting: boolean;
 	error: string | null;
@@ -22,8 +20,6 @@ export interface UserState {
 
 const initialState: UserState = {
 	users: [],
-	roles: [],
-	permissions: [],
 	loading: false,
 	submitting: false,
 	error: null,
@@ -82,12 +78,6 @@ export const userSlice = createSlice({
 				state.users = [];
 				state.error = action.payload || null;
 			})
-			.addCase(fetchRoles.fulfilled, (state, action) => {
-				state.roles = action.payload;
-			})
-			.addCase(fetchPermissions.fulfilled, (state, action) => {
-				state.permissions = action.payload;
-			})
 			.addCase(createUser.pending, (state) => {
 				state.submitting = true;
 				state.error = null;
@@ -121,12 +111,6 @@ export const userSlice = createSlice({
 	},
 });
 
-export const {
-	setUserFilters,
-	setUserPagination,
-	openCreateUserModal,
-	openEditUserModal,
-	closeUserModal,
-} = userSlice.actions;
+export const { setUserFilters, setUserPagination, openCreateUserModal, openEditUserModal, closeUserModal } = userSlice.actions;
 
 export default userSlice.reducer;

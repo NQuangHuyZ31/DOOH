@@ -1,11 +1,11 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { defaultPagination } from '@core/configs/pagination';
-import type { PermissionItem, RoleFilterParams, RoleItem } from '../types/role';
-import { createRole, deleteRole, fetchRolePermissions, fetchRolesPaginated, updateRole } from './roleThunk';
+import type { RoleFilterParams, RoleItem } from '../types/role';
+import { createRole, deleteRole, fetchAllRoles, fetchRolesPaginated, updateRole } from './roleThunk';
 
 export interface RoleState {
 	roles: RoleItem[];
-	permissions: PermissionItem[];
+	allRoles: RoleItem[];
 	loading: boolean;
 	submitting: boolean;
 	error: string | null;
@@ -21,7 +21,7 @@ export interface RoleState {
 
 const initialState: RoleState = {
 	roles: [],
-	permissions: [],
+	allRoles: [],
 	loading: false,
 	submitting: false,
 	error: null,
@@ -80,8 +80,8 @@ export const roleSlice = createSlice({
 				state.roles = [];
 				state.error = action.payload || null;
 			})
-			.addCase(fetchRolePermissions.fulfilled, (state, action) => {
-				state.permissions = action.payload;
+			.addCase(fetchAllRoles.fulfilled, (state, action) => {
+				state.allRoles = action.payload;
 			})
 			.addCase(createRole.pending, (state) => {
 				state.submitting = true;
@@ -123,12 +123,6 @@ export const roleSlice = createSlice({
 	},
 });
 
-export const {
-	setRoleFilters,
-	setRolePagination,
-	openCreateRoleModal,
-	openEditRoleModal,
-	closeRoleModal,
-} = roleSlice.actions;
+export const { setRoleFilters, setRolePagination, openCreateRoleModal, openEditRoleModal, closeRoleModal } = roleSlice.actions;
 
 export default roleSlice.reducer;

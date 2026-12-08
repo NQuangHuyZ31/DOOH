@@ -91,11 +91,15 @@ class User extends Authenticatable
         }
 
         if ($this->isDirectMode()) {
-            return $this->directPermissions()->where('name', $permission)->exists();
+            return $this->relationLoaded('directPermissions')
+                ? $this->directPermissions->contains('name', $permission)
+                : $this->directPermissions()->where('name', $permission)->exists();
         }
 
         if ($this->isRoleMode() && $this->role) {
-            return $this->role->permissions()->where('name', $permission)->exists();
+            return $this->role->relationLoaded('permissions')
+                ? $this->role->permissions->contains('name', $permission)
+                : $this->role->permissions()->where('name', $permission)->exists();
         }
 
         return false;
@@ -122,6 +126,6 @@ class User extends Authenticatable
             return $this->role->permissions->pluck('name')->values()->all();
         }
 
-        return $this->hasRole('super_admin') ? ['*'] : [];
+        return [];
     }
 }

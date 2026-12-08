@@ -1,20 +1,15 @@
 import React from 'react';
 import type { ColumnsType } from 'antd/es/table';
 import { Badge, Button, Popconfirm, Popover, Space, Tag, Tooltip, Typography } from 'antd';
-import { DeleteOutlined, EditOutlined, KeyOutlined, UserOutlined } from '@ant-design/icons';
+import { DeleteOutlined, EditOutlined, KeyOutlined } from '@ant-design/icons';
 import { UREKA_COLORS } from '@core/configs/theme';
 import type { RoleItem } from '../types/role';
+import { ROLE_COLORS } from '../utils/userHelpers';
 
 const { Text } = Typography;
 
-const ROLE_COLORS: Record<string, string> = {
-	super_admin: 'red',
-	admin: 'blue',
-	operator: 'green',
-	viewer: 'orange',
-};
-
-export const getRoleColumns = (onEdit: (role: RoleItem) => void, onDelete: (id: number) => void): ColumnsType<RoleItem> => [
+export const getRoleColumns = (onEdit: (role: RoleItem) => void, onDelete: (id: number) => void, canManage = true): ColumnsType<RoleItem> => {
+	const columns: ColumnsType<RoleItem> = [
 	{
 		title: 'Role Name',
 		key: 'name',
@@ -77,34 +72,40 @@ export const getRoleColumns = (onEdit: (role: RoleItem) => void, onDelete: (id: 
 			);
 		},
 	},
-	{
-		title: 'Actions',
-		key: 'actions',
-		width: 120,
-		align: 'center',
-		render: (_: unknown, record: RoleItem) => {
-			const isSuperAdmin = record.name === 'super_admin';
+	];
 
-			return (
-				<Space size="small">
-					<Button type="text" icon={<EditOutlined />} size="small" onClick={() => onEdit(record)} />
-					<Tooltip title={isSuperAdmin ? 'Super Admin cannot be deleted' : undefined}>
-						<span>
-							<Popconfirm
-								title="Delete role"
-								description={`Are you sure you want to delete role "${record.display_name}"?`}
-								onConfirm={() => onDelete(record.id)}
-								okText="Yes"
-								cancelText="No"
-								okButtonProps={{ danger: true }}
-								disabled={isSuperAdmin}
-							>
-								<Button type="text" danger icon={<DeleteOutlined />} size="small" disabled={isSuperAdmin} />
-							</Popconfirm>
-						</span>
-					</Tooltip>
-				</Space>
-			);
-		},
-	},
-];
+	if (canManage) {
+		columns.push({
+			title: 'Actions',
+			key: 'actions',
+			width: 120,
+			align: 'center',
+			render: (_: unknown, record: RoleItem) => {
+				const isSuperAdmin = record.name === 'super_admin';
+
+				return (
+					<Space size="small">
+						<Button type="text" icon={<EditOutlined />} size="small" onClick={() => onEdit(record)} />
+						<Tooltip title={isSuperAdmin ? 'Super Admin cannot be deleted' : undefined}>
+							<span>
+								<Popconfirm
+									title="Delete role"
+									description={`Are you sure you want to delete role "${record.display_name}"?`}
+									onConfirm={() => onDelete(record.id)}
+									okText="Yes"
+									cancelText="No"
+									okButtonProps={{ danger: true }}
+									disabled={isSuperAdmin}
+								>
+									<Button type="text" danger icon={<DeleteOutlined />} size="small" disabled={isSuperAdmin} />
+								</Popconfirm>
+							</span>
+						</Tooltip>
+					</Space>
+				);
+			},
+		});
+	}
+
+	return columns;
+};

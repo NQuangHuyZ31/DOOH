@@ -7,6 +7,9 @@ import type { UserItem } from '../types/user';
 export interface UserTableProps {
 	users: UserItem[];
 	currentUser?: { id: number } | null;
+	isSuperAdmin?: boolean;
+	canEdit?: boolean;
+	canDelete?: boolean;
 	loading: boolean;
 	pagination: {
 		current: number;
@@ -19,8 +22,8 @@ export interface UserTableProps {
 	onResetPassword: (id: number) => void;
 }
 
-export const UserTable: React.FC<UserTableProps> = ({ users, currentUser, loading, pagination, onTableChange, onEdit, onDelete, onResetPassword }) => {
-	const columns = useMemo(() => getUserColumns(currentUser, onEdit, onDelete, onResetPassword), [currentUser, onEdit, onDelete, onResetPassword]);
+export const UserTable: React.FC<UserTableProps> = ({ users, currentUser, isSuperAdmin = false, canEdit = true, canDelete = true, loading, pagination, onTableChange, onEdit, onDelete, onResetPassword }) => {
+	const columns = useMemo(() => getUserColumns(currentUser, onEdit, onDelete, onResetPassword, { isSuperAdmin, canEdit, canDelete }), [currentUser, onEdit, onDelete, onResetPassword, isSuperAdmin, canEdit, canDelete]);
 
 	return (
 		<Table<UserItem>

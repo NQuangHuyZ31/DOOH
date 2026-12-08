@@ -2,36 +2,25 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Form, Input, Modal, Radio, Select } from 'antd';
 import { UserVendorField } from './UserVendorField';
 import type { PermissionItem, RoleItem, UserFormData, UserItem } from '../types/user';
+import { groupPermissionsByModule } from '../utils/userHelpers';
 
 export interface UserFormModalProps {
 	open: boolean;
 	editingUser: UserItem | null;
 	roles: RoleItem[];
 	permissions: PermissionItem[];
+	isSuperAdmin?: boolean;
 	submitting: boolean;
 	onCancel: () => void;
 	onSubmit: (values: UserFormData) => Promise<void>;
 }
 
-export const UserFormModal: React.FC<UserFormModalProps> = ({ open, editingUser, roles, permissions, submitting, onCancel, onSubmit }) => {
+export const UserFormModal: React.FC<UserFormModalProps> = ({ open, editingUser, roles, permissions, isSuperAdmin = false, submitting, onCancel, onSubmit }) => {
 	const [form] = Form.useForm();
 	const [permType, setPermType] = useState<'role' | 'direct'>('role');
 
-	const groupedPermissionOptions = useMemo(() => {
-		const groups: Record<string, { label: string; value: string }[]> = {};
-		for (const p of permissions) {
-			const mod = (p.module || 'general').toUpperCase();
-			if (!groups[mod]) groups[mod] = [];
-			groups[mod].push({
-				label: `${p.display_name || p.name} (${p.name})`,
-				value: p.name,
-			});
-		}
-		return Object.entries(groups).map(([group, options]) => ({
-			label: group,
-			options,
-		}));
-	}, [permissions]);
+	const assignableRoles = useMemo(() => (isSuperAdmin ? roles : roles.filter((r) => r.name !== 'super_admin')), [isSuperAdmin, roles]);
+	const groupedPermissionOptions = useMemo(() => groupPermissionsByModule(permissions, 'name'), [permissions]);
 
 	useEffect(() => {
 		if (open) {
@@ -55,11 +44,11 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ open, editingUser,
 				form.resetFields();
 				form.setFieldsValue({
 					permission_type: 'role',
-					role_id: roles[0]?.id,
+					role_id: assignableRoles[0]?.id,
 				});
 			}
 		}
-	}, [open, editingUser, roles, form]);
+	}, [open, editingUser, assignableRoles, form]);
 
 	const handleOk = async () => {
 		const values = await form.validateFields();
@@ -114,15 +103,9 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ open, editingUser,
 				{permType === 'role' ? (
 					<>
 						<Form.Item name="role_id" label="Role" rules={[{ required: true, message: 'Please select a role' }]}>
-							<Select
-								placeholder="Select a role"
-								options={roles.map((r) => ({
-									label: r.display_name || r.name,
-									value: r.id,
-								}))}
-							/>
+							<Select placeholder="Select a role" options={assignableRoles.map((r) => ({ label: r.display_name || r.name, value: r.id }))} />
 						</Form.Item>
-						<UserVendorField roles={roles} initialVendor={editingUser?.vendor} />
+						<UserVendorField roles={assignableRoles} initialVendor={editingUser?.vendor} />
 					</>
 				) : (
 					<Form.Item name="direct_permissions" label="Direct Module Permissions" rules={[{ required: true, message: 'Select at least one permission' }]}>

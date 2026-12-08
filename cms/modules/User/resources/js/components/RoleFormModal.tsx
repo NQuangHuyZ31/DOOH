@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { Alert, Form, Input, Modal, Select } from 'antd';
 import type { PermissionItem, RoleFormData, RoleItem } from '../types/role';
+import { groupPermissionsByModule } from '../utils/userHelpers';
 
 export interface RoleFormModalProps {
 	open: boolean;
@@ -14,22 +15,7 @@ export interface RoleFormModalProps {
 export const RoleFormModal: React.FC<RoleFormModalProps> = ({ open, editingRole, permissions, submitting, onCancel, onSubmit }) => {
 	const [form] = Form.useForm();
 	const isSuperAdmin = editingRole?.name === 'super_admin';
-
-	const groupedPermissionOptions = useMemo(() => {
-		const groups: Record<string, { label: string; value: number }[]> = {};
-		for (const p of permissions) {
-			const mod = (p.module || 'general').toUpperCase();
-			if (!groups[mod]) groups[mod] = [];
-			groups[mod].push({
-				label: `${p.display_name || p.name} (${p.name})`,
-				value: p.id,
-			});
-		}
-		return Object.entries(groups).map(([group, options]) => ({
-			label: group,
-			options,
-		}));
-	}, [permissions]);
+	const groupedPermissionOptions = useMemo(() => groupPermissionsByModule(permissions, 'id'), [permissions]);
 
 	useEffect(() => {
 		if (open) {
@@ -82,11 +68,7 @@ export const RoleFormModal: React.FC<RoleFormModalProps> = ({ open, editingRole,
 					<Input placeholder="e.g. Content Manager" />
 				</Form.Item>
 
-				<Form.Item
-					name="description"
-					label="Description"
-					rules={[{ max: 255, message: 'Description cannot exceed 255 characters' }]}
-				>
+				<Form.Item name="description" label="Description" rules={[{ max: 255, message: 'Description cannot exceed 255 characters' }]}>
 					<Input.TextArea placeholder="Brief description of this role's purpose" rows={3} />
 				</Form.Item>
 

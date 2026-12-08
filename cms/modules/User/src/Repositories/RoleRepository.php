@@ -30,14 +30,4 @@ class RoleRepository extends BaseRepository implements RoleRepositoryInterface
     {
         $role->permissions()->sync($permissionIds);
     }
-
-    public function delete(int|string $id): bool
-    {
-        $role = $this->find($id);
-        if (!$role || $role->name === 'super_admin') {
-            return false;
-        }
-
-        return (bool) $role->delete();
-    }
 }
