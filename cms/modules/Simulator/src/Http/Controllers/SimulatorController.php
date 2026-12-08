@@ -4,6 +4,7 @@ namespace Modules\Simulator\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Modules\Core\Http\Controllers\BaseController;
 use Modules\Simulator\Services\SimulatorService;
 
@@ -22,12 +23,14 @@ class SimulatorController extends BaseController
 
 	public function parseVast(Request $request): JsonResponse
 	{
-		$validated = $request->validate(['url' => ['required', 'url']]);
+		$validated = $request->validate(['url' => ['required', 'url', 'starts_with:https://']]);
 
 		try {
 			return $this->respondSuccess($this->simulatorService->parseVastTag($validated['url']), 'VAST tag parsed successfully.');
 		} catch (\Throwable $e) {
-			return $this->respondError($e->getMessage() ?: 'Unable to fetch or parse VAST XML endpoint.', 422);
+			Log::warning('Simulator VAST parse failed', ['url' => $validated['url'], 'error' => $e->getMessage()]);
+
+			return $this->respondError('Unable to fetch or parse VAST XML endpoint.', 422);
 		}
 	}
 }

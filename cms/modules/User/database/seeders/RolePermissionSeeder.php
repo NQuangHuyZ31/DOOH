@@ -114,7 +114,7 @@ class RolePermissionSeeder extends Seeder
             'delivery.view', 'delivery.create', 'delivery.edit', 'delivery.delete', 'delivery.publish',
             'report.view', 'report.export',
             'log.view',
-            'simulator.view',
+            'simulator.view', 'simulator.control',
             'user.view', 'user.create', 'user.edit',
         ];
         $adminPermIds = array_map(fn ($name) => $permissions[$name]->id, array_filter($adminPermissions, fn ($n) => isset($permissions[$n])));

@@ -21,4 +21,8 @@ interface LineItemRepositoryInterface extends BaseRepositoryInterface
 	public function countActiveLineItemsByScreenIds(array $screenIds): array;
 
 	public function countActiveLineItemsByCampaignId(int $campaignId): int;
+
+	public function updateDeliveredCounters(int $lineItemId, int $impressions, int $completes): void;
+
+	public function getScreenIdsByLineItemIds(array $lineItemIds): array;
 }

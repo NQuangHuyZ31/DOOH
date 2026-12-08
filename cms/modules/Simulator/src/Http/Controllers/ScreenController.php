@@ -16,7 +16,7 @@ class ScreenController extends BaseController
 
 	public function index(Request $request): JsonResponse
 	{
-		$perPage = (int) $request->query('per_page', 50);
+		$perPage = max(1, min(100, (int) $request->query('per_page', 50)));
 		$paginator = $this->simulatorService->listScreens($request->query(), $perPage);
 		$paginator->through(fn ($item) => new SimulatorScreenResource($item));
 
@@ -25,7 +25,9 @@ class ScreenController extends BaseController
 
 	public function store(CreateSimulatorScreenRequest $request): JsonResponse
 	{
-		$screen = $this->simulatorService->createLocalScreen($request->validated());
+		$data = $request->validated();
+		$data['user_id'] = $request->user()?->id;
+		$screen = $this->simulatorService->createLocalScreen($data);
 
 		return $this->respondCreated(new SimulatorScreenResource($screen), 'Local simulator screen created.');
 	}

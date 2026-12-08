@@ -83,6 +83,11 @@ class ReportService
 		return $this->breakdownService->build($filters, $queryFilters, $groupBy);
 	}
 
+	public function sumTotalsByLineItem(): array
+	{
+		return $this->dailyReportRepo->sumTotalsByLineItem();
+	}
+
 	public function buildCsvExport(array $filters = [], string $groupBy = 'line_item', string $exportMode = 'summary'): array
 	{
 		[$queryFilters, $dateFrom, $dateTo] = $this->resolveQueryFilters($filters);

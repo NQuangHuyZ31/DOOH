@@ -141,8 +141,10 @@ class VastParserService
 			throw new \DomainException('VAST_UNREACHABLE: Invalid VAST tag URL.');
 		}
 
+		$this->assertSafeExternalUrl($input);
+
 		try {
-			$response = Http::timeout(5)->get($this->injectCacheBuster($input));
+			$response = Http::timeout(5)->withOptions(['allow_redirects' => false])->get($this->injectCacheBuster($input));
 			if (!$response->successful()) {
 				throw new \DomainException("VAST_UNREACHABLE: HTTP request returned status {$response->status()}.");
 			}
@@ -153,6 +155,37 @@ class VastParserService
 				throw $e;
 			}
 			throw new \DomainException('VAST_UNREACHABLE: ' . $e->getMessage());
+		}
+	}
+
+	protected function assertSafeExternalUrl(string $url): void
+	{
+		$parts = parse_url($url);
+		$scheme = strtolower((string) ($parts['scheme'] ?? ''));
+		$host = strtolower(trim((string) ($parts['host'] ?? ''), '[]'));
+
+		if ($scheme !== 'https' || $host === '') {
+			throw new \DomainException('VAST_UNREACHABLE: Only HTTPS external VAST URLs are allowed.');
+		}
+
+		if ($host === 'localhost' || str_ends_with($host, '.local') || str_ends_with($host, '.internal')) {
+			throw new \DomainException('VAST_UNREACHABLE: Internal hostnames are not allowed.');
+		}
+
+		if (filter_var($host, FILTER_VALIDATE_IP)) {
+			if (!filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+				throw new \DomainException('VAST_UNREACHABLE: Private or reserved IP addresses are not allowed.');
+			}
+			return;
+		}
+
+		$ips = @gethostbynamel($host);
+		if (is_array($ips)) {
+			foreach ($ips as $ip) {
+				if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+					throw new \DomainException('VAST_UNREACHABLE: Host resolves to a private or reserved IP address.');
+				}
+			}
 		}
 	}
 

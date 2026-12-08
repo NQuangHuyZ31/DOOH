@@ -7,7 +7,7 @@ use Modules\Creative\Services\VastParserService;
 use Modules\Simulator\Models\SimulatorScreen;
 use Modules\Simulator\Repositories\Interfaces\SimulatorScreenRepositoryInterface;
 use Modules\Simulator\Services\SimulatorService;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class SimulatorServiceTest extends TestCase
 {
@@ -50,9 +50,8 @@ class SimulatorServiceTest extends TestCase
 		$repo = Mockery::mock(SimulatorScreenRepositoryInterface::class);
 		$vast = Mockery::mock(VastParserService::class);
 		$existing = new SimulatorScreen(['name' => 'LED 01']);
-		$updated = new SimulatorScreen(['name' => 'LED 01', 'sync_status' => 'synced', 'synced_code' => 'SCR-01', 'synced_secret_key' => 'dsk_123']);
 
-		$repo->shouldReceive('find')->twice()->with(5)->andReturn($existing, $updated);
+		$repo->shouldReceive('find')->once()->with(5)->andReturn($existing);
 		$repo->shouldReceive('update')
 			->once()
 			->withArgs(fn ($id, array $data) => $id === 5 && $data['sync_status'] === 'synced' && $data['synced_code'] === 'SCR-01' && $data['synced_secret_key'] === 'dsk_123')

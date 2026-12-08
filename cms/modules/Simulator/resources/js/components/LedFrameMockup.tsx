@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Button, Space, Tag, Typography } from 'antd';
 import { PlayCircleOutlined } from '@ant-design/icons';
 import { UREKA_COLORS } from '@core/configs/theme';
@@ -17,11 +17,22 @@ const COMPACT_STAGE_HEIGHT = 240;
 
 export const LedFrameMockup: React.FC<LedFrameMockupProps> = ({ screen, hasSlots, engine, compact = false }) => {
 	const { activeSlot, playCycle, resolvedVast, isPlaying, isMuted, isOffline, remainingSeconds, togglePlay, toggleMute, toggleOffline, nextSlot, fireImpression, fireCompleteAndAdvance, handleMediaError } = engine;
+	const videoRef = useRef<HTMLVideoElement | null>(null);
 	const width = screen?.resolution_width || 1920;
 	const height = screen?.resolution_height || 1080;
 	const ratio = width / height;
 	const frameMaxWidth = compact ? Math.min(460, Math.round((COMPACT_STAGE_HEIGHT - 16) * ratio)) : ratio < 1 ? 340 : ratio > 2.4 ? 860 : 720;
 	const videoSrc = activeSlot?.type === 'video' ? activeSlot.media_url : activeSlot?.type === 'vast' ? resolvedVast?.primary_media_url || null : null;
+
+	useEffect(() => {
+		const el = videoRef.current;
+		if (el) {
+			if (isPlaying) el.play().catch(() => {});
+			else el.pause();
+		} else if (isPlaying && (activeSlot?.type === 'image' || activeSlot?.type === 'html5')) {
+			fireImpression();
+		}
+	}, [isPlaying, videoSrc, activeSlot, fireImpression]);
 
 	return (
 		<div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: compact ? 10 : 14 }}>
@@ -48,20 +59,12 @@ export const LedFrameMockup: React.FC<LedFrameMockupProps> = ({ screen, hasSlots
 						<Typography.Text style={{ color: '#9ca3af', fontSize: compact ? 12 : 14, textAlign: 'center', padding: '0 10px' }}>Select or create a physical screen to preview</Typography.Text>
 					) : !hasSlots ? (
 						<Typography.Text style={{ color: '#9ca3af', fontSize: compact ? 11 : 14, textAlign: 'center', padding: '0 10px' }}>No active playlist slots synced for {screen.code}</Typography.Text>
-					) : !isPlaying ? (
-						<Space direction="vertical" align="center" size={6} style={{ padding: '0 8px', textAlign: 'center' }}>
-							<Button type="primary" size={compact ? 'small' : 'large'} icon={<PlayCircleOutlined />} onClick={togglePlay} style={{ background: UREKA_COLORS.primary, borderColor: UREKA_COLORS.primary }}>
-								{compact ? 'Start' : 'Start Playback Simulation'}
-							</Button>
-							<Typography.Text style={{ color: '#9ca3af', fontSize: compact ? 11 : 12 }}>
-								{`${width}×${height} • ${screen.orientation}`}
-							</Typography.Text>
-						</Space>
 					) : activeSlot && videoSrc ? (
 						<video
+							ref={videoRef}
 							key={`${playCycle}-${activeSlot.line_item_id}-${activeSlot.creative_id}-${videoSrc}`}
 							src={videoSrc}
-							autoPlay
+							autoPlay={isPlaying}
 							muted={isMuted}
 							playsInline
 							onPlay={fireImpression}
@@ -74,7 +77,7 @@ export const LedFrameMockup: React.FC<LedFrameMockupProps> = ({ screen, hasSlots
 							key={`${playCycle}-${activeSlot.line_item_id}-${activeSlot.creative_id}`}
 							src={activeSlot.media_url}
 							alt={activeSlot.line_item_name || 'Creative'}
-							onLoad={fireImpression}
+							onLoad={() => isPlaying && fireImpression()}
 							onError={() => handleMediaError(`Image failed to load: ${activeSlot.media_url}`)}
 							style={{ width: '100%', height: '100%', objectFit: 'cover' }}
 						/>
@@ -83,12 +86,24 @@ export const LedFrameMockup: React.FC<LedFrameMockupProps> = ({ screen, hasSlots
 							key={`${playCycle}-${activeSlot.line_item_id}-${activeSlot.creative_id}`}
 							src={activeSlot.media_url}
 							title={activeSlot.line_item_name || 'HTML5 Ad'}
-							sandbox="allow-scripts allow-same-origin"
-							onLoad={fireImpression}
+							sandbox="allow-scripts"
+							onLoad={() => isPlaying && fireImpression()}
+							onError={() => handleMediaError(`HTML5 failed to load: ${activeSlot.media_url}`)}
 							style={{ width: '100%', height: '100%', border: 'none', background: '#ffffff' }}
 						/>
 					) : (
 						<Typography.Text style={{ color: '#38bdf8', fontSize: compact ? 11 : 14 }}>Resolving VAST...</Typography.Text>
+					)}
+
+					{screen && hasSlots && !isPlaying && (
+						<div style={{ position: 'absolute', inset: 0, background: 'rgba(17, 24, 39, 0.72)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 8px' }}>
+							<Space direction="vertical" align="center" size={6} style={{ textAlign: 'center' }}>
+								<Button type="primary" size={compact ? 'small' : 'large'} icon={<PlayCircleOutlined />} onClick={togglePlay} style={{ background: UREKA_COLORS.primary, borderColor: UREKA_COLORS.primary }}>
+									{compact ? 'Start' : 'Start Playback Simulation'}
+								</Button>
+								<Typography.Text style={{ color: '#e5e7eb', fontSize: compact ? 11 : 12 }}>{`${width}×${height} • ${screen.orientation}`}</Typography.Text>
+							</Space>
+						</div>
 					)}
 
 					{isPlaying && activeSlot && (
