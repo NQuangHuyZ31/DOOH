@@ -2,7 +2,9 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { createApp } from '../app.js';
 import { assertProductionConfig, config, type AppConfig } from '../config/config.js';
+import { Router } from '../router/router.js';
 import { readJsonBody, sendError, sendSuccess, verifySecretKey } from '../utils/httpUtil.js';
 
 describe('Core Module - Config, HTTP Body & Secret Utilities', () => {
@@ -80,6 +82,33 @@ describe('Core Module - Config, HTTP Body & Secret Utilities', () => {
 			const largeRes = await fetch(baseUrl, { method: 'POST', body: JSON.stringify({ pad: 'x'.repeat(128) }) });
 			assert.equal(largeRes.status, 413);
 		} finally {
+			await new Promise<void>((resolve) => server.close(() => resolve()));
+		}
+	});
+
+	it('createApp handles malformed Host header without 500 and sets proper CORS + Vary headers', async () => {
+		const prevOrigins = config.allowedOrigins;
+		const router = new Router();
+		router.get('/api/v1/ping', (_req, res) => sendSuccess(res, { pong: true }));
+		const server = http.createServer(createApp(router));
+		await new Promise<void>((resolve) => server.listen(0, () => resolve()));
+		const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+		try {
+			// Literal '*' without reflecting Origin when wildcard is configured
+			config.allowedOrigins = ['*'];
+			const wildcardRes = await fetch(`${baseUrl}/api/v1/ping`, { headers: { Origin: 'https://evil.example', Host: 'bad host:invalid' } });
+			assert.equal(wildcardRes.status, 200);
+			assert.equal(wildcardRes.headers.get('access-control-allow-origin'), '*');
+
+			// Allowlisted origin reflects exact origin + Vary: Origin
+			config.allowedOrigins = ['https://cms.dooh.test'];
+			const allowedRes = await fetch(`${baseUrl}/api/v1/ping`, { headers: { Origin: 'https://cms.dooh.test' } });
+			assert.equal(allowedRes.status, 200);
+			assert.equal(allowedRes.headers.get('access-control-allow-origin'), 'https://cms.dooh.test');
+			assert.equal(allowedRes.headers.get('vary'), 'Origin');
+		} finally {
+			config.allowedOrigins = prevOrigins;
 			await new Promise<void>((resolve) => server.close(() => resolve()));
 		}
 	});

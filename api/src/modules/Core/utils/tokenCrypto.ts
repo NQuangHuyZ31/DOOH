@@ -9,8 +9,11 @@ export interface TrackingTokenPayload {
 }
 
 const getKeyBuffer = (customKeyHex?: string): Buffer => {
-	const raw = customKeyHex || config.appKey;
-	if (raw.length === 64) return Buffer.from(raw, 'hex');
+	const raw = customKeyHex ?? config.appKey;
+	if (!raw) {
+		throw new Error('APP_KEY is required for tracking token cryptography.');
+	}
+	if (/^[0-9a-f]{64}$/i.test(raw)) return Buffer.from(raw, 'hex');
 	return crypto.createHash('sha256').update(raw).digest();
 };
 
@@ -43,8 +46,8 @@ export const decryptToken = <T extends TrackingTokenPayload = TrackingTokenPaylo
 		const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
 		const parsed = JSON.parse(decrypted.toString('utf8')) as T;
 
-		if (parsed.exp && Math.floor(Date.now() / 1000) > parsed.exp) {
-			return null; // Token expired
+		if (typeof parsed.exp !== 'number' || !Number.isFinite(parsed.exp) || parsed.exp <= 0 || Math.floor(Date.now() / 1000) > parsed.exp) {
+			return null; // Missing, invalid, or expired token
 		}
 
 		return parsed;
