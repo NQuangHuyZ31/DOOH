@@ -18,6 +18,8 @@ const COMPACT_STAGE_HEIGHT = 240;
 export const LedFrameMockup: React.FC<LedFrameMockupProps> = ({ screen, hasSlots, engine, compact = false }) => {
 	const { activeSlot, playCycle, resolvedVast, isPlaying, isMuted, isOffline, remainingSeconds, togglePlay, toggleMute, toggleOffline, nextSlot, fireImpression, fireCompleteAndAdvance, handleMediaError } = engine;
 	const videoRef = useRef<HTMLVideoElement | null>(null);
+	const imgRef = useRef<HTMLImageElement | null>(null);
+	const mediaLoadedRef = useRef(false);
 	const width = screen?.resolution_width || 1920;
 	const height = screen?.resolution_height || 1080;
 	const ratio = width / height;
@@ -25,12 +27,20 @@ export const LedFrameMockup: React.FC<LedFrameMockupProps> = ({ screen, hasSlots
 	const videoSrc = activeSlot?.type === 'video' ? activeSlot.media_url : activeSlot?.type === 'vast' ? resolvedVast?.primary_media_url || null : null;
 
 	useEffect(() => {
+		mediaLoadedRef.current = false;
+	}, [playCycle, activeSlot]);
+
+	useEffect(() => {
 		const el = videoRef.current;
 		if (el) {
 			if (isPlaying) el.play().catch(() => {});
 			else el.pause();
 		} else if (isPlaying && (activeSlot?.type === 'image' || activeSlot?.type === 'html5')) {
-			fireImpression();
+			const cachedImgLoaded = activeSlot.type === 'image' && Boolean(imgRef.current?.complete && imgRef.current.naturalWidth > 0);
+			if (mediaLoadedRef.current || cachedImgLoaded) {
+				mediaLoadedRef.current = true;
+				fireImpression();
+			}
 		}
 	}, [isPlaying, videoSrc, activeSlot, fireImpression]);
 
@@ -67,17 +77,21 @@ export const LedFrameMockup: React.FC<LedFrameMockupProps> = ({ screen, hasSlots
 							autoPlay={isPlaying}
 							muted={isMuted}
 							playsInline
-							onPlay={fireImpression}
+							onPlaying={fireImpression}
 							onEnded={fireCompleteAndAdvance}
 							onError={() => handleMediaError(`Video failed to load: ${videoSrc}`)}
 							style={{ width: '100%', height: '100%', objectFit: 'cover' }}
 						/>
 					) : activeSlot?.type === 'image' ? (
 						<img
+							ref={imgRef}
 							key={`${playCycle}-${activeSlot.line_item_id}-${activeSlot.creative_id}`}
 							src={activeSlot.media_url}
 							alt={activeSlot.line_item_name || 'Creative'}
-							onLoad={() => isPlaying && fireImpression()}
+							onLoad={() => {
+								mediaLoadedRef.current = true;
+								if (isPlaying) fireImpression();
+							}}
 							onError={() => handleMediaError(`Image failed to load: ${activeSlot.media_url}`)}
 							style={{ width: '100%', height: '100%', objectFit: 'cover' }}
 						/>
@@ -87,7 +101,10 @@ export const LedFrameMockup: React.FC<LedFrameMockupProps> = ({ screen, hasSlots
 							src={activeSlot.media_url}
 							title={activeSlot.line_item_name || 'HTML5 Ad'}
 							sandbox="allow-scripts"
-							onLoad={() => isPlaying && fireImpression()}
+							onLoad={() => {
+								mediaLoadedRef.current = true;
+								if (isPlaying) fireImpression();
+							}}
 							onError={() => handleMediaError(`HTML5 failed to load: ${activeSlot.media_url}`)}
 							style={{ width: '100%', height: '100%', border: 'none', background: '#ffffff' }}
 						/>

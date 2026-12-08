@@ -50,10 +50,6 @@ class RoleService
             return null;
         }
 
-        if ($role->name === 'super_admin' && isset($data['name']) && $data['name'] !== 'super_admin') {
-            unset($data['name']);
-        }
-
         $permissions = $data['permissions'] ?? null;
         unset($data['permissions']);
 

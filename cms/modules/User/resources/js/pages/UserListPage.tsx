@@ -4,18 +4,24 @@ import { PlusOutlined } from '@ant-design/icons';
 import { ListLayout } from '@core/components/ListLayout';
 import { defaultPagination } from '@core/configs/pagination';
 import { useCrudHandlers } from '@core/hooks/useCrudHandlers';
+import { usePermission } from '@core/hooks/usePermission';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { UserFormModal } from '../components/UserFormModal';
 import { UserTable } from '../components/UserTable';
 import { getUserFilterConfigs } from '../configs/userFilterConfigs';
+import { fetchAllPermissions } from '../store/permissionThunk';
+import { fetchAllRoles } from '../store/roleThunk';
 import { closeUserModal, openCreateUserModal, openEditUserModal, setUserFilters, setUserPagination } from '../store/userSlice';
-import { createUser, deleteUser, fetchPermissions, fetchRoles, fetchUsers, sendUserResetPassword, updateUser } from '../store/userThunk';
+import { createUser, deleteUser, fetchUsers, sendUserResetPassword, updateUser } from '../store/userThunk';
 import type { UserFilterParams, UserFormData, UserItem } from '../types/user';
 
 export const UserListPage: React.FC = () => {
 	const dispatch = useAppDispatch();
-	const currentUser = useAppSelector((state) => state.auth.user);
-	const { users, roles, permissions, loading, submitting, filters, pagination, modalOpen, editingUser } = useAppSelector((state) => state.user);
+	const { user: currentUser, isSuperAdmin, hasPermission } = usePermission();
+	const { users, loading, submitting, filters, pagination, modalOpen, editingUser } = useAppSelector((state) => state.user);
+	const roles = useAppSelector((state) => state.role.allRoles);
+	const permissions = useAppSelector((state) => state.permission.allPermissions);
+	const [canCreate, canEdit, canDelete] = [hasPermission('user.create'), hasPermission('user.edit'), hasPermission('user.delete')];
 
 	const loadUsers = useCallback(() => {
 		dispatch(
@@ -28,8 +34,8 @@ export const UserListPage: React.FC = () => {
 	}, [dispatch, filters, pagination.current, pagination.pageSize]);
 
 	useEffect(() => {
-		dispatch(fetchRoles());
-		dispatch(fetchPermissions());
+		dispatch(fetchAllRoles());
+		dispatch(fetchAllPermissions());
 	}, [dispatch]);
 
 	useEffect(() => {
@@ -63,9 +69,11 @@ export const UserListPage: React.FC = () => {
 			title="User Management"
 			description="Manage platform user accounts, role assignments, and direct module permissions"
 			extraActions={
-				<Button type="primary" icon={<PlusOutlined />} onClick={() => dispatch(openCreateUserModal())}>
-					Add User
-				</Button>
+				canCreate ? (
+					<Button type="primary" icon={<PlusOutlined />} onClick={() => dispatch(openCreateUserModal())}>
+						Add User
+					</Button>
+				) : undefined
 			}
 			filters={filterConfigs}
 			onFilterChange={handleFilterChange}
@@ -73,6 +81,9 @@ export const UserListPage: React.FC = () => {
 			<UserTable
 				users={users}
 				currentUser={currentUser}
+				isSuperAdmin={isSuperAdmin}
+				canEdit={canEdit}
+				canDelete={canDelete}
 				loading={loading}
 				pagination={pagination}
 				onTableChange={(p) => dispatch(setUserPagination({ current: p.current || 1, pageSize: p.pageSize || defaultPagination.pageSize }))}
@@ -81,7 +92,16 @@ export const UserListPage: React.FC = () => {
 				onResetPassword={handleResetPassword}
 			/>
 
-			<UserFormModal open={modalOpen} editingUser={editingUser} roles={roles} permissions={permissions} submitting={submitting} onCancel={() => dispatch(closeUserModal())} onSubmit={handleCreateOrUpdate} />
+			<UserFormModal
+				open={modalOpen}
+				editingUser={editingUser}
+				roles={roles}
+				permissions={permissions}
+				isSuperAdmin={isSuperAdmin}
+				submitting={submitting}
+				onCancel={() => dispatch(closeUserModal())}
+				onSubmit={handleCreateOrUpdate}
+			/>
 		</ListLayout>
 	);
 };

@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Button, Form, Input, message } from 'antd';
 import { LockOutlined, MailOutlined } from '@ant-design/icons';
-import { authApi } from '../Action/authApi';
-import { extractErrorMessage } from '@core/utils/error';
+import { useAppDispatch } from '@core/store/hooks';
+import { resetAccountPassword } from '../store/authThunk';
 
 export interface ResetPasswordFormProps {
 	email: string;
@@ -13,23 +13,18 @@ export interface ResetPasswordFormProps {
 }
 
 export const ResetPasswordForm: React.FC<ResetPasswordFormProps> = ({ email, token, onSuccess, onBackToLogin, onError }) => {
+	const dispatch = useAppDispatch();
 	const [form] = Form.useForm();
 	const [submitting, setSubmitting] = useState(false);
 
 	const handleSubmit = async (values: { password: string; password_confirmation: string }) => {
 		try {
 			setSubmitting(true);
-			await authApi.resetPassword({
-				email,
-				token,
-				password: values.password,
-				password_confirmation: values.password_confirmation,
-			});
+			await dispatch(resetAccountPassword({ email, token, password: values.password, password_confirmation: values.password_confirmation })).unwrap();
 			message.success('Password reset successfully. You can now login with your new password.');
 			onSuccess();
-		} catch (err: unknown) {
-			const errorMsg = extractErrorMessage(err, 'Failed to reset password. The link may have expired.');
-			onError(errorMsg);
+		} catch (errMsg: unknown) {
+			onError(typeof errMsg === 'string' ? errMsg : 'Failed to reset password. The link may have expired.');
 		} finally {
 			setSubmitting(false);
 		}

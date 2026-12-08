@@ -13,7 +13,7 @@ class UserSeeder extends Seeder
         $userService = app(UserService::class);
         $defaultPassword = 'password123';
 
-        // 1. Users assigned by Role (Cách 1)
+        // 1. Users assigned by Role
         $roleUsers = [
             [
                 'email' => 'admin@dooh.media',
@@ -33,7 +33,7 @@ class UserSeeder extends Seeder
                 'email' => 'finance@dooh.media',
                 'name' => 'DOOH Finance',
                 'password' => $defaultPassword,
-                'role_id' => 'finance',
+                'role_id' => 'viewer',
                 'permission_type' => User::PERMISSION_TYPE_ROLE,
             ],
             [
@@ -68,7 +68,7 @@ class UserSeeder extends Seeder
             }
         }
 
-        // 2. User assigned by Direct Module Permissions (Cách 2)
+        // 2. User assigned by Direct Module Permissions
         $customUserData = [
             'email' => 'custom@dooh.media',
             'name' => 'DOOH Custom Permissions User',

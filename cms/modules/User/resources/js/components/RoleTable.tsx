@@ -6,6 +6,7 @@ import type { RoleItem } from '../types/role';
 
 export interface RoleTableProps {
 	roles: RoleItem[];
+	canManage?: boolean;
 	loading: boolean;
 	pagination: {
 		current: number;
@@ -17,8 +18,8 @@ export interface RoleTableProps {
 	onDelete: (id: number) => void;
 }
 
-export const RoleTable: React.FC<RoleTableProps> = ({ roles, loading, pagination, onTableChange, onEdit, onDelete }) => {
-	const columns = useMemo(() => getRoleColumns(onEdit, onDelete), [onEdit, onDelete]);
+export const RoleTable: React.FC<RoleTableProps> = ({ roles, canManage = true, loading, pagination, onTableChange, onEdit, onDelete }) => {
+	const columns = useMemo(() => getRoleColumns(onEdit, onDelete, canManage), [onEdit, onDelete, canManage]);
 
 	return (
 		<Table<RoleItem>

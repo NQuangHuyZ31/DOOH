@@ -8,6 +8,7 @@ import type { PermissionItem } from '../types/permission';
 
 export interface PermissionTableProps {
 	permissions: PermissionItem[];
+	canManage?: boolean;
 	loading: boolean;
 	pagination: {
 		current: number;
@@ -20,11 +21,11 @@ export interface PermissionTableProps {
 	moduleOptions?: MetadataOption[];
 }
 
-export const PermissionTable: React.FC<PermissionTableProps> = ({ permissions, loading, pagination, onTableChange, onEdit, onDelete, moduleOptions: customModuleOptions }) => {
+export const PermissionTable: React.FC<PermissionTableProps> = ({ permissions, canManage = true, loading, pagination, onTableChange, onEdit, onDelete, moduleOptions: customModuleOptions }) => {
 	const metadataModules = useAppSelector((state) => state.metadata.data?.enums?.modules);
 	const moduleOptions = customModuleOptions ?? metadataModules;
 
-	const columns = useMemo(() => getPermissionColumns(onEdit, onDelete, moduleOptions), [onEdit, onDelete, moduleOptions]);
+	const columns = useMemo(() => getPermissionColumns(onEdit, onDelete, moduleOptions, canManage), [onEdit, onDelete, moduleOptions, canManage]);
 
 	return (
 		<Table<PermissionItem>

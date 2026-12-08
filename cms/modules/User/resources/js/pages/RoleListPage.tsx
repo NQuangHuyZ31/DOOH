@@ -4,30 +4,29 @@ import { PlusOutlined } from '@ant-design/icons';
 import { ListLayout } from '@core/components/ListLayout';
 import { defaultPagination } from '@core/configs/pagination';
 import { useCrudHandlers } from '@core/hooks/useCrudHandlers';
+import { usePermission } from '@core/hooks/usePermission';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import type { FilterFieldConfig } from '@core/types/filter';
 import { RoleFormModal } from '../components/RoleFormModal';
 import { RoleTable } from '../components/RoleTable';
+import { fetchAllPermissions } from '../store/permissionThunk';
 import { closeRoleModal, openCreateRoleModal, openEditRoleModal, setRoleFilters, setRolePagination } from '../store/roleSlice';
-import { createRole, deleteRole, fetchRolePermissions, fetchRolesPaginated, updateRole } from '../store/roleThunk';
+import { createRole, deleteRole, fetchRolesPaginated, updateRole } from '../store/roleThunk';
 import type { RoleFilterParams, RoleFormData, RoleItem } from '../types/role';
 
 export const RoleListPage: React.FC = () => {
 	const dispatch = useAppDispatch();
-	const { roles, permissions, loading, submitting, filters, pagination, modalOpen, editingRole } = useAppSelector((state) => state.role);
+	const { hasPermission } = usePermission();
+	const canManage = hasPermission('user.roles');
+	const { roles, loading, submitting, filters, pagination, modalOpen, editingRole } = useAppSelector((state) => state.role);
+	const permissions = useAppSelector((state) => state.permission.allPermissions);
 
 	const loadRoles = useCallback(() => {
-		dispatch(
-			fetchRolesPaginated({
-				...filters,
-				page: pagination.current,
-				per_page: pagination.pageSize,
-			}),
-		);
+		dispatch(fetchRolesPaginated({ ...filters, page: pagination.current, per_page: pagination.pageSize }));
 	}, [dispatch, filters, pagination.current, pagination.pageSize]);
 
 	useEffect(() => {
-		dispatch(fetchRolePermissions());
+		dispatch(fetchAllPermissions());
 	}, [dispatch]);
 
 	useEffect(() => {
@@ -65,25 +64,21 @@ export const RoleListPage: React.FC = () => {
 			title="Role Management"
 			description="Configure platform roles, assign permissions across modules, and manage user authorization levels"
 			extraActions={
-				<Button type="primary" icon={<PlusOutlined />} onClick={() => dispatch(openCreateRoleModal())}>
-					Add Role
-				</Button>
+				canManage ? (
+					<Button type="primary" icon={<PlusOutlined />} onClick={() => dispatch(openCreateRoleModal())}>
+						Add Role
+					</Button>
+				) : undefined
 			}
 			filters={filterConfigs}
 			onFilterChange={handleFilterChange}
 		>
 			<RoleTable
 				roles={roles}
+				canManage={canManage}
 				loading={loading}
 				pagination={pagination}
-				onTableChange={(p) =>
-					dispatch(
-						setRolePagination({
-							current: p.current || 1,
-							pageSize: p.pageSize || defaultPagination.pageSize,
-						}),
-					)
-				}
+				onTableChange={(p) => dispatch(setRolePagination({ current: p.current || 1, pageSize: p.pageSize || defaultPagination.pageSize }))}
 				onEdit={(r) => dispatch(openEditRoleModal(r))}
 				onDelete={handleDelete}
 			/>

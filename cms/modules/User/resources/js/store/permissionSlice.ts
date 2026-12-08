@@ -1,15 +1,11 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { defaultPagination } from '@core/configs/pagination';
 import type { PermissionFilterParams, PermissionItem } from '../types/permission';
-import {
-	createPermission,
-	deletePermission,
-	fetchPermissionsPaginated,
-	updatePermission,
-} from './permissionThunk';
+import { createPermission, deletePermission, fetchAllPermissions, fetchPermissionsPaginated, updatePermission } from './permissionThunk';
 
 export interface PermissionState {
 	permissions: PermissionItem[];
+	allPermissions: PermissionItem[];
 	loading: boolean;
 	submitting: boolean;
 	error: string | null;
@@ -25,6 +21,7 @@ export interface PermissionState {
 
 const initialState: PermissionState = {
 	permissions: [],
+	allPermissions: [],
 	loading: false,
 	submitting: false,
 	error: null,
@@ -46,10 +43,7 @@ export const permissionSlice = createSlice({
 			state.filters = action.payload;
 			state.pagination.current = 1;
 		},
-		setPermissionPagination: (
-			state,
-			action: PayloadAction<{ current: number; pageSize: number }>,
-		) => {
+		setPermissionPagination: (state, action: PayloadAction<{ current: number; pageSize: number }>) => {
 			state.pagination.current = action.payload.current;
 			state.pagination.pageSize = action.payload.pageSize;
 		},
@@ -85,6 +79,9 @@ export const permissionSlice = createSlice({
 				state.loading = false;
 				state.permissions = [];
 				state.error = action.payload || null;
+			})
+			.addCase(fetchAllPermissions.fulfilled, (state, action) => {
+				state.allPermissions = action.payload;
 			})
 			.addCase(createPermission.pending, (state) => {
 				state.submitting = true;
@@ -126,12 +123,6 @@ export const permissionSlice = createSlice({
 	},
 });
 
-export const {
-	setPermissionFilters,
-	setPermissionPagination,
-	openCreatePermissionModal,
-	openEditPermissionModal,
-	closePermissionModal,
-} = permissionSlice.actions;
+export const { setPermissionFilters, setPermissionPagination, openCreatePermissionModal, openEditPermissionModal, closePermissionModal } = permissionSlice.actions;
 
 export default permissionSlice.reducer;

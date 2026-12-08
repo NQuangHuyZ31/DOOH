@@ -4,6 +4,7 @@ import { PlusOutlined } from '@ant-design/icons';
 import { ListLayout } from '@core/components/ListLayout';
 import { defaultPagination } from '@core/configs/pagination';
 import { useCrudHandlers } from '@core/hooks/useCrudHandlers';
+import { usePermission } from '@core/hooks/usePermission';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import type { FilterFieldConfig } from '@core/types/filter';
 import { PermissionFormModal } from '../components/PermissionFormModal';
@@ -14,6 +15,8 @@ import type { PermissionFilterParams, PermissionFormData, PermissionItem } from 
 
 export const PermissionListPage: React.FC = () => {
 	const dispatch = useAppDispatch();
+	const { hasPermission } = usePermission();
+	const canManage = hasPermission('user.permissions');
 	const metadata = useAppSelector((state) => state.metadata.data);
 	const { permissions, loading, submitting, filters, pagination, modalOpen, editingPermission } = useAppSelector((state) => state.permission);
 
@@ -53,15 +56,18 @@ export const PermissionListPage: React.FC = () => {
 			title="Permission Management"
 			description="Define granular capabilities, review module actions, and control role-based access points"
 			extraActions={
-				<Button type="primary" icon={<PlusOutlined />} onClick={() => dispatch(openCreatePermissionModal())}>
-					Add Permission
-				</Button>
+				canManage ? (
+					<Button type="primary" icon={<PlusOutlined />} onClick={() => dispatch(openCreatePermissionModal())}>
+						Add Permission
+					</Button>
+				) : undefined
 			}
 			filters={filterConfigs}
 			onFilterChange={(f) => dispatch(setPermissionFilters(f as PermissionFilterParams))}
 		>
 			<PermissionTable
 				permissions={permissions}
+				canManage={canManage}
 				loading={loading}
 				pagination={pagination}
 				onTableChange={(p) => dispatch(setPermissionPagination({ current: p.current || 1, pageSize: p.pageSize || defaultPagination.pageSize }))}

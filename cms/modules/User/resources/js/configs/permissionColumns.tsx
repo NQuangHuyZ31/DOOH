@@ -8,7 +8,7 @@ import type { PermissionItem } from '../types/permission';
 
 const { Text } = Typography;
 
-export const getPermissionColumns = (onEdit: (permission: PermissionItem) => void, onDelete: (id: number) => void, moduleOptions?: MetadataOption[]): ColumnsType<PermissionItem> => {
+export const getPermissionColumns = (onEdit: (permission: PermissionItem) => void, onDelete: (id: number) => void, moduleOptions?: MetadataOption[], canManage = true): ColumnsType<PermissionItem> => {
 	const colorMap = (moduleOptions || []).reduce<Record<string, string>>((acc, item) => {
 		if (item.color) {
 			acc[item.value.toLowerCase()] = item.color;
@@ -16,7 +16,7 @@ export const getPermissionColumns = (onEdit: (permission: PermissionItem) => voi
 		return acc;
 	}, {});
 
-	return [
+	const columns: ColumnsType<PermissionItem> = [
 		{
 			title: 'Module',
 			dataIndex: 'module',
@@ -60,7 +60,10 @@ export const getPermissionColumns = (onEdit: (permission: PermissionItem) => voi
 			align: 'center',
 			render: (count?: number) => <Badge count={count ?? 0} showZero style={{ backgroundColor: (count ?? 0) > 0 ? '#52c41a' : '#d9d9d9' }} />,
 		},
-		{
+	];
+
+	if (canManage) {
+		columns.push({
 			title: 'Actions',
 			key: 'actions',
 			width: 120,
@@ -80,6 +83,8 @@ export const getPermissionColumns = (onEdit: (permission: PermissionItem) => voi
 					</Popconfirm>
 				</Space>
 			),
-		},
-	];
+		});
+	}
+
+	return columns;
 };
