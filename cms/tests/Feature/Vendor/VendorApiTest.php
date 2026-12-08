@@ -462,6 +462,7 @@ class VendorApiTest extends TestCase
 
 	public function test_internal_vendor_lookup_by_key_hash(): void
 	{
+		config()->set('modules.is_verify_internal_secret', true);
 		config()->set('modules.internal_secret', 'test-internal-secret');
 		$hash = hash('sha256', 'dooh_live_internal_key');
 		$vendor = Vendor::create([

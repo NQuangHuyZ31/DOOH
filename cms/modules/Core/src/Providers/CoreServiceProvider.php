@@ -2,8 +2,11 @@
 
 namespace Modules\Core\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Modules\Core\Console\Commands\PruneTmpUploadsCommand;
@@ -52,6 +55,7 @@ class CoreServiceProvider extends ServiceProvider
 
         // 2. Register modular Blade directives for entrypoints.json
         $this->registerBladeDirectives();
+        $this->configureRateLimiting();
 
         // 3. Auto-discover migrations from all modules
         if (is_dir($modulesPath)) {
@@ -95,6 +99,37 @@ class CoreServiceProvider extends ServiceProvider
         Blade::directive('moduleAssets', function ($expression) {
             $expr = $expression ?: 'null';
             return "<?php echo app(\\Modules\\Core\\Support\\ModuleRegistry::class)->renderAssets($expr); ?>";
+        });
+    }
+
+    protected function configureRateLimiting(): void
+    {
+        RateLimiter::for('cms-api', function (Request $request) {
+            $userId = $request->user()?->id ?? auth('sanctum')->id();
+            $actorKey = $userId ? "user:{$userId}" : 'ip:' . $request->ip();
+            $path = trim(strtolower($request->path()), '/');
+
+            $isHeavy = str_contains($path, '/upload')
+                || str_contains($path, '/export')
+                || str_contains($path, '/parse-vast')
+                || (str_contains($path, '/user/') && str_ends_with($path, '/reset-password'));
+
+            $maxAttempts = $isHeavy
+                ? (int) config('modules.rate_limit.heavy_per_minute', 20)
+                : ($userId
+                    ? (int) config('modules.rate_limit.auth_per_minute', 120)
+                    : (int) config('modules.rate_limit.guest_per_minute', 60));
+
+            return Limit::perMinute($maxAttempts)
+                ->by(($isHeavy ? 'heavy:' : 'api:') . $actorKey)
+                ->response(function (Request $req, array $headers) {
+                    $retryAfter = (int) ($headers['Retry-After'] ?? 60);
+
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => "Too many requests. Please try again in {$retryAfter} seconds.",
+                    ], 429, $headers);
+                });
         });
     }
 

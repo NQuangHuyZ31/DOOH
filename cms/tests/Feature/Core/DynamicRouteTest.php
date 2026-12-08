@@ -4,6 +4,9 @@ namespace Tests\Feature\Core;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Mockery;
+use Modules\Log\Repositories\Interfaces\TrackingLogRepositoryInterface;
+use Modules\Report\Repositories\Interfaces\DailyReportRepositoryInterface;
 use Modules\User\Database\Seeders\RolePermissionSeeder;
 use Modules\User\Models\Role;
 use Modules\User\Models\User;
@@ -41,10 +44,10 @@ class DynamicRouteTest extends TestCase
     {
         $this->authenticateAsSuperAdmin();
 
-        $response = $this->getJson('/admin/api/delivery');
+        $response = $this->getJson('/admin/api/delivery/campaign');
         $response->assertStatus(200)
             ->assertJsonPath('status', 'success')
-            ->assertJsonPath('data.module', 'Delivery');
+            ->assertJsonStructure(['status', 'message', 'data', 'pagination']);
     }
 
     public function test_creative_module_route(): void
@@ -71,20 +74,27 @@ class DynamicRouteTest extends TestCase
     {
         $this->authenticateAsSuperAdmin();
 
-        $response = $this->getJson('/admin/api/report');
+        $mock = Mockery::mock(DailyReportRepositoryInterface::class);
+        $mock->shouldReceive('queryFiltered')->andReturn([]);
+        $mock->shouldReceive('aggregateHourlyFromRawLogs')->andReturn([]);
+        $this->app->instance(DailyReportRepositoryInterface::class, $mock);
+
+        $response = $this->getJson('/admin/api/report/overview');
         $response->assertStatus(200)
-            ->assertJsonPath('status', 'success')
-            ->assertJsonPath('data.module', 'Report');
+            ->assertJsonPath('status', 'success');
     }
 
     public function test_log_module_route(): void
     {
         $this->authenticateAsSuperAdmin();
 
-        $response = $this->getJson('/admin/api/log');
+        $mock = Mockery::mock(TrackingLogRepositoryInterface::class);
+        $mock->shouldReceive('paginateFiltered')->andReturn(['items' => [], 'total' => 0, 'current_page' => 1, 'per_page' => 25, 'last_page' => 1]);
+        $this->app->instance(TrackingLogRepositoryInterface::class, $mock);
+
+        $response = $this->getJson('/admin/api/log/tracking');
         $response->assertStatus(200)
-            ->assertJsonPath('status', 'success')
-            ->assertJsonPath('data.module', 'Log');
+            ->assertJsonPath('status', 'success');
     }
 
     public function test_auth_module_route(): void

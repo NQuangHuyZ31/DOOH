@@ -16,7 +16,7 @@ class DynamicRouteResovle
         $modules = self::getRegisteredModuleRoutes();
 
         foreach ($modules as $moduleSlug) {
-            $middlewares = ['api'];
+            $middlewares = ['api', 'throttle:cms-api'];
             if ($moduleSlug !== 'auth') {
                 $middlewares[] = CheckModulePermission::class;
             }

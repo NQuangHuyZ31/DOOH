@@ -157,11 +157,13 @@ class PermissionApiTest extends TestCase
         $this->assertDatabaseMissing('permissions', ['id' => $perm->id]);
     }
 
-    public function test_non_super_admin_without_user_roles_permission_cannot_mutate_permissions(): void
+    public function test_non_super_admin_without_user_permissions_cannot_mutate_permissions(): void
     {
         $adminRole = Role::create(['name' => 'admin', 'display_name' => 'Admin']);
         $viewPerm = Permission::create(['name' => 'user.view', 'module' => 'user', 'display_name' => 'View Users']);
-        $adminRole->permissions()->sync([$viewPerm->id]);
+        $rolesPerm = Permission::create(['name' => 'user.roles', 'module' => 'user', 'display_name' => 'Manage Roles']);
+        $managePerm = Permission::create(['name' => 'user.permissions', 'module' => 'user', 'display_name' => 'Manage Permissions']);
+        $adminRole->permissions()->sync([$viewPerm->id, $rolesPerm->id]);
 
         $admin = User::create(['name' => 'Admin', 'email' => 'admin.perm@example.com', 'password' => 'Password123!', 'role_id' => $adminRole->id, 'permission_type' => User::PERMISSION_TYPE_ROLE]);
         $this->actingAs($admin, 'sanctum');
@@ -170,6 +172,9 @@ class PermissionApiTest extends TestCase
         $this->postJson('/admin/api/user/permission', ['name' => 'blocked.perm', 'module' => 'user', 'display_name' => 'Blocked'])->assertStatus(403);
         $this->putJson("/admin/api/user/permission/{$viewPerm->id}", ['display_name' => 'Hacked'])->assertStatus(403);
         $this->deleteJson("/admin/api/user/permission/{$viewPerm->id}")->assertStatus(403);
+
+        $adminRole->permissions()->sync([$viewPerm->id, $managePerm->id]);
+        $this->postJson('/admin/api/user/permission', ['name' => 'allowed.perm', 'module' => 'user', 'display_name' => 'Allowed'])->assertStatus(201);
     }
 
     public function test_delete_permission_assigned_to_role_returns_422(): void
