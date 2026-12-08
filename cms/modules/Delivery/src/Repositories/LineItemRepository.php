@@ -109,6 +109,22 @@ class LineItemRepository extends BaseRepository implements LineItemRepositoryInt
 			->count();
 	}
 
+	public function updateDeliveredCounters(int $lineItemId, int $impressions, int $completes): void
+	{
+		$this->model->newQuery()->whereKey($lineItemId)->update([
+			'total_delivered_impressions' => $impressions,
+			'total_delivered_completes' => $completes,
+		]);
+	}
+
+	public function getScreenIdsByLineItemIds(array $lineItemIds): array
+	{
+		$ids = array_values(array_unique(array_filter(array_map('intval', $lineItemIds))));
+		if (empty($ids)) return [];
+
+		return DB::table('line_item_screens')->whereIn('line_item_id', $ids)->distinct()->pluck('screen_id')->map(fn ($id) => (int) $id)->all();
+	}
+
 	protected function countActiveLineItemsByPivot(string $pivotTable, string $foreignKey, array $entityIds): array
 	{
 		$ids = array_values(array_unique(array_filter(array_map('intval', $entityIds))));

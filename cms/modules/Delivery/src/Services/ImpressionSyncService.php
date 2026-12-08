@@ -5,25 +5,34 @@ namespace Modules\Delivery\Services;
 use Illuminate\Support\Facades\Redis;
 use Modules\Core\Support\PlaylistCacheHelper;
 use Modules\Delivery\Repositories\Interfaces\LineItemRepositoryInterface;
-use Modules\Report\Repositories\Interfaces\DailyReportRepositoryInterface;
+use Modules\Report\Services\ReportService;
 use Throwable;
 
 class ImpressionSyncService
 {
 	public function __construct(
-		protected DailyReportRepositoryInterface $dailyReportRepo,
+		protected ReportService $reportService,
 		protected LineItemRepositoryInterface $lineItemRepo
 	) {}
 
 	public function syncAll(): array
 	{
-		$totals = $this->dailyReportRepo->sumTotalsByLineItem();
+		$totals = $this->reportService->sumTotalsByLineItem();
+		if (empty($totals)) {
+			return ['synced' => 0, 'capped' => 0];
+		}
+
+		$snapshots = $this->lineItemRepo
+			->findMinimalByIds(array_map('intval', array_keys($totals)), ['id', 'target_impressions', 'total_delivered_impressions', 'total_delivered_completes', 'deleted_at'])
+			->keyBy('id');
 		$synced = 0;
-		$capped = 0;
+		$newlyCappedIds = [];
+		$redisSyncMap = [];
 
 		foreach ($totals as $lineItemId => $counts) {
-			$item = $this->lineItemRepo->find((int) $lineItemId);
-			if (!$item) {
+			$id = (int) $lineItemId;
+			$item = $snapshots->get($id);
+			if (!$item || $item->deleted_at !== null) {
 				continue;
 			}
 
@@ -33,37 +42,46 @@ class ImpressionSyncService
 			$prevComp = (int) ($item->total_delivered_completes ?? 0);
 
 			if ($newImp !== $prevImp || $newComp !== $prevComp) {
-				$this->lineItemRepo->update($item->id, [
-					'total_delivered_impressions' => $newImp,
-					'total_delivered_completes' => $newComp,
-				]);
+				$this->lineItemRepo->updateDeliveredCounters($id, $newImp, $newComp);
 				$synced++;
 			}
 
-			$this->reconcileLifetimeRedisCap((int) $item->id, $newImp);
+			if ($newImp > 0) {
+				$redisSyncMap[$id] = $newImp;
+			}
 
 			$target = (int) ($item->target_impressions ?? 0);
 			if ($target > 0 && $newImp >= $target && $prevImp < $target) {
-				$screenIds = $item->relationLoaded('screens') ? $item->screens->pluck('id')->all() : [];
-				PlaylistCacheHelper::evictTargets($screenIds);
-				$capped++;
+				$newlyCappedIds[] = $id;
 			}
 		}
 
-		return ['synced' => $synced, 'capped' => $capped];
+		$this->reconcileLifetimeRedisCaps($redisSyncMap);
+
+		if (!empty($newlyCappedIds)) {
+			PlaylistCacheHelper::evictTargets($this->lineItemRepo->getScreenIdsByLineItemIds($newlyCappedIds));
+		}
+
+		return ['synced' => $synced, 'capped' => count($newlyCappedIds)];
 	}
 
-	protected function reconcileLifetimeRedisCap(int $lineItemId, int $mongoImpressions): void
+	protected function reconcileLifetimeRedisCaps(array $impressionsByLineItem): void
 	{
-		if ($mongoImpressions <= 0) {
+		if (empty($impressionsByLineItem)) {
 			return;
 		}
 		try {
-			$key = "cap:lifetime:{$lineItemId}";
-			$redisVal = (int) (Redis::get($key) ?? 0);
-			// Only raise Redis counter if MongoDB is ahead (e.g. after a Redis restart/flush)
-			if ($mongoImpressions > $redisVal) {
-				Redis::set($key, (string) $mongoImpressions);
+			$ids = array_keys($impressionsByLineItem);
+			$keys = array_map(fn (int $id) => "cap:lifetime:{$id}", $ids);
+			$values = Redis::mget($keys);
+
+			foreach ($ids as $idx => $id) {
+				$mongoImp = $impressionsByLineItem[$id];
+				$redisVal = (int) ($values[$idx] ?? 0);
+				// Only raise Redis counter if MongoDB is ahead (e.g. after a Redis restart/flush)
+				if ($mongoImp > $redisVal) {
+					Redis::set($keys[$idx], (string) $mongoImp);
+				}
 			}
 		} catch (Throwable) {
 			// Skip silently if Redis is temporarily unavailable
