@@ -9,6 +9,9 @@ class ScreenResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $user = $request->user() ?? auth('sanctum')->user() ?? auth()->user();
+        $canViewSecret = $user && ((method_exists($user, 'hasRole') && $user->hasRole('super_admin')) || (method_exists($user, 'hasPermission') && $user->hasPermission('venue.edit')));
+
         return [
             'id' => $this->id,
             'venue_id' => $this->venue_id,
@@ -28,7 +31,7 @@ class ScreenResource extends JsonResource
             'loop_duration_seconds' => (int) $this->loop_duration_seconds,
             'default_slot_seconds' => (int) $this->default_slot_seconds,
             'hardware_device_uid' => $this->hardware_device_uid,
-            'secret_key' => $this->secret_key,
+            'secret_key' => $this->when($canViewSecret, $this->secret_key),
             'connectivity_status' => $this->connectivity_status,
             'last_heartbeat_at' => $this->last_heartbeat_at?->toISOString(),
             'player_app_version' => $this->player_app_version,

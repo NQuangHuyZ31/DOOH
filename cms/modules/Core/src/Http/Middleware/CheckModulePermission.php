@@ -84,6 +84,9 @@ class CheckModulePermission
         if ($module === 'simulator' && $method !== 'GET' && $method !== 'HEAD') {
             return 'simulator.control';
         }
+        if ($module === 'venue' && $method !== 'GET' && $method !== 'HEAD' && preg_match('#/venue/screen/\d+/regenerate-key(/|$)#i', '/' . ltrim($request->path(), '/'))) {
+            return 'venue.edit';
+        }
         if ($module === 'creative') {
             $path = '/' . ltrim($request->path(), '/');
             if ($method !== 'GET' && $method !== 'HEAD' && preg_match('#/creative/(\d+/status|batch-status)(/|$)#i', $path)) {

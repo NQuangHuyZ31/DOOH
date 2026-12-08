@@ -298,4 +298,31 @@ class VenueApiTest extends TestCase
 			->assertStatus(200)
 			->assertJsonPath('status', 'success');
 	}
+
+	public function test_media_owner_cannot_forge_or_transfer_media_owner_id(): void
+	{
+		$role = \Modules\User\Models\Role::firstOrCreate(['name' => 'media_owner'], ['display_name' => 'Media Owner']);
+		$perms = collect(['venue.view', 'venue.create', 'venue.edit'])->map(fn ($name) => \Modules\User\Models\Permission::firstOrCreate(['name' => $name], ['display_name' => $name, 'module' => 'venue', 'action' => explode('.', $name)[1]])->id)->all();
+		$role->permissions()->syncWithoutDetaching($perms);
+
+		$ownerA = \Modules\User\Models\User::create(['name' => 'Owner A', 'email' => 'vn.owner.a@dooh.media', 'password' => \Illuminate\Support\Facades\Hash::make('password123'), 'role_id' => $role->id, 'permission_type' => \Modules\User\Models\User::PERMISSION_TYPE_ROLE]);
+		$ownerB = \Modules\User\Models\User::create(['name' => 'Owner B', 'email' => 'vn.owner.b@dooh.media', 'password' => \Illuminate\Support\Facades\Hash::make('password123'), 'role_id' => $role->id, 'permission_type' => \Modules\User\Models\User::PERMISSION_TYPE_ROLE]);
+
+		\Laravel\Sanctum\Sanctum::actingAs($ownerA);
+
+		$createRes = $this->postJson('/admin/api/venue', [
+			'code' => 'VN-FORGE-01',
+			'name' => 'Forged Owner Venue',
+			'media_owner_id' => $ownerB->id,
+			'status' => 'active',
+		]);
+		$createRes->assertStatus(201)->assertJsonPath('data.media_owner_id', $ownerA->id);
+
+		$venueId = $createRes->json('data.id');
+		$this->putJson("/admin/api/venue/{$venueId}", [
+			'code' => 'VN-FORGE-01',
+			'name' => 'Transferred Owner Venue',
+			'media_owner_id' => $ownerB->id,
+		])->assertStatus(200)->assertJsonPath('data.media_owner_id', $ownerA->id);
+	}
 }

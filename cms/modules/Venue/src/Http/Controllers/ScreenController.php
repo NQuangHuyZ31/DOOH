@@ -12,9 +12,7 @@ use Modules\Venue\Services\ScreenService;
 
 class ScreenController extends BaseController
 {
-    public function __construct(
-        protected ScreenService $screenService
-    ) {}
+    public function __construct(protected ScreenService $screenService) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -70,8 +68,12 @@ class ScreenController extends BaseController
         return $this->respondSuccess(['deleted' => true], 'Screen deleted successfully.');
     }
 
-    public function regenerateKey(int|string $id): JsonResponse
+    public function regenerateKey(Request $request, int|string $id): JsonResponse
     {
+        if (!$request->isMethod('post')) {
+            return $this->respondError('Method not allowed.', 405);
+        }
+
         $newKey = $this->screenService->regenerateSecretKey($id);
         if (!$newKey) {
             return $this->respondNotFound('Screen not found.');

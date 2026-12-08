@@ -18,6 +18,10 @@ class Screen extends Model
 
     protected string $ownerRelation = 'venue';
 
+    protected $hidden = [
+        'secret_key',
+    ];
+
     protected $fillable = [
         'venue_id',
         'code',

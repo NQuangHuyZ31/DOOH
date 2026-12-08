@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Form, Tabs, message } from 'antd';
 import { CustomModal } from '@core/components/CustomModal';
-import { useAppSelector } from '@core/store/hooks';
-import { venueApi } from '../Action/venueApi';
+import { useAppDispatch, useAppSelector } from '@core/store/hooks';
+import { extractErrorMessage } from '@core/utils/error';
+import { generateScreenCode } from '../store/venueThunk';
 import type { ScreenItem, VenueItem } from '../types/venue';
 import { ScreenGeneralPlaybackTab } from './ScreenGeneralPlaybackTab';
 import { ScreenPhysicalSpecsTab } from './ScreenPhysicalSpecsTab';
@@ -17,6 +18,7 @@ interface ScreenFormModalProps {
 }
 
 export const ScreenFormModal: React.FC<ScreenFormModalProps> = ({ open, venues, initialValues, loading, onCancel, onSubmit }) => {
+	const dispatch = useAppDispatch();
 	const [form] = Form.useForm();
 	const [generating, setGenerating] = useState(false);
 	const metadata = useAppSelector((state) => state.metadata.data);
@@ -47,11 +49,13 @@ export const ScreenFormModal: React.FC<ScreenFormModalProps> = ({ open, venues, 
 		if (!venue) return message.warning('Please select a venue first.');
 		setGenerating(true);
 		try {
-			const res = await venueApi.generateScreenCode(venue.code);
-			if (res.data?.data?.code) {
-				form.setFieldValue('code', res.data.data.code);
-				message.success(`Generated: ${res.data.data.code}`);
+			const code = await dispatch(generateScreenCode(venue.code)).unwrap();
+			if (code) {
+				form.setFieldValue('code', code);
+				message.success(`Generated: ${code}`);
 			}
+		} catch (err: unknown) {
+			message.error(extractErrorMessage(err, 'Failed to generate screen code.'));
 		} finally { setGenerating(false); }
 	};
 

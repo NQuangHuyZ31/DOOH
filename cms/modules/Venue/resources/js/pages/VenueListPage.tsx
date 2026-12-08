@@ -5,6 +5,7 @@ import { PlusOutlined, ReloadOutlined, CompassOutlined } from '@ant-design/icons
 import { DynamicFilterBar } from '@core/components/DynamicFilterBar';
 import { ListLayout } from '@core/components/ListLayout';
 import { useCrudHandlers } from '@core/hooks/useCrudHandlers';
+import { usePermission } from '@core/hooks/usePermission';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { VenueStatsBar } from '../components/VenueStatsBar';
 import { ScreenTable } from '../components/ScreenTable';
@@ -24,6 +25,9 @@ type VenueModalState = { type: 'venue'; item: VenueItem | null } | { type: 'scre
 export const VenueListPage: React.FC = () => {
 	const dispatch = useAppDispatch();
 	const navigate = useNavigate();
+	const { hasPermission } = usePermission();
+	const [canCreate, canEdit, canDelete, canViewSimulator] = [hasPermission('venue.create'), hasPermission('venue.edit'), hasPermission('venue.delete'), hasPermission('simulator.view')];
+
 	const { venues, venuePagination, venueFilters, screens, screenPagination, screenFilters, loading, submitting } = useAppSelector((state) => state.venue);
 	const metadata = useAppSelector((state) => state.metadata.data);
 	const [activeTab, setActiveTab] = useState<'screens' | 'venues'>('screens');
@@ -66,9 +70,11 @@ export const VenueListPage: React.FC = () => {
 		<Space>
 			<Button icon={<CompassOutlined />} onClick={() => setModal({ type: 'map' })}>View on Map</Button>
 			<Button icon={<ReloadOutlined />} onClick={() => { loadVenues(); loadScreens(); }}>Refresh</Button>
-			<Button type="primary" icon={<PlusOutlined />} onClick={() => setModal({ type: activeTab === 'screens' ? 'screen' : 'venue', item: null })}>
-				{activeTab === 'screens' ? 'Register Screen' : 'Add Venue'}
-			</Button>
+			{canCreate && (
+				<Button type="primary" icon={<PlusOutlined />} onClick={() => setModal({ type: activeTab === 'screens' ? 'screen' : 'venue', item: null })}>
+					{activeTab === 'screens' ? 'Register Screen' : 'Add Venue'}
+				</Button>
+			)}
 		</Space>
 	);
 
@@ -79,7 +85,7 @@ export const VenueListPage: React.FC = () => {
 			children: (
 				<Space direction="vertical" size="middle" style={{ width: '100%', padding: '12px 0' }}>
 					<DynamicFilterBar filters={screenFilterConfigs} onChange={(f) => dispatch(setScreenFilters(f as ScreenQueryParams))} />
-					<ScreenTable data={screens} loading={loading} pagination={{ ...screenPagination, onChange: (page, pageSize) => dispatch(setScreenPagination({ current: page, pageSize })) }} onEdit={(item) => setModal({ type: 'screen', item })} onDelete={handleDeleteScreen} onPreview={() => navigate('/admin/simulator')} onShowCredentials={(item) => setModal({ type: 'credentials', screenId: item.id })} />
+					<ScreenTable data={screens} loading={loading} pagination={{ ...screenPagination, onChange: (page, pageSize) => dispatch(setScreenPagination({ current: page, pageSize })) }} canEdit={canEdit} canDelete={canDelete} canViewSimulator={canViewSimulator} onEdit={(item) => setModal({ type: 'screen', item })} onDelete={handleDeleteScreen} onPreview={() => navigate('/admin/simulator')} onShowCredentials={(item) => setModal({ type: 'credentials', screenId: item.id })} />
 				</Space>
 			),
 		},
@@ -89,7 +95,7 @@ export const VenueListPage: React.FC = () => {
 			children: (
 				<Space direction="vertical" size="middle" style={{ width: '100%', padding: '12px 0' }}>
 					<DynamicFilterBar filters={venueFilterConfigs} onChange={(f) => dispatch(setVenueFilters(f as VenueQueryParams))} />
-					<VenueTable data={venues} loading={loading} pagination={{ ...venuePagination, onChange: (page, pageSize) => dispatch(setVenuePagination({ current: page, pageSize })) }} onEdit={(item) => setModal({ type: 'venue', item })} onDelete={handleDeleteVenue} />
+					<VenueTable data={venues} loading={loading} pagination={{ ...venuePagination, onChange: (page, pageSize) => dispatch(setVenuePagination({ current: page, pageSize })) }} canEdit={canEdit} canDelete={canDelete} onEdit={(item) => setModal({ type: 'venue', item })} onDelete={handleDeleteVenue} />
 				</Space>
 			),
 		},
@@ -101,7 +107,7 @@ export const VenueListPage: React.FC = () => {
 			<Tabs activeKey={activeTab} onChange={(k) => setActiveTab(k as 'screens' | 'venues')} items={tabItems} />
 			<VenueFormModal open={modal?.type === 'venue'} initialValues={modal?.type === 'venue' ? modal.item : null} loading={submitting} onCancel={() => setModal(null)} onSubmit={handleSaveVenue} />
 			<ScreenFormModal open={modal?.type === 'screen'} venues={venues} initialValues={modal?.type === 'screen' ? modal.item : null} loading={submitting} onCancel={() => setModal(null)} onSubmit={handleSaveScreen} />
-			<ScreenCredentialsModal open={modal?.type === 'credentials'} screenId={modal?.type === 'credentials' ? modal.screenId : null} onClose={() => setModal(null)} />
+			<ScreenCredentialsModal open={modal?.type === 'credentials'} screenId={modal?.type === 'credentials' ? modal.screenId : null} canEdit={canEdit} onClose={() => setModal(null)} />
 			<VenueMapModal open={modal?.type === 'map'} venues={venues} onCancel={() => setModal(null)} />
 		</ListLayout>
 	);

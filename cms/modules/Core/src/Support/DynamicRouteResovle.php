@@ -105,6 +105,9 @@ class DynamicRouteResovle
     ): array {
         $targetController = (!empty($controller) && strtolower($controller) !== 'index') ? $controller : $moduleSlug;
         $controllerName = Str::studly($targetController) . 'Controller';
+        if (str_starts_with($controllerName, 'Internal')) {
+            return ['error' => "Controller [{$controllerName}] is not accessible via dynamic routes."];
+        }
         $controllerClass = "Modules\\{$moduleName}\\Http\\Controllers\\{$controllerName}";
 
         if (class_exists($controllerClass)) {

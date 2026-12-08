@@ -1,10 +1,13 @@
 import React from 'react';
-import { Space, Button, Popconfirm, Tag, Tooltip } from 'antd';
+import { Space, Button, Popconfirm, Tag, Tooltip, Typography } from 'antd';
 import { EditOutlined, DeleteOutlined, PlayCircleOutlined, KeyOutlined } from '@ant-design/icons';
 import { StatusTag } from '@core/components/StatusTag';
 import type { ScreenItem } from '../types/venue';
 
 interface ScreenColumnActions {
+	canEdit: boolean;
+	canDelete: boolean;
+	canViewSimulator: boolean;
 	onEdit: (item: ScreenItem) => void;
 	onDelete: (id: number) => void;
 	onPreview: (item: ScreenItem) => void;
@@ -13,7 +16,7 @@ interface ScreenColumnActions {
 
 const ORIENT_COLORS: Record<string, string> = { landscape: 'cyan', portrait: 'magenta', square: 'blue', ribbon: 'purple', custom: 'default' };
 
-export const getScreenColumns = ({ onEdit, onDelete, onPreview, onShowCredentials }: ScreenColumnActions) => [
+export const getScreenColumns = ({ canEdit, canDelete, canViewSimulator, onEdit, onDelete, onPreview, onShowCredentials }: ScreenColumnActions) => [
 	{
 		title: 'Screen Code',
 		dataIndex: 'code',
@@ -29,11 +32,11 @@ export const getScreenColumns = ({ onEdit, onDelete, onPreview, onShowCredential
 			<div>
 				<strong>{record.name}</strong>
 				{record.venue && (
-					<div style={{ fontSize: 12, color: '#8c8c8c' }}>
+					<Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
 						Venue: {record.venue.name} ({record.venue.code})
-					</div>
+					</Typography.Text>
 				)}
-				{record.sub_location && <div style={{ fontSize: 11, color: '#bfbfbf' }}>Spot: {record.sub_location}</div>}
+				{record.sub_location && <Typography.Text type="secondary" style={{ display: 'block', fontSize: 11 }}>Spot: {record.sub_location}</Typography.Text>}
 			</div>
 		),
 	},
@@ -46,9 +49,9 @@ export const getScreenColumns = ({ onEdit, onDelete, onPreview, onShowCredential
 				<Tag color={ORIENT_COLORS[record.orientation] || 'blue'}>
 					{record.resolution_width} × {record.resolution_height}
 				</Tag>
-				<div style={{ fontSize: 11, color: '#8c8c8c', marginTop: 2 }}>
+				<Typography.Text type="secondary" style={{ display: 'block', fontSize: 11, marginTop: 2 }}>
 					{record.aspect_ratio || '16:9'} • {record.orientation}
-				</div>
+				</Typography.Text>
 			</div>
 		),
 	},
@@ -70,7 +73,7 @@ export const getScreenColumns = ({ onEdit, onDelete, onPreview, onShowCredential
 		render: (val: string, record: ScreenItem) => (
 			<div>
 				<StatusTag status={val || 'offline'} />
-				{record.last_heartbeat_at && <div style={{ fontSize: 11, color: '#8c8c8c', marginTop: 2 }}>{record.last_heartbeat_at.slice(0, 16).replace('T', ' ')}</div>}
+				{record.last_heartbeat_at && <Typography.Text type="secondary" style={{ display: 'block', fontSize: 11, marginTop: 2 }}>{record.last_heartbeat_at.slice(0, 16).replace('T', ' ')}</Typography.Text>}
 			</div>
 		),
 	},
@@ -89,34 +92,43 @@ export const getScreenColumns = ({ onEdit, onDelete, onPreview, onShowCredential
 			);
 		},
 	},
-	{
-		title: 'Actions',
-		key: 'actions',
-		width: 150,
-		render: (_: unknown, record: ScreenItem) => {
-			const activeCount = record.active_line_items_count || 0;
-			return (
-				<Space size="small">
-					<Tooltip title="Open Edge Player Simulator">
-						<Button type="link" size="small" icon={<PlayCircleOutlined />} onClick={() => onPreview(record)} />
-					</Tooltip>
-					<Tooltip title="Player Auth Key">
-						<Button type="link" size="small" icon={<KeyOutlined />} onClick={() => onShowCredentials(record)} />
-					</Tooltip>
-					<Button type="link" size="small" icon={<EditOutlined />} onClick={() => onEdit(record)} />
-					{activeCount > 0 ? (
-						<Tooltip title={`Cannot delete: targeted by ${activeCount} active line item(s). Pause or detach it first.`}>
-							<span>
-								<Button type="link" size="small" danger disabled icon={<DeleteOutlined />} />
-							</span>
-						</Tooltip>
-					) : (
-						<Popconfirm title="Delete Screen" description="Delete this screen from delivery playlists?" onConfirm={() => onDelete(record.id)} okText="Yes" cancelText="No">
-							<Button type="link" size="small" danger icon={<DeleteOutlined />} />
-						</Popconfirm>
-					)}
-				</Space>
-			);
-		},
-	},
+	...(canViewSimulator || canEdit || canDelete
+		? [
+				{
+					title: 'Actions',
+					key: 'actions',
+					width: 150,
+					render: (_: unknown, record: ScreenItem) => {
+						const activeCount = record.active_line_items_count || 0;
+						return (
+							<Space size="small">
+								{canViewSimulator && (
+									<Tooltip title="Open Edge Player Simulator">
+										<Button type="link" size="small" icon={<PlayCircleOutlined />} onClick={() => onPreview(record)} />
+									</Tooltip>
+								)}
+								{canEdit && (
+									<Tooltip title="Player Auth Key">
+										<Button type="link" size="small" icon={<KeyOutlined />} onClick={() => onShowCredentials(record)} />
+									</Tooltip>
+								)}
+								{canEdit && <Button type="link" size="small" icon={<EditOutlined />} onClick={() => onEdit(record)} />}
+								{canDelete &&
+									(activeCount > 0 ? (
+										<Tooltip title={`Cannot delete: targeted by ${activeCount} active line item(s). Pause or detach it first.`}>
+											<span>
+												<Button type="link" size="small" danger disabled icon={<DeleteOutlined />} />
+											</span>
+										</Tooltip>
+									) : (
+										<Popconfirm title="Delete Screen" description="Delete this screen from delivery playlists?" onConfirm={() => onDelete(record.id)} okText="Yes" cancelText="No">
+											<Button type="link" size="small" danger icon={<DeleteOutlined />} />
+										</Popconfirm>
+									))}
+							</Space>
+						);
+					},
+				},
+			]
+		: []),
 ];
