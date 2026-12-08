@@ -3,7 +3,7 @@
 namespace Modules\Venue\Database\Seeders;
 
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Str;
+use Modules\Core\Support\HmacKeyUtil;
 use Modules\Venue\Models\Screen;
 use Modules\Venue\Models\Venue;
 
@@ -74,7 +74,7 @@ class VenueSeeder extends Seeder
                 'loop_duration_seconds' => 120,
                 'default_slot_seconds' => 15,
                 'hardware_device_uid' => 'BOX-SGN-LM81-01',
-                'secret_key' => Str::random(40),
+                'secret_key' => HmacKeyUtil::generateScopedKey('screen', 'SCR-SGN-LM81-01', config('venue.screen_master_secret')),
                 'connectivity_status' => 'online',
                 'last_heartbeat_at' => now(),
                 'player_app_version' => '1.0.0',
@@ -99,7 +99,7 @@ class VenueSeeder extends Seeder
                 'loop_duration_seconds' => 120,
                 'default_slot_seconds' => 15,
                 'hardware_device_uid' => 'BOX-SGN-LM81-02',
-                'secret_key' => Str::random(40),
+                'secret_key' => HmacKeyUtil::generateScopedKey('screen', 'SCR-SGN-LM81-02', config('venue.screen_master_secret')),
                 'connectivity_status' => 'online',
                 'last_heartbeat_at' => now(),
                 'player_app_version' => '1.0.0',
@@ -126,7 +126,7 @@ class VenueSeeder extends Seeder
                 'loop_duration_seconds' => 120,
                 'default_slot_seconds' => 15,
                 'hardware_device_uid' => 'BOX-HAN-NB-01',
-                'secret_key' => Str::random(40),
+                'secret_key' => HmacKeyUtil::generateScopedKey('screen', 'SCR-HAN-NOIBAI-T2-01', config('venue.screen_master_secret')),
                 'connectivity_status' => 'online',
                 'last_heartbeat_at' => now(),
                 'player_app_version' => '1.0.0',

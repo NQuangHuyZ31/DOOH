@@ -65,6 +65,7 @@ class RolePermissionSeeder extends Seeder
             ['name' => 'creative.view', 'module' => 'creative', 'display_name' => 'View Creatives', 'description' => 'Browse creative library and metadata'],
             ['name' => 'creative.create', 'module' => 'creative', 'display_name' => 'Create Creatives', 'description' => 'Create creative assets'],
             ['name' => 'creative.upload', 'module' => 'creative', 'display_name' => 'Upload Creatives', 'description' => 'Upload video and image assets'],
+            ['name' => 'creative.edit', 'module' => 'creative', 'display_name' => 'Edit Creatives', 'description' => 'Edit creative metadata and media'],
             ['name' => 'creative.approve', 'module' => 'creative', 'display_name' => 'Approve Creatives', 'description' => 'Validate and approve creative assets for broadcast'],
             ['name' => 'creative.delete', 'module' => 'creative', 'display_name' => 'Delete Creatives', 'description' => 'Archive or delete creative assets'],
 
@@ -111,7 +112,7 @@ class RolePermissionSeeder extends Seeder
         $adminPermissions = [
             'venue.view', 'venue.create', 'venue.edit', 'venue.delete',
             'vendor.view', 'vendor.create', 'vendor.edit', 'vendor.delete',
-            'creative.view', 'creative.upload', 'creative.approve', 'creative.delete',
+            'creative.view', 'creative.upload', 'creative.edit', 'creative.approve', 'creative.delete',
             'delivery.view', 'delivery.create', 'delivery.edit', 'delivery.delete', 'delivery.publish',
             'report.view', 'report.export',
             'log.view',
@@ -124,7 +125,7 @@ class RolePermissionSeeder extends Seeder
         // operator -> screens, scheduling, creatives, simulator, view reports
         $operatorPermissions = [
             'venue.view', 'venue.edit',
-            'creative.view', 'creative.upload',
+            'creative.view', 'creative.upload', 'creative.edit',
             'delivery.view', 'delivery.create', 'delivery.edit', 'delivery.delete', 'delivery.publish',
             'simulator.view', 'simulator.control',
             'report.view',

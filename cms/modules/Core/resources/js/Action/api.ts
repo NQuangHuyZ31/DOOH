@@ -6,6 +6,7 @@ const API_BASE_URL = '/admin/api';
 
 class ApiClient {
 	private client: AxiosInstance;
+	private isRedirecting401 = false;
 
 	constructor() {
 		this.client = axios.create({
@@ -31,7 +32,8 @@ class ApiClient {
 				if (error.response?.status === 401) {
 					clearAuthToken();
 					const loginPath = getLoginRoutePath();
-					if (window.location.pathname !== loginPath) {
+					if (!this.isRedirecting401 && window.location.pathname !== loginPath) {
+						this.isRedirecting401 = true;
 						window.location.href = loginPath;
 					}
 				}

@@ -385,4 +385,63 @@ class ScreenApiTest extends TestCase
 			->assertStatus(200)
 			->assertJsonPath('status', 'success');
 	}
+
+	public function test_dynamic_route_blocks_internal_controllers(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$this->getJson('/admin/api/venue/internal-screen/list-by-vendor')
+			->assertStatus(404)
+			->assertJsonPath('status', 'error');
+	}
+
+	public function test_regenerate_key_rejects_get_and_requires_venue_edit_and_hides_secret_for_viewer(): void
+	{
+		$this->authenticateAsSuperAdmin();
+
+		$venue = Venue::create(['code' => 'VN-RBAC-KEY', 'name' => 'Key RBAC Venue', 'status' => 'active']);
+		$screen = Screen::create(['venue_id' => $venue->id, 'code' => 'SCR-RBAC-KEY-01', 'name' => 'Key RBAC Screen', 'secret_key' => str_repeat('a', 64), 'status' => 'active']);
+
+		$this->getJson("/admin/api/venue/screen/{$screen->id}/regenerate-key")->assertStatus(405);
+
+		$role = \Modules\User\Models\Role::firstOrCreate(['name' => 'venue_viewer'], ['display_name' => 'Venue Viewer']);
+		$viewPerm = \Modules\User\Models\Permission::firstOrCreate(['name' => 'venue.view'], ['display_name' => 'View Venues', 'module' => 'venue', 'action' => 'view']);
+		$role->permissions()->sync([$viewPerm->id]);
+
+		$viewer = \Modules\User\Models\User::create([
+			'name' => 'Viewer User',
+			'email' => 'venue.viewer@dooh.media',
+			'password' => \Illuminate\Support\Facades\Hash::make('password123'),
+			'role_id' => $role->id,
+			'permission_type' => \Modules\User\Models\User::PERMISSION_TYPE_ROLE,
+		]);
+		\Laravel\Sanctum\Sanctum::actingAs($viewer);
+
+		$this->postJson("/admin/api/venue/screen/{$screen->id}/regenerate-key")->assertStatus(403);
+		$this->getJson('/admin/api/venue/screen')->assertStatus(200)->assertJsonMissingPath('data.0.secret_key');
+	}
+
+	public function test_media_owner_cannot_create_or_reassign_screen_into_another_owners_venue(): void
+	{
+		$role = \Modules\User\Models\Role::firstOrCreate(['name' => 'media_owner'], ['display_name' => 'Media Owner']);
+		$perms = collect(['venue.view', 'venue.create', 'venue.edit'])->map(fn ($name) => \Modules\User\Models\Permission::firstOrCreate(['name' => $name], ['display_name' => $name, 'module' => 'venue', 'action' => explode('.', $name)[1]])->id)->all();
+		$role->permissions()->syncWithoutDetaching($perms);
+
+		$ownerA = \Modules\User\Models\User::create(['name' => 'Owner A', 'email' => 'scr.owner.a@dooh.media', 'password' => \Illuminate\Support\Facades\Hash::make('password123'), 'role_id' => $role->id, 'permission_type' => \Modules\User\Models\User::PERMISSION_TYPE_ROLE]);
+		$ownerB = \Modules\User\Models\User::create(['name' => 'Owner B', 'email' => 'scr.owner.b@dooh.media', 'password' => \Illuminate\Support\Facades\Hash::make('password123'), 'role_id' => $role->id, 'permission_type' => \Modules\User\Models\User::PERMISSION_TYPE_ROLE]);
+
+		$venueA = Venue::create(['code' => 'VN-OWN-A', 'name' => 'Venue A', 'media_owner_id' => $ownerA->id, 'status' => 'active']);
+		$venueB = Venue::create(['code' => 'VN-OWN-B', 'name' => 'Venue B', 'media_owner_id' => $ownerB->id, 'status' => 'active']);
+		$screenA = Screen::create(['venue_id' => $venueA->id, 'code' => 'SCR-OWN-A-01', 'name' => 'Screen A', 'status' => 'active']);
+
+		\Laravel\Sanctum\Sanctum::actingAs($ownerA);
+
+		$this->postJson('/admin/api/venue/screen', ['venue_id' => $venueB->id, 'name' => 'Hijacked Screen', 'resolution_width' => 1920, 'resolution_height' => 1080])
+			->assertStatus(422)
+			->assertJsonValidationErrors(['venue_id']);
+
+		$this->putJson("/admin/api/venue/screen/{$screenA->id}", ['venue_id' => $venueB->id])
+			->assertStatus(422)
+			->assertJsonValidationErrors(['venue_id']);
+	}
 }

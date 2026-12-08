@@ -12,12 +12,14 @@ interface VenueTableProps {
 		total: number;
 		onChange: (page: number, pageSize: number) => void;
 	};
+	canEdit?: boolean;
+	canDelete?: boolean;
 	onEdit: (item: VenueItem) => void;
 	onDelete: (id: number) => void;
 }
 
-export const VenueTable: React.FC<VenueTableProps> = ({ data, loading, pagination, onEdit, onDelete }) => {
-	const columns = useMemo(() => getVenueColumns({ onEdit, onDelete }), [onEdit, onDelete]);
+export const VenueTable: React.FC<VenueTableProps> = ({ data, loading, pagination, canEdit = false, canDelete = false, onEdit, onDelete }) => {
+	const columns = useMemo(() => getVenueColumns({ canEdit, canDelete, onEdit, onDelete }), [canEdit, canDelete, onEdit, onDelete]);
 
 	return <Table rowKey="id" columns={columns} dataSource={data} loading={loading} pagination={pagination} />;
 };

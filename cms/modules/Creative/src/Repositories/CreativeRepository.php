@@ -17,16 +17,13 @@ class CreativeRepository extends BaseRepository implements CreativeRepositoryInt
 
 	public function batchUpdateStatus(array $ids, string $status, ?string $rejectionReason = null, ?int $approverId = null): int
 	{
+		$isReviewed = in_array($status, ['approved', 'rejected'], true);
 		$data = [
 			'status' => $status,
-			'approved_by' => $approverId,
-			'approved_at' => now(),
+			'approved_by' => $isReviewed ? $approverId : null,
+			'approved_at' => $isReviewed ? now() : null,
+			'rejection_reason' => $status === 'rejected' ? $rejectionReason : null,
 		];
-		if ($status === 'approved') {
-			$data['rejection_reason'] = null;
-		} elseif ($status === 'rejected') {
-			$data['rejection_reason'] = $rejectionReason;
-		}
 
 		return $this->newQuery()
 			->whereIn('id', $ids)

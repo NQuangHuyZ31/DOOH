@@ -10,7 +10,7 @@ class HmacKeyUtil
 			return $customSecret;
 		}
 
-		$appKey = (string) config('app.key', '');
+		$appKey = (function_exists('app') && app()->bound('config')) ? (string) config('app.key', '') : '';
 		if (str_starts_with($appKey, 'base64:')) {
 			$decoded = base64_decode(substr($appKey, 7), true);
 			if ($decoded !== false && strlen($decoded) > 0) {
@@ -18,7 +18,11 @@ class HmacKeyUtil
 			}
 		}
 
-		return !empty($appKey) ? $appKey : 'dooh-fallback-secret-key-32chars!';
+		if (empty($appKey)) {
+			throw new \RuntimeException('APP_KEY must be configured for HMAC key operations.');
+		}
+
+		return $appKey;
 	}
 
 	public static function generateScopedKey(string $scope, string $identifier, ?string $masterSecret = null, int $nonceBytes = 16, int $signatureLength = 32): string

@@ -441,6 +441,7 @@ class CreativeApiTest extends TestCase
 		$portrait = Creative::create(['code' => 'CR-ORI-P', 'name' => 'Portrait Ad', 'type' => 'image', 'status' => 'approved', 'media_url' => 'https://example.com/p.jpg', 'width' => 1080, 'height' => 1920]);
 		$square = Creative::create(['code' => 'CR-ORI-S', 'name' => 'Square Ad', 'type' => 'image', 'status' => 'approved', 'media_url' => 'https://example.com/s.jpg', 'width' => 1080, 'height' => 1080]);
 		$ribbon = Creative::create(['code' => 'CR-ORI-R', 'name' => 'Ribbon Ad', 'type' => 'image', 'status' => 'approved', 'media_url' => 'https://example.com/r.jpg', 'width' => 3840, 'height' => 1080]);
+		Creative::create(['code' => 'CR-ORI-V', 'name' => 'Dynamic VAST', 'type' => 'vast', 'status' => 'approved', 'media_url' => 'https://example.com/vast.xml', 'width' => null, 'height' => null]);
 
 		$this->getJson('/admin/api/creative?orientation=landscape')->assertStatus(200)->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $landscape->id);
 		$this->getJson('/admin/api/creative?orientation=portrait')->assertStatus(200)->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $portrait->id);
@@ -669,5 +670,74 @@ class CreativeApiTest extends TestCase
 
 		$this->assertNull($updateRes->json('data.thumbnail_url'));
 		$this->assertFalse($disk->exists($thumbPath));
+	}
+
+	public function test_operator_can_upload_and_edit_but_cannot_approve_or_delete_creatives(): void
+	{
+		$this->seed(\Modules\User\Database\Seeders\RolePermissionSeeder::class);
+		$operatorRole = \Modules\User\Models\Role::where('name', 'operator')->firstOrFail();
+		$operator = \Modules\User\Models\User::create([
+			'name' => 'Op User',
+			'email' => 'op.creative@example.com',
+			'password' => 'Password123!',
+			'role_id' => $operatorRole->id,
+			'permission_type' => \Modules\User\Models\User::PERMISSION_TYPE_ROLE,
+		]);
+		$this->actingAs($operator, 'sanctum');
+
+		$createRes = $this->postJson('/admin/api/creative', [
+			'name' => 'Op Creative',
+			'type' => 'image',
+			'status' => 'approved',
+			'media_url' => 'https://cdn.example.com/op.jpg',
+			'width' => 1920,
+			'height' => 1080,
+		])->assertStatus(201)->assertJsonPath('data.status', 'pending_review');
+
+		$id = $createRes->json('data.id');
+		$this->putJson("/admin/api/creative/{$id}", ['name' => 'Op Creative Updated'])->assertStatus(200);
+		$this->putJson("/admin/api/creative/{$id}/status", ['status' => 'approved'])->assertStatus(403);
+		$this->postJson('/admin/api/creative/batch-status', ['ids' => [$id], 'status' => 'approved'])->assertStatus(403);
+		$this->deleteJson("/admin/api/creative/{$id}")->assertStatus(403);
+	}
+
+	public function test_non_admin_reviewer_with_creative_approve_can_review_other_users_creatives_and_pending_clears_review_fields(): void
+	{
+		$this->seed(\Modules\User\Database\Seeders\RolePermissionSeeder::class);
+		$creator = \Modules\User\Models\User::create(['name' => 'Creator', 'email' => 'creator.c@example.com', 'password' => 'Password123!', 'permission_type' => \Modules\User\Models\User::PERMISSION_TYPE_DIRECT]);
+		$reviewer = \Modules\User\Models\User::create(['name' => 'Reviewer', 'email' => 'reviewer.c@example.com', 'password' => 'Password123!', 'permission_type' => \Modules\User\Models\User::PERMISSION_TYPE_DIRECT]);
+		$permIds = \Modules\User\Models\Permission::whereIn('name', ['creative.view', 'creative.approve'])->pluck('id')->all();
+		$reviewer->directPermissions()->sync($permIds);
+
+		$creative = Creative::create([
+			'user_id' => $creator->id,
+			'code' => 'CR-REV-01',
+			'name' => 'Creator Asset',
+			'type' => 'image',
+			'status' => 'rejected',
+			'approved_by' => $reviewer->id,
+			'approved_at' => now(),
+			'rejection_reason' => 'Old reason',
+			'media_url' => 'https://cdn.example.com/rev.jpg',
+		]);
+
+		$this->actingAs($reviewer, 'sanctum');
+
+		$this->getJson('/admin/api/creative')->assertStatus(200)->assertJsonPath('pagination.total', 1);
+
+		$this->postJson('/admin/api/creative/batch-status', ['ids' => [$creative->id], 'status' => 'pending_review'])
+			->assertStatus(200)
+			->assertJsonPath('data.updated_count', 1);
+
+		$creative->refresh();
+		$this->assertSame('pending_review', $creative->status);
+		$this->assertNull($creative->approved_by);
+		$this->assertNull($creative->approved_at);
+		$this->assertNull($creative->rejection_reason);
+
+		$this->putJson("/admin/api/creative/{$creative->id}/status", ['status' => 'approved'])
+			->assertStatus(200)
+			->assertJsonPath('data.status', 'approved')
+			->assertJsonPath('data.approver.id', $reviewer->id);
 	}
 }

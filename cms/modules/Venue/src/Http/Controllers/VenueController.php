@@ -12,9 +12,7 @@ use Modules\Venue\Services\VenueService;
 
 class VenueController extends BaseController
 {
-    public function __construct(
-        protected VenueService $venueService
-    ) {}
+    public function __construct(protected VenueService $venueService) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -23,10 +21,7 @@ class VenueController extends BaseController
 
         $venues = $this->venueService->listVenues($filters, $perPage);
 
-        return $this->respondPaginated(
-            VenueResource::collection($venues),
-            'Venues retrieved successfully.'
-        );
+        return $this->respondPaginated(VenueResource::collection($venues), 'Venues retrieved successfully.');
     }
 
     public function show(int|string $id): JsonResponse
@@ -55,10 +50,7 @@ class VenueController extends BaseController
 
         $venue = $this->venueService->getVenue($id);
 
-        return $this->respondSuccess(
-            $venue ? new VenueResource($venue) : ['updated' => true],
-            'Venue updated successfully.'
-        );
+        return $this->respondSuccess($venue ? new VenueResource($venue) : ['updated' => true], 'Venue updated successfully.');
     }
 
     public function destroy(int|string $id): JsonResponse

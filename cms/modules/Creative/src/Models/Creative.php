@@ -68,15 +68,18 @@ class Creative extends Model
 
 	public function filterOrientation(Builder $query, mixed $value): void
 	{
-		$w = 'COALESCE(NULLIF(width, 0), 1920)';
-		$h = 'COALESCE(NULLIF(height, 0), 1080)';
+		$orientation = strtolower(trim((string) $value));
+		if (!in_array($orientation, ['square', 'ribbon', 'landscape', 'portrait'], true)) {
+			return;
+		}
 
-		match (strtolower(trim((string) $value))) {
-			'square' => $query->whereRaw("{$w} >= {$h} * 0.92 AND {$h} >= {$w} * 0.92"),
-			'ribbon' => $query->whereRaw("{$w} >= {$h} * 2.8"),
-			'landscape' => $query->whereRaw("{$h} < {$w} * 0.92 AND {$w} < {$h} * 2.8"),
-			'portrait' => $query->whereRaw("{$w} < {$h} * 0.92"),
-			default => null,
+		$query->whereNotNull('width')->whereNotNull('height')->where('width', '>', 0)->where('height', '>', 0);
+
+		match ($orientation) {
+			'square' => $query->whereRaw('width >= height * 0.92 AND height >= width * 0.92'),
+			'ribbon' => $query->whereRaw('width >= height * 2.8'),
+			'landscape' => $query->whereRaw('height < width * 0.92 AND width < height * 2.8'),
+			'portrait' => $query->whereRaw('width < height * 0.92'),
 		};
 	}
 }

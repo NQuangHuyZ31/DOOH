@@ -103,4 +103,10 @@ class HmacKeyUtilTest extends TestCase
 		$this->assertSame(hash('sha256', $plainKey), HmacKeyUtil::hash($plainKey));
 		$this->assertSame(hash('sha512', $plainKey), HmacKeyUtil::hash($plainKey, 'sha512'));
 	}
+
+	public function test_get_master_secret_throws_when_app_key_is_missing(): void
+	{
+		$this->expectException(\RuntimeException::class);
+		HmacKeyUtil::getMasterSecret('');
+	}
 }

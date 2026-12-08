@@ -18,7 +18,7 @@ class StoreVenueRequest extends FormRequest
 
 		return [
 			'venue_type' => ['nullable', 'string', 'max:64'],
-			'media_owner_id' => ['nullable', 'integer', 'exists:users,id'],
+			'media_owner_id' => ['nullable', 'integer', Rule::exists('users', 'id')->whereNull('deleted_at')],
 			'address' => ['nullable', 'string', 'max:255'],
 			'ward' => ['nullable', 'string', 'max:100'],
 			'district' => ['nullable', 'string', 'max:100'],

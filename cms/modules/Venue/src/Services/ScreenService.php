@@ -4,6 +4,7 @@ namespace Modules\Venue\Services;
 
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Validation\ValidationException;
 use Modules\Core\Support\CodeGenerator;
 use Modules\Core\Support\DisplaySpecHelper;
 use Modules\Core\Support\HmacKeyUtil;
@@ -53,6 +54,8 @@ class ScreenService
 
     public function createScreen(array $data): Screen
     {
+        $venue = $this->assertAccessibleVenue($data['venue_id'] ?? null);
+
         if (!empty($data['resolution_width']) && !empty($data['resolution_height'])) {
             $data = array_merge($data, DisplaySpecHelper::deriveSpecs((int) $data['resolution_width'], (int) $data['resolution_height']));
         }
@@ -64,8 +67,7 @@ class ScreenService
             }
             $screen = $this->screenRepo->create($data);
         } else {
-            $venue = $this->venueRepo->find($data['venue_id']);
-            $venueCode = $venue ? $venue->code : 'VNU';
+            $venueCode = $venue->code ?: 'VNU';
             $hasCustomKey = !empty($data['secret_key']);
 
             $screen = CodeGenerator::createWithRetry(function () use ($data, $venueCode, $hasCustomKey) {
@@ -86,6 +88,12 @@ class ScreenService
     public function updateScreen(int|string $id, array $data): bool
     {
         $existing = $this->getScreen($id);
+        if (!$existing) {
+            return false;
+        }
+        if (isset($data['venue_id'])) {
+            $this->assertAccessibleVenue($data['venue_id']);
+        }
 
         if (!empty($data['code'])) {
             $data['code'] = strtoupper(trim($data['code']));
@@ -154,5 +162,15 @@ class ScreenService
     public function markStaleScreensOffline(int $thresholdMinutes = 5): int
     {
         return $this->screenRepo->markStaleScreensOffline($thresholdMinutes);
+    }
+
+    protected function assertAccessibleVenue(mixed $venueId): \Modules\Venue\Models\Venue
+    {
+        $venue = $venueId ? $this->venueRepo->find($venueId) : null;
+        if (!$venue) {
+            throw ValidationException::withMessages(['venue_id' => ['Selected venue does not exist or is not accessible.']]);
+        }
+
+        return $venue;
     }
 }

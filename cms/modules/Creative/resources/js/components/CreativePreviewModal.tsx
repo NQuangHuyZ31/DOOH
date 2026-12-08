@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Modal, Tag, Descriptions, Button, Space, Input, message } from 'antd';
 import { CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
-import { useAppSelector } from '@core/store/hooks';
-import { hasRole, isSuperAdmin } from '@core/utils/permission';
+import { StatusTag } from '@core/components/StatusTag';
+import { UREKA_COLORS } from '@core/configs/theme';
+import { usePermission } from '@core/hooks/usePermission';
 import type { CreativeItem, CreativeReviewPayload } from '../types/creative';
 
 interface CreativePreviewModalProps {
@@ -21,13 +22,13 @@ interface VastMeta {
 }
 
 export const CreativePreviewModal: React.FC<CreativePreviewModalProps> = ({ open, creative, submitting = false, onCancel, onReview }) => {
-	const currentUser = useAppSelector((state) => state.auth.user);
+	const { hasPermission } = usePermission();
 	const [rejectMode, setRejectMode] = useState(false);
 	const [reason, setReason] = useState('');
 
 	if (!creative) return null;
 
-	const canReview = isSuperAdmin(currentUser) || hasRole(currentUser, ['admin', 'operator', 'ads_ops']);
+	const canReview = hasPermission('creative.approve');
 	const isApproved = creative.status === 'approved';
 	const canTakeReviewAction = canReview && !isApproved;
 	const vastMeta = (creative.metadata as Record<string, unknown>)?.vast as VastMeta | undefined;
@@ -96,9 +97,9 @@ export const CreativePreviewModal: React.FC<CreativePreviewModalProps> = ({ open
 						style={{ width: '100%', height: 360, border: 'none', borderRadius: 4, background: '#ffffff' }}
 					/>
 				) : (
-					<div style={{ color: '#94a3b8', textAlign: 'center', padding: 24 }}>
+					<div style={{ textAlign: 'center', padding: 24 }}>
 						<div style={{ fontSize: 15, fontWeight: 600, color: '#f8fafc', marginBottom: 6 }}>VAST XML Linear Stream</div>
-						<div style={{ wordBreak: 'break-all', fontSize: 13, color: '#38bdf8' }}>{creative.media_url}</div>
+						<div style={{ wordBreak: 'break-all', fontSize: 13, color: UREKA_COLORS.info }}>{creative.media_url}</div>
 					</div>
 				)}
 			</div>
@@ -108,7 +109,7 @@ export const CreativePreviewModal: React.FC<CreativePreviewModalProps> = ({ open
 					<Tag color="blue">{creative.type.toUpperCase()}</Tag>
 				</Descriptions.Item>
 				<Descriptions.Item label="Status">
-					<Tag color={creative.status === 'approved' ? 'success' : creative.status === 'rejected' ? 'error' : 'warning'}>{creative.status.toUpperCase()}</Tag>
+					<StatusTag status={creative.status} />
 				</Descriptions.Item>
 				<Descriptions.Item label="Resolution">{creative.width && creative.height ? `${creative.width}×${creative.height}${creative.aspect_ratio ? ` (${creative.aspect_ratio})` : ''}` : 'Dynamic (VAST)'}</Descriptions.Item>
 				<Descriptions.Item label="Duration">{creative.type === 'image' || !creative.duration_seconds ? '— (Static Image)' : `${creative.duration_seconds}s`}</Descriptions.Item>
@@ -123,7 +124,7 @@ export const CreativePreviewModal: React.FC<CreativePreviewModalProps> = ({ open
 				</Descriptions.Item>
 				{creative.rejection_reason && (
 					<Descriptions.Item label="Rejection Note" span={2}>
-						<span style={{ color: '#ef4444' }}>{creative.rejection_reason}</span>
+						<span style={{ color: UREKA_COLORS.error }}>{creative.rejection_reason}</span>
 					</Descriptions.Item>
 				)}
 			</Descriptions>

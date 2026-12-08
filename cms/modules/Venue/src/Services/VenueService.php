@@ -30,6 +30,8 @@ class VenueService
 
     public function createVenue(array $data): Venue
     {
+        $data = $this->enforceOwnerField($data, true);
+
         if (!empty($data['code'])) {
             $data['code'] = strtoupper(trim($data['code']));
 
@@ -45,6 +47,8 @@ class VenueService
 
     public function updateVenue(int|string $id, array $data): bool
     {
+        $data = $this->enforceOwnerField($data, false);
+
         if (!empty($data['code'])) {
             $data['code'] = strtoupper(trim($data['code']));
         }
@@ -74,6 +78,24 @@ class VenueService
         }
 
         return $deleted;
+    }
+
+    protected function enforceOwnerField(array $data, bool $isCreate): array
+    {
+        $hasContainer = function_exists('app');
+        $user = ($hasContainer && app()->bound('request')) ? request()?->user() : null;
+        if (!$user && $hasContainer && app()->bound('auth')) {
+            $user = auth('sanctum')->user() ?? auth()->user();
+        }
+        if ($user && method_exists($user, 'hasRole') && !$user->hasRole(['super_admin', 'admin'])) {
+            if ($isCreate) {
+                $data['media_owner_id'] = $user->id;
+            } else {
+                unset($data['media_owner_id']);
+            }
+        }
+
+        return $data;
     }
 
     protected function evictChildScreens(?Venue $venue): void

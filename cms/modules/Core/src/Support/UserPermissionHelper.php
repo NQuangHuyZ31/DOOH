@@ -10,22 +10,10 @@ class UserPermissionHelper
 			return false;
 		}
 
-		if (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) {
+		if (method_exists($user, 'hasRole') && $user->hasRole('super_admin')) {
 			return true;
 		}
 
-		if (method_exists($user, 'hasRole') && $user->hasRole(['super_admin', 'admin', 'operator'])) {
-			return true;
-		}
-
-		if (method_exists($user, 'hasPermission') && $user->hasPermission($permission)) {
-			return true;
-		}
-
-		$role = $user->role ?? null;
-		$roleName = $user->role_name ?? null;
-
-		return in_array($role, ['super_admin', 'admin', 'operator'], true)
-			|| in_array($roleName, ['super_admin', 'admin', 'operator'], true);
+		return method_exists($user, 'hasPermission') && $user->hasPermission($permission);
 	}
 }

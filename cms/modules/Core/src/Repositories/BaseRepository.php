@@ -80,19 +80,14 @@ abstract class BaseRepository implements BaseRepositoryInterface
 
     public function update(int|string $id, array $data): bool
     {
-        $record = $this->find($id);
+        $record = $this->newScopedQuery()->find($id);
         return $record ? $record->update($data) : false;
     }
 
     public function delete(int|string $id): bool
     {
-        $record = $this->find($id);
+        $record = $this->newScopedQuery()->find($id);
         return $record ? (bool) $record->delete() : false;
-    }
-
-    public function getModel(): Model
-    {
-        return $this->model;
     }
 
     public function getCodesByPrefix(string $prefix, string $column = 'code'): array
@@ -105,13 +100,20 @@ abstract class BaseRepository implements BaseRepositoryInterface
         return $query->where($column, 'like', $prefix . '%')->pluck($column)->all();
     }
 
-    protected function newQuery(): Builder
+    protected function newScopedQuery(): Builder
     {
         $query = $this->model->newQuery();
 
         if (method_exists($this->model, 'scopeForOwner')) {
             $query->forOwner();
         }
+
+        return $query;
+    }
+
+    protected function newQuery(): Builder
+    {
+        $query = $this->newScopedQuery();
 
         if (!empty($this->with)) {
             $query->with($this->with);

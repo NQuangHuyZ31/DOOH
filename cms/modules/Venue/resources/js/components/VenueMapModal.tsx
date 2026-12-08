@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useMemo, useState } from 'react';
-import { Modal, Select, Tag, Space, Alert } from 'antd';
+import { Modal, Select, Tag, Space, Alert, theme } from 'antd';
 import { CompassOutlined } from '@ant-design/icons';
 import L from 'leaflet';
 import { UREKA_COLORS } from '@core/configs/theme';
@@ -20,6 +20,7 @@ interface VenueMapModalProps {
 }
 
 export const VenueMapModal: React.FC<VenueMapModalProps> = ({ open, venues, onCancel }) => {
+	const { token } = theme.useToken();
 	const mapContainerRef = useRef<HTMLDivElement>(null);
 	const mapInstanceRef = useRef<L.Map | null>(null);
 	const markersRef = useRef<Record<number, L.Marker>>({});
@@ -103,7 +104,7 @@ export const VenueMapModal: React.FC<VenueMapModalProps> = ({ open, venues, onCa
 			open={open}
 			title={
 				<Space>
-					<CompassOutlined style={{ color: '#1890ff' }} />
+					<CompassOutlined style={{ color: UREKA_COLORS.info }} />
 					<span>DOOH Venues Geographic Map</span>
 					<Tag color="blue">{`${mappedVenues.length}/${venues.length} mapped`}</Tag>
 				</Space>
@@ -138,7 +139,7 @@ export const VenueMapModal: React.FC<VenueMapModalProps> = ({ open, venues, onCa
 				/>
 				{venues.length > mappedVenues.length && <Alert type="warning" showIcon message={`${venues.length - mappedVenues.length} venue(s) missing GPS`} style={{ padding: '4px 8px', fontSize: 12 }} />}
 			</div>
-			<div ref={mapContainerRef} style={{ height: 'min(560px, 60dvh)', width: '100%', borderRadius: 8, border: '1px solid #e2e8f0' }} />
+			<div ref={mapContainerRef} style={{ height: 'min(560px, 60dvh)', width: '100%', borderRadius: 8, border: `1px solid ${token.colorBorderSecondary}` }} />
 		</Modal>
 	);
 };

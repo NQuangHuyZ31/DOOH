@@ -54,9 +54,10 @@ export const createApp = (mainRouter: Router = coreRouter, globalMiddlewares: Mi
 	return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
 		const origin = req.headers.origin;
 		if (config.allowedOrigins.includes('*')) {
-			res.setHeader('Access-Control-Allow-Origin', origin || '*');
+			res.setHeader('Access-Control-Allow-Origin', '*');
 		} else if (origin && config.allowedOrigins.includes(origin)) {
 			res.setHeader('Access-Control-Allow-Origin', origin);
+			res.setHeader('Vary', 'Origin');
 		}
 		res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
 		res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-DOOH-API-KEY, X-DOOH-SCREEN-KEY, X-DOOH-SIGNATURE, X-DOOH-TIMESTAMP');
@@ -68,7 +69,7 @@ export const createApp = (mainRouter: Router = coreRouter, globalMiddlewares: Mi
 		}
 
 		try {
-			const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+			const parsedUrl = new URL(req.url || '/', 'http://localhost');
 			const matched = mainRouter.match(req.method || 'GET', parsedUrl.pathname);
 
 			if (!matched) {

@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { Card, Input, InputNumber, Select, Button, Space, Tag, Radio, message, Typography, Row, Col } from 'antd';
 import { DeleteOutlined } from '@ant-design/icons';
 import { FileUpload } from '@core/components/FileUpload';
-import { useAppSelector } from '@core/store/hooks';
-import { extractErrorMessage } from '@core/utils/error';
-import { creativeApi } from '../Action/creativeApi';
+import { UREKA_COLORS } from '@core/configs/theme';
+import { useAppDispatch, useAppSelector } from '@core/store/hooks';
+import { parseVastCreative } from '../store/creativeThunk';
 import type { CreativeRowItem, CreativeStatus, CreativeType } from '../types/creative';
 
 const { Text } = Typography;
@@ -27,6 +27,7 @@ const TYPE_UPLOAD_CFG: Record<CreativeType, { accept: string; buttonText: string
 };
 
 export const CreativeBatchRow: React.FC<CreativeBatchRowProps> = ({ row, index, canDelete, canReview = false, onChange, onDelete, onFileUploaded }) => {
+	const dispatch = useAppDispatch();
 	const metadata = useAppSelector((state) => state.metadata.data);
 	const [inspecting, setInspecting] = useState(false);
 	const typeOptions = metadata?.enums?.creative_types || [];
@@ -38,8 +39,7 @@ export const CreativeBatchRow: React.FC<CreativeBatchRowProps> = ({ row, index, 
 		if (!row.media_url?.trim()) return message.warning('Please enter VAST tag URL first.');
 		setInspecting(true);
 		try {
-			const res = await creativeApi.parseVast({ url: row.media_url.trim() });
-			const d = res.data?.data;
+			const d = await dispatch(parseVastCreative({ url: row.media_url.trim() })).unwrap();
 			if (d) {
 				if (d.has_ad === false) {
 					message.warning(`VAST ${d.version || ''} responded with empty <VAST/> (no ad fill). Keeping current W/H/Duration.`);
@@ -54,8 +54,8 @@ export const CreativeBatchRow: React.FC<CreativeBatchRowProps> = ({ row, index, 
 				});
 				message.success(`VAST verified: ${d.version} (${d.width || row.width}×${d.height || row.height}, ${d.duration_seconds || row.duration_seconds || 15}s)`);
 			}
-		} catch (e: unknown) {
-			message.error(extractErrorMessage(e, 'Failed to inspect VAST XML.'));
+		} catch (errMsg: unknown) {
+			message.error(typeof errMsg === 'string' ? errMsg : 'Failed to inspect VAST XML.');
 			onChange(row.id, { error: { ...row.error, media: 'Invalid VAST endpoint.' } });
 		} finally {
 			setInspecting(false);
@@ -69,7 +69,7 @@ export const CreativeBatchRow: React.FC<CreativeBatchRowProps> = ({ row, index, 
 	};
 
 	return (
-		<Card size="small" style={{ marginBottom: 12, border: hasError ? '1px solid #ff4d4f' : '1px solid #e2e8f0', background: hasError ? '#fffaf9' : '#fafafa' }}>
+		<Card size="small" style={{ marginBottom: 12, border: hasError ? `1px solid ${UREKA_COLORS.error}` : '1px solid #e2e8f0', background: hasError ? '#fffaf9' : '#fafafa' }}>
 			<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
 				<Space wrap>
 					<Tag color={hasError ? 'error' : 'blue'} style={{ fontWeight: 600 }}>{`Row #${index + 1}`}</Tag>

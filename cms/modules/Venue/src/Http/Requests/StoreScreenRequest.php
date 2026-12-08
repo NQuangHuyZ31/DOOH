@@ -33,7 +33,7 @@ class StoreScreenRequest extends FormRequest
 	public function rules(): array
 	{
 		return array_merge([
-			'venue_id' => ['required', 'integer', 'exists:venues,id'],
+			'venue_id' => ['required', 'integer', Rule::exists('venues', 'id')->whereNull('deleted_at')],
 			'name' => ['required', 'string', 'max:255'],
 			'code' => ['nullable', 'string', 'max:64', Rule::unique('screens', 'code')->whereNull('deleted_at')],
 			'resolution_width' => ['required', 'integer', 'min:100', 'max:15360'],

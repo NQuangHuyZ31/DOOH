@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button, Space, Typography, message } from 'antd';
+import { Button, Space, Typography, message, theme } from 'antd';
 import { CopyOutlined, KeyOutlined, ReloadOutlined } from '@ant-design/icons';
 import { CustomModal } from '@core/components/CustomModal';
 import { UREKA_COLORS } from '@core/configs/theme';
@@ -12,10 +12,12 @@ const { Text, Paragraph } = Typography;
 export interface ScreenCredentialsModalProps {
 	open: boolean;
 	screenId: number | null;
+	canEdit?: boolean;
 	onClose: () => void;
 }
 
-export const ScreenCredentialsModal: React.FC<ScreenCredentialsModalProps> = ({ open, screenId, onClose }) => {
+export const ScreenCredentialsModal: React.FC<ScreenCredentialsModalProps> = ({ open, screenId, canEdit = false, onClose }) => {
+	const { token } = theme.useToken();
 	const dispatch = useAppDispatch();
 	const screens = useAppSelector((state) => state.venue.screens);
 	const screen = screens.find((s) => s.id === screenId);
@@ -58,7 +60,7 @@ export const ScreenCredentialsModal: React.FC<ScreenCredentialsModalProps> = ({ 
 		>
 			<Paragraph type="secondary">Enter these configuration details in the DOOH Edge Player app to activate telemetry and HMAC beacon signing:</Paragraph>
 
-			<div style={{ background: '#f5f5f5', padding: 16, borderRadius: 6, marginBottom: 16 }}>
+			<div style={{ background: token.colorFillAlter, padding: 16, borderRadius: 6, marginBottom: 16 }}>
 				<div style={{ marginBottom: 12 }}>
 					<Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
 						SCREEN CODE
@@ -92,14 +94,16 @@ export const ScreenCredentialsModal: React.FC<ScreenCredentialsModalProps> = ({ 
 				</div>
 			</div>
 
-			<Space align="center" style={{ width: '100%', justifyContent: 'space-between' }}>
-				<Text type="danger" style={{ fontSize: 12 }}>
-					Generating a new key will immediately disconnect any active Edge Player using the previous key.
-				</Text>
-				<Button danger icon={<ReloadOutlined />} loading={regenerating} onClick={handleRegenerate}>
-					Regenerate Key
-				</Button>
-			</Space>
+			{canEdit && (
+				<Space align="center" style={{ width: '100%', justifyContent: 'space-between' }}>
+					<Text type="danger" style={{ fontSize: 12 }}>
+						Generating a new key will immediately disconnect any active Edge Player using the previous key.
+					</Text>
+					<Button danger icon={<ReloadOutlined />} loading={regenerating} onClick={handleRegenerate}>
+						Regenerate Key
+					</Button>
+				</Space>
+			)}
 		</CustomModal>
 	);
 };

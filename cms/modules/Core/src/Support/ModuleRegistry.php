@@ -4,8 +4,6 @@ namespace Modules\Core\Support;
 
 class ModuleRegistry
 {
-    private ?array $modules = null;
-
     private ?array $entrypointsCache = null;
 
     private ?array $mixManifestCache = null;
@@ -18,37 +16,6 @@ class ModuleRegistry
         private readonly ?string $basePath = null,
         private readonly array $disabled = [],
     ) {}
-
-    public function all(): array
-    {
-        if ($this->modules !== null) {
-            return $this->modules;
-        }
-
-        $base = $this->basePath ?? base_path('modules');
-        $basePath = (str_starts_with($base, '/') || preg_match('/^[a-zA-Z]:/', $base))
-            ? $base
-            : base_path($base);
-        $modules = [];
-
-        foreach (glob($basePath . '/*', GLOB_ONLYDIR) ?: [] as $dir) {
-            $name = basename($dir);
-
-            if (!is_dir($dir . '/src') && !is_dir($dir . '/routes') && !is_dir($dir . '/resources')) {
-                continue;
-            }
-
-            if ($name !== 'Core' && in_array($name, $this->disabled, true)) {
-                continue;
-            }
-
-            $modules[$name] = $dir;
-        }
-
-        ksort($modules);
-
-        return $this->modules = $modules;
-    }
 
     public function getEntrypoints(): array
     {

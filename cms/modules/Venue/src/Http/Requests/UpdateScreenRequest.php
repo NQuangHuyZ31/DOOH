@@ -20,7 +20,7 @@ class UpdateScreenRequest extends FormRequest
 			?? (is_numeric($this->route('controller')) ? $this->route('controller') : null);
 
 		return array_merge([
-			'venue_id' => ['sometimes', 'required', 'integer', 'exists:venues,id'],
+			'venue_id' => ['sometimes', 'required', 'integer', Rule::exists('venues', 'id')->whereNull('deleted_at')],
 			'name' => ['sometimes', 'required', 'string', 'max:255'],
 			'code' => ['nullable', 'string', 'max:64', Rule::unique('screens', 'code')->ignore($screenId)->whereNull('deleted_at')],
 			'resolution_width' => ['sometimes', 'required', 'integer', 'min:100', 'max:15360'],
