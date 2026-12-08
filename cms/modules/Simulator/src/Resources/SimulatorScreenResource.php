@@ -11,6 +11,8 @@ class SimulatorScreenResource extends JsonResource
 	{
 		$baseUrl = rtrim((string) config('simulator.node_api_url', 'http://localhost:3000'), '/');
 		$prefix = '/' . trim((string) config('simulator.node_api_prefix', '/api/v1'), '/');
+		$user = $request->user();
+		$canRevealSecret = $user && method_exists($user, 'hasPermission') && $user->hasPermission('simulator.control');
 
 		return [
 			'id' => $this->id,
@@ -32,7 +34,7 @@ class SimulatorScreenResource extends JsonResource
 			'hardware_device_uid' => $this->hardware_device_uid,
 			'sync_status' => $this->sync_status,
 			'code' => $this->synced_code,
-			'secret_key' => $this->synced_secret_key,
+			'secret_key' => $canRevealSecret ? $this->synced_secret_key : null,
 			'node_api_url' => "{$baseUrl}{$prefix}",
 			'synced_at' => $this->synced_at?->toISOString(),
 			'created_at' => $this->created_at?->toISOString(),

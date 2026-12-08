@@ -12,12 +12,18 @@ export const useScreenHeartbeat = (selectedScreen: SimulatorScreenItem | null, i
 
 	useEffect(() => {
 		if (!selectedScreen || selectedScreen.sync_status !== 'synced' || !selectedScreen.code || isOffline) return;
+		let cancelled = false;
 		const pingHeartbeat = async () => {
 			const { statusCode, latencyMs } = await simulatorApi.sendHeartbeat(selectedScreen);
-			dispatch(appendBeaconLog(makeBeaconLog({ event: 'HEARTBEAT', statusCode, latencyMs, detail: `${selectedScreen.code} → online` })));
+			if (!cancelled) {
+				dispatch(appendBeaconLog(makeBeaconLog({ screenCode: selectedScreen.code || undefined, event: 'HEARTBEAT', statusCode, latencyMs, detail: `${selectedScreen.code} → online` })));
+			}
 		};
 		pingHeartbeat();
 		const timer = window.setInterval(pingHeartbeat, HEARTBEAT_INTERVAL_MS);
-		return () => window.clearInterval(timer);
+		return () => {
+			cancelled = true;
+			window.clearInterval(timer);
+		};
 	}, [selectedScreen, isOffline, dispatch]);
 };

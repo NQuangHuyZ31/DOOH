@@ -75,6 +75,14 @@ export const toScreenMeta = (s: SimulatorScreenItem): SimulatorScreenMeta => ({
 	status: 'active',
 });
 
+const NODE_FETCH_TIMEOUT_MS = 10000;
+
+const fetchWithTimeout = (url: string, init: RequestInit, timeoutMs = NODE_FETCH_TIMEOUT_MS): Promise<Response> => {
+	const controller = new AbortController();
+	const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+	return fetch(url, { ...init, signal: controller.signal }).finally(() => window.clearTimeout(timer));
+};
+
 export const simulatorApi = {
 	listScreens: async (params?: { page?: number; per_page?: number; search?: string }): Promise<PaginatedResponse<SimulatorScreenItem>> => {
 		const res = await http.get<PaginatedResponse<SimulatorScreenItem>>('/simulator/screen', { params: { per_page: 10, ...params } });
@@ -89,7 +97,7 @@ export const simulatorApi = {
 	// Direct Partner S2S call to Node Venue API (avoids single-threaded PHP server deadlock)
 	syncScreenToCms: async (screen: SimulatorScreenItem, partnerApiKey: string): Promise<SimulatorScreenItem> => {
 		const nodeUrl = `${screen.node_api_url.replace(/\/+$/, '')}/venue/screens`;
-		const nodeRes = await fetch(nodeUrl, {
+		const nodeRes = await fetchWithTimeout(nodeUrl, {
 			method: 'POST',
 			headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-DOOH-API-KEY': partnerApiKey },
 			body: JSON.stringify(buildPartnerPayload(screen)),
@@ -107,12 +115,15 @@ export const simulatorApi = {
 	},
 
 	batchSyncScreensToCms: async (screens: SimulatorScreenItem[], partnerApiKey: string): Promise<BatchSyncResult> => {
+		if (screens.length === 0) {
+			return { total: 0, synced_count: 0, failed_count: 0, synced: [], failed: [] };
+		}
 		const nodeUrl = `${screens[0].node_api_url.replace(/\/+$/, '')}/venue/screens/batch`;
-		const nodeRes = await fetch(nodeUrl, {
+		const nodeRes = await fetchWithTimeout(nodeUrl, {
 			method: 'POST',
 			headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-DOOH-API-KEY': partnerApiKey },
 			body: JSON.stringify({ screens: screens.map(buildPartnerPayload) }),
-		});
+		}, 20000);
 		const nodeJson = (await nodeRes.json()) as ApiEnvelope<NodeBatchResponse>;
 		if (!nodeRes.ok || nodeJson.status !== 'success' || !nodeJson.data) {
 			throw new Error(nodeJson.message || `Node Venue Batch API error (HTTP ${nodeRes.status})`);
@@ -145,7 +156,7 @@ export const simulatorApi = {
 		const code = screen.code || '';
 		const url = `${screen.node_api_url.replace(/\/+$/, '')}/delivery/playlist?screen_code=${encodeURIComponent(code)}`;
 		const started = performance.now();
-		const res = await fetch(url, {
+		const res = await fetchWithTimeout(url, {
 			method: 'GET',
 			headers: { Accept: 'application/json', 'X-DOOH-SCREEN-KEY': screen.secret_key || '' },
 		});
@@ -170,7 +181,7 @@ export const simulatorApi = {
 	fireBeacon: async (url: string): Promise<{ statusCode: number | 'ERR'; latencyMs: number }> => {
 		const started = performance.now();
 		try {
-			const res = await fetch(url, { method: 'GET', keepalive: true });
+			const res = await fetchWithTimeout(url, { method: 'GET', keepalive: true }, 5000);
 			return { statusCode: res.status, latencyMs: Math.round(performance.now() - started) };
 		} catch {
 			return { statusCode: 'ERR', latencyMs: Math.round(performance.now() - started) };
@@ -182,11 +193,11 @@ export const simulatorApi = {
 		const url = `${screen.node_api_url.replace(/\/+$/, '')}/venue/screens/${code}/heartbeat`;
 		const started = performance.now();
 		try {
-			const res = await fetch(url, {
+			const res = await fetchWithTimeout(url, {
 				method: 'POST',
 				headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-DOOH-SCREEN-KEY': screen.secret_key || '' },
 				body: JSON.stringify({ player_app_version: 'simulator-web-1.0.0', storage_free_mb: 4096 }),
-			});
+			}, 5000);
 			return { statusCode: res.status, latencyMs: Math.round(performance.now() - started) };
 		} catch {
 			return { statusCode: 'ERR', latencyMs: Math.round(performance.now() - started) };

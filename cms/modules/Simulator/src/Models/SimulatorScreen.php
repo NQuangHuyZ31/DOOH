@@ -5,14 +5,18 @@ namespace Modules\Simulator\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Modules\Core\Traits\Filterable;
+use Modules\Core\Traits\HasOwner;
 
 class SimulatorScreen extends Model
 {
-	use Filterable, SoftDeletes;
+	use Filterable, HasOwner, SoftDeletes;
 
 	protected $table = 'simulator_screens';
 
+	protected $hidden = ['synced_secret_key'];
+
 	protected $fillable = [
+		'user_id',
 		'name',
 		'location_name',
 		'city',

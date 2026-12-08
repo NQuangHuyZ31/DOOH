@@ -3,6 +3,7 @@
 namespace Modules\Simulator\Services;
 
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Modules\Core\Services\MetadataService;
 use Modules\Core\Support\DisplaySpecHelper;
 use Modules\Creative\Services\VastParserService;
@@ -39,27 +40,30 @@ class SimulatorService
 			return null;
 		}
 
-		$this->simScreenRepo->update($id, [
+		$payload = [
 			'sync_status' => 'synced',
 			'synced_code' => trim($code),
 			'synced_secret_key' => trim($secretKey),
 			'synced_at' => now(),
-		]);
+		];
+		$this->simScreenRepo->update($id, $payload);
 
-		return $this->simScreenRepo->find($id);
+		return $simScreen->fill($payload);
 	}
 
 	public function markScreensBatchSynced(array $items): array
 	{
-		$synced = [];
-		foreach ($items as $item) {
-			$updated = $this->markScreenSynced($item['id'], $item['code'], $item['secret_key']);
-			if ($updated) {
-				$synced[] = $updated;
+		return DB::transaction(function () use ($items) {
+			$synced = [];
+			foreach ($items as $item) {
+				$updated = $this->markScreenSynced($item['id'], $item['code'], $item['secret_key']);
+				if ($updated) {
+					$synced[] = $updated;
+				}
 			}
-		}
 
-		return $synced;
+			return $synced;
+		});
 	}
 
 	public function deleteLocalScreen(int|string $id): bool

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Button, Card, Descriptions, Empty, List, Select, Space, Tag, Typography } from 'antd';
 import { ClearOutlined } from '@ant-design/icons';
+import { UREKA_COLORS } from '@core/configs/theme';
 import type { BeaconLogEntry, SimulatorPlaylistData, SimulatorScreenItem } from '../types/simulator';
 
 interface EventDebugPanelProps {
@@ -18,11 +19,7 @@ interface EventDebugPanelProps {
 	onClearLogs: () => void;
 }
 
-const getStatusColor = (status: BeaconLogEntry['statusCode']): string => {
-	if (status === 204 || status === 200 || status === 'OK') return 'success';
-	if (status === 'OFFLINE') return 'warning';
-	return 'error';
-};
+const getStatusColor = (status: BeaconLogEntry['statusCode']): string => (status === 204 || status === 200 || status === 'OK' ? 'success' : status === 'OFFLINE' ? 'warning' : 'error');
 
 export const EventDebugPanel: React.FC<EventDebugPanelProps> = ({
 	activeScreens,
@@ -54,32 +51,21 @@ export const EventDebugPanel: React.FC<EventDebugPanelProps> = ({
 							style={{ width: 175 }}
 							value={focusedScreenId ?? undefined}
 							onChange={onFocusScreen}
-							options={activeScreens.map((s) => {
-								const count = playlistsByScreenId[s.id]?.slots_count ?? 0;
-								return { value: s.id, label: `${s.name} (${count})` };
-							})}
+							options={activeScreens.map((s) => ({ value: s.id, label: `${s.name} (${playlistsByScreenId[s.id]?.slots_count ?? 0})` }))}
 						/>
 					)
 				}
 			>
 				{playlistData ? (
 					<Descriptions size="small" column={1} bordered styles={{ label: { width: 120, whiteSpace: 'nowrap' }, content: { wordBreak: 'break-word' } }}>
-						<Descriptions.Item label="Source">
-							<Tag color="success" style={{ margin: 0 }}>
-								Node API Live
-							</Tag>
-						</Descriptions.Item>
+						<Descriptions.Item label="Source"><Tag color="success" style={{ margin: 0 }}>Node API Live</Tag></Descriptions.Item>
 						<Descriptions.Item label="Screen">{playlistData.screen.code}</Descriptions.Item>
 						<Descriptions.Item label="Resolution">{`${playlistData.screen.resolution_width}×${playlistData.screen.resolution_height}`}</Descriptions.Item>
 						<Descriptions.Item label="Slots / Loop">{`${playlistData.slots_count} slots (${playlistData.total_duration_seconds}s)`}</Descriptions.Item>
 						<Descriptions.Item label="Slot Remaining">{`${displayRemaining}s`}</Descriptions.Item>
 						<Descriptions.Item label="Next Sync">{`${refreshCountdown}s`}</Descriptions.Item>
 						{offlineQueuedCount > 0 && (
-							<Descriptions.Item label="Offline Queue">
-								<Tag color="warning" style={{ margin: 0 }}>
-									{offlineQueuedCount} beacon(s) pending replay
-								</Tag>
-							</Descriptions.Item>
+							<Descriptions.Item label="Offline Queue"><Tag color="warning" style={{ margin: 0 }}>{offlineQueuedCount} beacon(s) pending replay</Tag></Descriptions.Item>
 						)}
 					</Descriptions>
 				) : (
@@ -103,8 +89,8 @@ export const EventDebugPanel: React.FC<EventDebugPanelProps> = ({
 										cursor: 'pointer',
 										padding: '6px 10px',
 										borderRadius: 6,
-										background: isCurrent ? 'rgba(234, 8, 139, 0.08)' : 'transparent',
-										border: isCurrent ? '1px solid rgba(234, 8, 139, 0.35)' : '1px solid transparent',
+										background: isCurrent ? `${UREKA_COLORS.primary}14` : 'transparent',
+										border: isCurrent ? `1px solid ${UREKA_COLORS.primary}59` : '1px solid transparent',
 									}}
 								>
 									<Space size={6}>
@@ -125,11 +111,7 @@ export const EventDebugPanel: React.FC<EventDebugPanelProps> = ({
 			<Card
 				size="small"
 				title={`Live Tracking Beacons (${beaconLogs.length})`}
-				extra={
-					<Button size="small" type="text" icon={<ClearOutlined />} onClick={onClearLogs}>
-						Clear
-					</Button>
-				}
+				extra={<Button size="small" type="text" icon={<ClearOutlined />} onClick={onClearLogs}>Clear</Button>}
 				styles={{ body: { maxHeight: 240, overflowY: 'auto', padding: 8 } }}
 			>
 				{beaconLogs.length === 0 ? (
@@ -141,25 +123,13 @@ export const EventDebugPanel: React.FC<EventDebugPanelProps> = ({
 						renderItem={(log) => (
 							<List.Item style={{ padding: '4px 6px' }}>
 								<Space size={6} wrap>
-									<Typography.Text code style={{ fontSize: 11 }}>
-										{log.timestamp}
-									</Typography.Text>
-									{log.screenCode && (
-										<Tag color="magenta" style={{ margin: 0 }}>
-											{log.screenCode}
-										</Tag>
-									)}
-									<Tag color="cyan" style={{ margin: 0 }}>
-										{log.event}
-									</Tag>
-									<Tag color={getStatusColor(log.statusCode)} style={{ margin: 0 }}>
-										{String(log.statusCode)}
-									</Tag>
+									<Typography.Text code style={{ fontSize: 11 }}>{log.timestamp}</Typography.Text>
+									{log.screenCode && <Tag color="magenta" style={{ margin: 0 }}>{log.screenCode}</Tag>}
+									<Tag color="cyan" style={{ margin: 0 }}>{log.event}</Tag>
+									<Tag color={getStatusColor(log.statusCode)} style={{ margin: 0 }}>{String(log.statusCode)}</Tag>
 									<Typography.Text style={{ fontSize: 12 }}>{log.lineItemName || (log.lineItemId ? `LI #${log.lineItemId}` : log.detail || '')}</Typography.Text>
 								</Space>
-								<Typography.Text type="secondary" style={{ fontSize: 11 }}>
-									{log.latencyMs}ms
-								</Typography.Text>
+								<Typography.Text type="secondary" style={{ fontSize: 11 }}>{log.latencyMs}ms</Typography.Text>
 							</List.Item>
 						)}
 					/>

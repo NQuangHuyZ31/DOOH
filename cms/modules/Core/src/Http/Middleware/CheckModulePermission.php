@@ -80,7 +80,12 @@ class CheckModulePermission
             return $permission;
         }
 
-        $action = match (strtoupper($request->method())) {
+        $method = strtoupper($request->method());
+        if ($module === 'simulator' && $method !== 'GET' && $method !== 'HEAD') {
+            return 'simulator.control';
+        }
+
+        $action = match ($method) {
             'POST' => 'create',
             'PUT', 'PATCH' => 'edit',
             'DELETE' => 'delete',

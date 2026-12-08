@@ -125,11 +125,19 @@ export const usePlayerEngine = (playlistData: SimulatorPlaylistData | null, onAu
 
 	const fireCompleteRef = useRef(fireCompleteAndAdvance);
 	const handleErrorRef = useRef(handleMediaError);
+	const resolvedVastRef = useRef<ParsedVastResult | null>(resolvedVast);
+	const initSlotKeyRef = useRef<string | null>(null);
 	fireCompleteRef.current = fireCompleteAndAdvance;
 	handleErrorRef.current = handleMediaError;
+	resolvedVastRef.current = resolvedVast;
 
+	// Initialize slot duration & resolve VAST once per slot cycle (never reset on pause/resume)
 	useEffect(() => {
 		if (!controls.isPlaying || !activeSlot) return;
+		const slotKey = `${cursor.playCycle}-${activeSlot.line_item_id}-${activeSlot.creative_id ?? activeIndex}`;
+		if (initSlotKeyRef.current === slotKey) return;
+		initSlotKeyRef.current = slotKey;
+
 		const initialDuration = activeSlot.duration || 15;
 		remainingRef.current = initialDuration;
 		setTimers((t) => ({ ...t, remainingSeconds: initialDuration }));
@@ -164,17 +172,23 @@ export const usePlayerEngine = (playlistData: SimulatorPlaylistData | null, onAu
 		return () => {
 			cancelled = true;
 		};
-	}, [controls.isPlaying, cursor.playCycle, activeSlot, selectedScreen]);
+	}, [controls.isPlaying, cursor.playCycle, activeIndex, activeSlot, selectedScreen]);
 
 	useEffect(() => {
 		if (!controls.isPlaying || !activeSlot) return;
 		const isTimedMedia = activeSlot.type === 'image' || activeSlot.type === 'html5';
 		const timer = window.setInterval(() => {
 			if (document.hidden) return;
+			if (activeSlot.type === 'vast' && !resolvedVastRef.current) return;
 			remainingRef.current -= 1;
-			if ((isTimedMedia && remainingRef.current <= 0) || (!isTimedMedia && remainingRef.current <= -VIDEO_HARD_CUT_GRACE_SECONDS)) {
+			if (isTimedMedia && remainingRef.current <= 0) {
 				setTimers((t) => ({ ...t, remainingSeconds: 0 }));
 				fireCompleteRef.current();
+				return;
+			}
+			if (!isTimedMedia && remainingRef.current <= -VIDEO_HARD_CUT_GRACE_SECONDS) {
+				setTimers((t) => ({ ...t, remainingSeconds: 0 }));
+				handleErrorRef.current('Video stalled past slot duration');
 				return;
 			}
 			setTimers((t) => ({ ...t, remainingSeconds: Math.max(0, remainingRef.current) }));
@@ -187,6 +201,7 @@ export const usePlayerEngine = (playlistData: SimulatorPlaylistData | null, onAu
 		if (!selectedScreen || selectedScreen.sync_status !== 'synced' || controls.isOffline || !playlistData) return;
 		const resetSeconds = playlistData.refresh_seconds || 120;
 		const timer = window.setInterval(() => {
+			if (document.hidden) return;
 			if (refreshRef.current <= 1) {
 				refreshRef.current = resetSeconds;
 				setTimers((t) => ({ ...t, refreshCountdown: resetSeconds }));
