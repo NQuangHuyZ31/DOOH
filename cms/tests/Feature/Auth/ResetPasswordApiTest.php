@@ -27,6 +27,7 @@ class ResetPasswordApiTest extends TestCase
             'permission_type' => User::PERMISSION_TYPE_ROLE,
         ]);
 
+        $user->createToken('existing_session');
         $token = Password::broker('users')->createToken($user);
 
         $payload = [
@@ -46,6 +47,10 @@ class ResetPasswordApiTest extends TestCase
 
         $this->assertDatabaseMissing('password_reset_tokens', [
             'email' => 'john@example.com',
+        ]);
+        $this->assertDatabaseMissing('personal_access_tokens', [
+            'tokenable_id' => $user->id,
+            'name' => 'existing_session',
         ]);
     }
 

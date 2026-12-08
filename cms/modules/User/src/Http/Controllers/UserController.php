@@ -18,15 +18,9 @@ class UserController extends BaseController
 
     public function index(Request $request): JsonResponse
     {
-        $perPage = $request->integer('per_page', $this->getDefaultPerPage(10));
-        $filters = $request->only(['search', 'role', 'permission_type']);
+        $paginated = $this->userService->listUsers($request->only(['search', 'role', 'permission_type']), $this->resolvePerPage($request));
 
-        $paginated = $this->userService->listUsers($filters, $perPage);
-
-        return $this->respondPaginated(
-            UserResource::collection($paginated),
-            'Users retrieved successfully.'
-        );
+        return $this->respondPaginated(UserResource::collection($paginated), 'Users retrieved successfully.');
     }
 
     public function show(int $id): JsonResponse
@@ -68,6 +62,10 @@ class UserController extends BaseController
 
     public function resetPassword(Request $request, int $id): JsonResponse
     {
+        if (!$request->isMethod('post')) {
+            return $this->respondError('Method not allowed.', 405);
+        }
+
         $result = $this->userService->sendResetPasswordLink($id, $request->user()?->id);
         if (!$result['success']) {
             return $this->respondError($result['message'], $result['code']);

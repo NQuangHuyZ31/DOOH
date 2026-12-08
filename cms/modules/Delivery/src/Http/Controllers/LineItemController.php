@@ -19,7 +19,7 @@ class LineItemController extends BaseController
 
 	public function index(Request $request): JsonResponse
 	{
-		$perPage = $request->integer('per_page', $this->getDefaultPerPage(15));
+		$perPage = $this->resolvePerPage($request);
 		$filters = $request->only(['search', 'campaign_id', 'status', 'pacing_mode', 'orientation']);
 
 		$paginated = $this->deliveryService->listLineItems($filters, $perPage);

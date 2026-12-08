@@ -18,7 +18,7 @@ class VenueController extends BaseController
 
     public function index(Request $request): JsonResponse
     {
-        $perPage = $request->integer('per_page', $this->getDefaultPerPage(15));
+        $perPage = $this->resolvePerPage($request);
         $filters = $request->only(['search', 'venue_type', 'city_province', 'status', 'media_owner_id']);
 
         $venues = $this->venueService->listVenues($filters, $perPage);

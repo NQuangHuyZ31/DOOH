@@ -19,9 +19,7 @@ class RoleController extends BaseController
     public function index(Request $request): JsonResponse
     {
         if ($request->boolean('paginate')) {
-            $perPage = $request->integer('per_page', 15);
-            $filters = $request->only(['search']);
-            $paginated = $this->roleService->paginateRoles($perPage, $filters);
+            $paginated = $this->roleService->paginateRoles($this->resolvePerPage($request, 15), $request->only(['search']));
 
             return $this->respondPaginated(RoleResource::collection($paginated));
         }

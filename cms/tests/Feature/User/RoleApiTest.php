@@ -5,6 +5,7 @@ namespace Tests\Feature\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\User\Models\Permission;
 use Modules\User\Models\Role;
+use Modules\User\Models\User;
 use Tests\TestCase;
 
 class RoleApiTest extends TestCase
@@ -125,5 +126,31 @@ class RoleApiTest extends TestCase
             ->assertJsonPath('status', 'success');
 
         $this->assertDatabaseMissing('roles', ['id' => $normalRole->id]);
+    }
+
+    public function test_non_super_admin_without_user_roles_permission_cannot_mutate_roles(): void
+    {
+        $adminRole = Role::create(['name' => 'admin', 'display_name' => 'Admin']);
+        $viewPerm = Permission::create(['name' => 'user.view', 'module' => 'user', 'display_name' => 'View Users']);
+        $adminRole->permissions()->sync([$viewPerm->id]);
+
+        $admin = User::create(['name' => 'Admin', 'email' => 'admin.role@example.com', 'password' => 'Password123!', 'role_id' => $adminRole->id, 'permission_type' => User::PERMISSION_TYPE_ROLE]);
+        $this->actingAs($admin, 'sanctum');
+
+        $this->getJson('/admin/api/user/role')->assertStatus(200);
+        $this->postJson('/admin/api/user/role', ['name' => 'blocked_role', 'display_name' => 'Blocked'])->assertStatus(403);
+        $this->putJson("/admin/api/user/role/{$adminRole->id}", ['display_name' => 'Hacked'])->assertStatus(403);
+        $this->deleteJson("/admin/api/user/role/{$adminRole->id}")->assertStatus(403);
+    }
+
+    public function test_delete_role_with_assigned_users_returns_422(): void
+    {
+        $this->authenticateAsSuperAdmin();
+
+        $role = Role::create(['name' => 'in_use_role', 'display_name' => 'In Use Role']);
+        User::create(['name' => 'Assigned User', 'email' => 'assigned@example.com', 'password' => 'Password123!', 'role_id' => $role->id, 'permission_type' => User::PERMISSION_TYPE_ROLE]);
+
+        $this->deleteJson("/admin/api/user/role/{$role->id}")->assertStatus(422)->assertJsonValidationErrors(['role']);
+        $this->assertDatabaseHas('roles', ['id' => $role->id]);
     }
 }

@@ -91,7 +91,8 @@ class RolePermissionSeeder extends Seeder
             ['name' => 'user.create', 'module' => 'user', 'display_name' => 'Create Users', 'description' => 'Invite and provision new user accounts'],
             ['name' => 'user.edit', 'module' => 'user', 'display_name' => 'Edit Users', 'description' => 'Update profile details and account status'],
             ['name' => 'user.delete', 'module' => 'user', 'display_name' => 'Delete Users', 'description' => 'Deactivate or delete user accounts'],
-            ['name' => 'user.roles', 'module' => 'user', 'display_name' => 'Manage Roles', 'description' => 'Assign and configure roles and permissions'],
+            ['name' => 'user.roles', 'module' => 'user', 'display_name' => 'Manage Roles', 'description' => 'Create, update, and delete user roles'],
+            ['name' => 'user.permissions', 'module' => 'user', 'display_name' => 'Manage Permissions', 'description' => 'Create, update, and delete system permissions'],
         ];
 
         $permissions = [];

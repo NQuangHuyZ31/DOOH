@@ -4,6 +4,7 @@ namespace Modules\Auth\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Modules\Auth\Http\Requests\LoginRequest;
 use Modules\Auth\Http\Requests\ResendOtpRequest;
 use Modules\Auth\Http\Requests\ResetPasswordRequest;
@@ -14,79 +15,76 @@ use Modules\User\Models\User;
 
 class AuthController extends BaseController
 {
-    public function __construct(
-        protected AuthService $authService
-    ) {}
+	public function __construct(protected AuthService $authService) {}
 
-    public function login(LoginRequest $request): JsonResponse
-    {
-        $data = $this->authService->login(
-            $request->getEmail(),
-            $request->validated('password'),
-            $request->ip(),
-            $request->userAgent()
-        );
+	public function login(LoginRequest $request): JsonResponse
+	{
+		return $this->throttleOrRun('auth:login:' . $request->ip() . ':' . strtolower($request->getEmail()), 10, function () use ($request) {
+			$data = $this->authService->login($request->getEmail(), $request->validated('password'), $request->ip(), $request->userAgent());
 
-        $message = !empty($data['require_otp'])
-            ? 'Email verification code sent.'
-            : 'Login successful.';
+			return $this->respondSuccess($data, !empty($data['require_otp']) ? 'Email verification code sent.' : 'Login successful.');
+		});
+	}
 
-        return $this->respondSuccess($data, $message);
-    }
+	public function verifyOtp(VerifyOtpRequest $request): JsonResponse
+	{
+		return $this->throttleOrRun('auth:otp-verify:' . $request->ip(), 10, function () use ($request) {
+			return $this->respondSuccess($this->authService->verifyOtp($request->validated('temp_token'), $request->validated('code')), 'Verification successful.');
+		});
+	}
 
-    public function verifyOtp(VerifyOtpRequest $request): JsonResponse
-    {
-        $data = $this->authService->verifyOtp(
-            $request->validated('temp_token'),
-            $request->validated('code')
-        );
+	public function resendOtp(ResendOtpRequest $request): JsonResponse
+	{
+		return $this->throttleOrRun('auth:otp-resend:' . $request->ip(), 5, function () use ($request) {
+			return $this->respondSuccess($this->authService->resendOtp($request->validated('temp_token')), 'Fresh verification code dispatched.');
+		});
+	}
 
-        return $this->respondSuccess($data, 'Verification successful.');
-    }
+	public function resetPassword(ResetPasswordRequest $request): JsonResponse
+	{
+		return $this->throttleOrRun('auth:reset:' . $request->ip(), 5, function () use ($request) {
+			$data = $this->authService->resetPassword($request->validated('email'), $request->validated('token'), $request->validated('password'), $request->validated('password_confirmation'));
 
-    public function resendOtp(ResendOtpRequest $request): JsonResponse
-    {
-        $data = $this->authService->resendOtp($request->validated('temp_token'));
+			return $this->respondSuccess($data, 'Password has been reset successfully.');
+		});
+	}
 
-        return $this->respondSuccess($data, 'Fresh verification code dispatched.');
-    }
+	public function me(Request $request): JsonResponse
+	{
+		$user = $this->resolveUser($request);
+		if (!$user) {
+			return $this->respondUnauthorized('Unauthenticated.');
+		}
 
-    public function resetPassword(ResetPasswordRequest $request): JsonResponse
-    {
-        $data = $this->authService->resetPassword(
-            $request->validated('email'),
-            $request->validated('token'),
-            $request->validated('password'),
-            $request->validated('password_confirmation')
-        );
+		return $this->respondSuccess($this->authService->me($user));
+	}
 
-        return $this->respondSuccess($data, 'Password has been reset successfully.');
-    }
+	public function logout(Request $request): JsonResponse
+	{
+		if ($user = $this->resolveUser($request)) {
+			$this->authService->logout($user);
+		}
 
-    public function me(Request $request): JsonResponse
-    {
-        $user = $this->resolveUser($request);
-        if (!$user) {
-            return $this->respondUnauthorized('Unauthenticated.');
-        }
+		return $this->respondSuccess(null, 'Logged out successfully.');
+	}
 
-        return $this->respondSuccess($this->authService->me($user));
-    }
+	protected function resolveUser(Request $request): ?User
+	{
+		$user = $request->user() ?? auth('sanctum')->user();
 
-    public function logout(Request $request): JsonResponse
-    {
-        $user = $this->resolveUser($request);
-        if ($user) {
-            $this->authService->logout($user);
-        }
+		return $user instanceof User ? $user : null;
+	}
 
-        return $this->respondSuccess(null, 'Logged out successfully.');
-    }
+	protected function throttleOrRun(string $key, int $maxAttempts, callable $callback, int $decaySeconds = 60): JsonResponse
+	{
+		if (RateLimiter::tooManyAttempts($key, $maxAttempts)) {
+			$seconds = RateLimiter::availableIn($key);
 
-    protected function resolveUser(Request $request): ?User
-    {
-        $user = $request->user() ?? auth('sanctum')->user();
+			return $this->respondError("Too many requests. Please try again in {$seconds} seconds.", 429);
+		}
 
-        return $user instanceof User ? $user : null;
-    }
+		RateLimiter::hit($key, $decaySeconds);
+
+		return $callback();
+	}
 }

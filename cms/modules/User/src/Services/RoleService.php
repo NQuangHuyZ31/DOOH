@@ -4,6 +4,7 @@ namespace Modules\User\Services;
 
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Validation\ValidationException;
 use Modules\User\Models\Role;
 use Modules\User\Repositories\Interfaces\RoleRepositoryInterface;
 
@@ -69,6 +70,18 @@ class RoleService
 
     public function deleteRole(int $id): bool
     {
+        $role = $this->roleRepository->find($id);
+        if (!$role || $role->name === 'super_admin') {
+            return false;
+        }
+
+        $usersCount = (int) ($role->users_count ?? $role->users()->count());
+        if ($usersCount > 0) {
+            throw ValidationException::withMessages([
+                'role' => ["Cannot delete role with {$usersCount} assigned user(s). Reassign users first."],
+            ]);
+        }
+
         return $this->roleRepository->delete($id);
     }
 }

@@ -25,8 +25,7 @@ class PermissionController extends BaseController
         $filters = $request->only(['search', 'module']);
 
         if ($request->boolean('paginate')) {
-            $perPage = $request->integer('per_page', 15);
-            $paginated = $this->permissionService->paginatePermissions($perPage, $filters);
+            $paginated = $this->permissionService->paginatePermissions($this->resolvePerPage($request, 15), $filters);
 
             return $this->respondPaginated(PermissionResource::collection($paginated));
         }

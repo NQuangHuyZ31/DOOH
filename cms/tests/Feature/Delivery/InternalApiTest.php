@@ -16,6 +16,7 @@ class InternalApiTest extends TestCase
 	protected function setUp(): void
 	{
 		parent::setUp();
+		config()->set('modules.is_verify_internal_secret', true);
 		config()->set('modules.internal_secret', 'test-internal-secret-value');
 	}
 
