@@ -5,6 +5,7 @@ import { DynamicFilterBar } from '@core/components/DynamicFilterBar';
 import { Table } from '@core/components/Table';
 import { defaultPagination } from '@core/configs/pagination';
 import { useCrudHandlers } from '@core/hooks/useCrudHandlers';
+import { usePermission } from '@core/hooks/usePermission';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
 import { getCampaignColumns } from '../configs/campaignColumns';
 import { getCampaignFilterConfigs } from '../configs/deliveryFilterConfigs';
@@ -15,6 +16,8 @@ import type { CampaignItem, DeliveryQueryParams } from '../types/delivery';
 
 export const CampaignTab: React.FC = () => {
 	const dispatch = useAppDispatch();
+	const { hasPermission } = usePermission();
+	const [canCreate, canEdit, canDelete] = [hasPermission('delivery.create'), hasPermission('delivery.edit'), hasPermission('delivery.delete')];
 	const { campaigns, campaignPagination, campaignFilters, loading, submitting, selectedCampaign, campaignModalOpen } = useAppSelector((state) => state.delivery);
 	const filterConfigs = useMemo(() => getCampaignFilterConfigs(), []);
 
@@ -41,13 +44,15 @@ export const CampaignTab: React.FC = () => {
 	const columns = useMemo(
 		() =>
 			getCampaignColumns({
+				canEdit,
+				canDelete,
 				onEdit: (item) => {
 					dispatch(setSelectedCampaign(item));
 					dispatch(setCampaignModalOpen(true));
 				},
 				onDelete: handleDelete,
 			}),
-		[dispatch, handleDelete],
+		[dispatch, handleDelete, canEdit, canDelete],
 	);
 
 	return (
@@ -58,16 +63,18 @@ export const CampaignTab: React.FC = () => {
 					<Button icon={<ReloadOutlined />} onClick={loadData}>
 						Refresh
 					</Button>
-					<Button
-						type="primary"
-						icon={<PlusOutlined />}
-						onClick={() => {
-							dispatch(setSelectedCampaign(null));
-							dispatch(setCampaignModalOpen(true));
-						}}
-					>
-						Create Campaign
-					</Button>
+					{canCreate && (
+						<Button
+							type="primary"
+							icon={<PlusOutlined />}
+							onClick={() => {
+								dispatch(setSelectedCampaign(null));
+								dispatch(setCampaignModalOpen(true));
+							}}
+						>
+							Create Campaign
+						</Button>
+					)}
 				</Space>
 			</div>
 			<Table<CampaignItem>

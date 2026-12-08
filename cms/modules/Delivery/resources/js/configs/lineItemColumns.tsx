@@ -9,9 +9,11 @@ import type { LineItem } from '../types/delivery';
 interface LineItemColumnActions {
 	onEdit: (item: LineItem) => void;
 	onDelete: (id: number) => void;
+	canEdit?: boolean;
+	canDelete?: boolean;
 }
 
-export const getLineItemColumns = ({ onEdit, onDelete }: LineItemColumnActions) => [
+export const getLineItemColumns = ({ onEdit, onDelete, canEdit = true, canDelete = true }: LineItemColumnActions) => [
 	{
 		title: 'Code',
 		dataIndex: 'code',
@@ -111,17 +113,23 @@ export const getLineItemColumns = ({ onEdit, onDelete }: LineItemColumnActions) 
 		width: 100,
 		render: (status: string) => <StatusTag status={status} />,
 	},
-	{
-		title: 'Actions',
-		key: 'actions',
-		width: 100,
-		render: (_: unknown, record: LineItem) => (
-			<Space size="small">
-				<Button type="text" size="small" icon={<EditOutlined />} onClick={() => onEdit(record)} />
-				<Popconfirm title="Delete Line Item?" description="Are you sure you want to delete this line item?" onConfirm={() => onDelete(record.id)} okText="Delete" okType="danger">
-					<Button type="text" size="small" danger icon={<DeleteOutlined />} />
-				</Popconfirm>
-			</Space>
-		),
-	},
+	...(canEdit || canDelete
+		? [
+				{
+					title: 'Actions',
+					key: 'actions',
+					width: 100,
+					render: (_: unknown, record: LineItem) => (
+						<Space size="small">
+							{canEdit && <Button type="text" size="small" icon={<EditOutlined />} onClick={() => onEdit(record)} />}
+							{canDelete && (
+								<Popconfirm title="Delete Line Item?" description="Are you sure you want to delete this line item?" onConfirm={() => onDelete(record.id)} okText="Delete" okType="danger">
+									<Button type="text" size="small" danger icon={<DeleteOutlined />} />
+								</Popconfirm>
+							)}
+						</Space>
+					),
+				},
+			]
+		: []),
 ];

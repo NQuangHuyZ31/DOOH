@@ -135,9 +135,15 @@ export const deliverySlice = createSlice({
 				state.submitting = false;
 				state.error = (action.payload as string) || 'Failed to update campaign';
 			})
+			.addCase(deleteCampaign.pending, (state) => { state.submitting = true; state.error = null; })
 			.addCase(deleteCampaign.fulfilled, (state, action) => {
+				state.submitting = false;
 				state.campaigns = state.campaigns.filter((c) => c.id !== action.payload);
 				state.campaignPagination.total = Math.max(0, state.campaignPagination.total - 1);
+			})
+			.addCase(deleteCampaign.rejected, (state, action) => {
+				state.submitting = false;
+				state.error = (action.payload as string) || 'Failed to delete campaign';
 			})
 			// Line Items
 			.addCase(fetchLineItems.pending, (state) => { state.loading = true; state.error = null; })
@@ -180,9 +186,15 @@ export const deliverySlice = createSlice({
 				state.submitting = false;
 				state.error = (action.payload as string) || 'Failed to update line item';
 			})
+			.addCase(deleteLineItem.pending, (state) => { state.submitting = true; state.error = null; })
 			.addCase(deleteLineItem.fulfilled, (state, action) => {
+				state.submitting = false;
 				state.lineItems = state.lineItems.filter((li) => li.id !== action.payload);
 				state.lineItemPagination.total = Math.max(0, state.lineItemPagination.total - 1);
+			})
+			.addCase(deleteLineItem.rejected, (state, action) => {
+				state.submitting = false;
+				state.error = (action.payload as string) || 'Failed to delete line item';
 			})
 			// Playlist Preview
 			.addCase(fetchPlaylistPreview.pending, (state) => { state.playlistLoading = true; })

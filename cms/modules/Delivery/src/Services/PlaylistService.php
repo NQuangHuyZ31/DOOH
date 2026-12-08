@@ -4,7 +4,6 @@ namespace Modules\Delivery\Services;
 
 use Illuminate\Support\Collection;
 use Modules\Core\Support\DisplaySpecHelper;
-use Modules\Creative\Models\Creative;
 use Modules\Delivery\Models\LineItem;
 use Modules\Delivery\Repositories\Interfaces\LineItemRepositoryInterface;
 use Modules\Venue\Services\ScreenService;
@@ -92,7 +91,7 @@ class PlaylistService
 
 	protected function resolveEligibleCreatives(LineItem $item, ?string $targetOrientation): Collection
 	{
-		$approved = $item->creatives->filter(function (Creative $cr) {
+		$approved = $item->creatives->filter(function (object $cr) {
 			$pivotStatus = $cr->pivot?->status ?? 'active';
 
 			return $cr->status === 'approved' && $pivotStatus === 'active';
@@ -102,7 +101,7 @@ class PlaylistService
 			return $approved->values();
 		}
 
-		return $approved->filter(function (Creative $cr) use ($targetOrientation) {
+		return $approved->filter(function (object $cr) use ($targetOrientation) {
 			if (empty($cr->width) || empty($cr->height)) {
 				return true;
 			}
@@ -155,7 +154,7 @@ class PlaylistService
 		return $slots;
 	}
 
-	protected function formatSlot(LineItem $item, Creative $creative): array
+	protected function formatSlot(LineItem $item, object $creative): array
 	{
 		return [
 			'line_item_id' => $item->id,
