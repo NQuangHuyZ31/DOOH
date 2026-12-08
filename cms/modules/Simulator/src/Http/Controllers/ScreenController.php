@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Modules\Core\Http\Controllers\BaseController;
 use Modules\Simulator\Http\Requests\BatchSyncSimulatorScreensRequest;
 use Modules\Simulator\Http\Requests\CreateSimulatorScreenRequest;
+use Modules\Simulator\Http\Requests\SyncSimulatorScreenRequest;
 use Modules\Simulator\Resources\SimulatorScreenResource;
 use Modules\Simulator\Services\SimulatorService;
 
@@ -32,12 +33,9 @@ class ScreenController extends BaseController
 		return $this->respondCreated(new SimulatorScreenResource($screen), 'Local simulator screen created.');
 	}
 
-	public function sync(Request $request, int|string $id): JsonResponse
+	public function sync(SyncSimulatorScreenRequest $request, int|string $id): JsonResponse
 	{
-		$validated = $request->validate([
-			'code' => 'required|string|max:64',
-			'secret_key' => 'required|string|max:128',
-		]);
+		$validated = $request->validated();
 
 		$synced = $this->simulatorService->markScreenSynced($id, $validated['code'], $validated['secret_key']);
 		if (!$synced) {

@@ -8,6 +8,7 @@ use Modules\Core\Http\Controllers\BaseController;
 use Modules\Core\Support\UserPermissionHelper;
 use Modules\Creative\Http\Requests\BatchCreateCreativeRequest;
 use Modules\Creative\Http\Requests\CreateCreativeRequest;
+use Modules\Creative\Http\Requests\ParseVastCreativeRequest;
 use Modules\Creative\Http\Requests\ReviewCreativeRequest;
 use Modules\Creative\Http\Requests\UpdateCreativeRequest;
 use Modules\Creative\Resources\CreativeResource;
@@ -15,9 +16,7 @@ use Modules\Creative\Services\CreativeService;
 
 class CreativeController extends BaseController
 {
-	public function __construct(
-		protected CreativeService $creativeService
-	) {}
+	public function __construct(protected CreativeService $creativeService) {}
 
 	public function index(Request $request): JsonResponse
 	{
@@ -114,13 +113,9 @@ class CreativeController extends BaseController
 		return $this->status($request);
 	}
 
-	public function parseVast(Request $request): JsonResponse
+	public function parseVast(ParseVastCreativeRequest $request): JsonResponse
 	{
-		$validated = $request->validate([
-			'url' => ['required_without:xml', 'nullable', 'string'],
-			'xml' => ['required_without:url', 'nullable', 'string'],
-		]);
-
+		$validated = $request->validated();
 		$input = $validated['url'] ?? $validated['xml'];
 
 		try {

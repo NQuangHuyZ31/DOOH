@@ -3,9 +3,9 @@
 namespace Modules\Simulator\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Modules\Core\Http\Controllers\BaseController;
+use Modules\Simulator\Http\Requests\ParseSimulatorVastRequest;
 use Modules\Simulator\Services\SimulatorService;
 
 class SimulatorController extends BaseController
@@ -21,9 +21,9 @@ class SimulatorController extends BaseController
 		], 'Simulator module ready');
 	}
 
-	public function parseVast(Request $request): JsonResponse
+	public function parseVast(ParseSimulatorVastRequest $request): JsonResponse
 	{
-		$validated = $request->validate(['url' => ['required', 'url', 'starts_with:https://']]);
+		$validated = $request->validated();
 
 		try {
 			return $this->respondSuccess($this->simulatorService->parseVastTag($validated['url']), 'VAST tag parsed successfully.');
