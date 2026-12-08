@@ -77,13 +77,8 @@ describe('Core Module - Config, HTTP Body & Secret Utilities', () => {
 			const badRes = await fetch(baseUrl, { method: 'POST', body: '{bad-json' });
 			assert.equal(badRes.status, 400);
 
-			try {
-				const largeRes = await fetch(baseUrl, { method: 'POST', body: JSON.stringify({ pad: 'x'.repeat(128) }) });
-				assert.equal(largeRes.status, 413);
-			} catch (err: unknown) {
-				// Current readJsonBody destroys the socket immediately on overflow, which may surface as fetch ECONNRESET
-				assert.ok(err instanceof Error);
-			}
+			const largeRes = await fetch(baseUrl, { method: 'POST', body: JSON.stringify({ pad: 'x'.repeat(128) }) });
+			assert.equal(largeRes.status, 413);
 		} finally {
 			await new Promise<void>((resolve) => server.close(() => resolve()));
 		}

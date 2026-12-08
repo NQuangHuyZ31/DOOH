@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Router, type MiddlewareHandler, type RouteContext } from './router/router.js';
-import { sendError, sendSuccess } from './utils/httpUtil.js';
+import { sendError, sendJson, sendSuccess } from './utils/httpUtil.js';
 import { config } from './config/config.js';
 import { checkMongoHealth, checkRedisHealth } from '@database';
 
@@ -8,17 +8,20 @@ export const coreRouter = new Router();
 
 coreRouter.get('/health', async (_req, res) => {
 	const [redisHealthy, mongoHealthy] = await Promise.all([checkRedisHealth(), checkMongoHealth()]);
-	sendSuccess(
-		res,
-		{
-			status: redisHealthy && mongoHealthy ? 'healthy' : 'degraded',
-			uptime_seconds: Math.round(process.uptime()),
-			timestamp: new Date().toISOString(),
-			services: { redis: redisHealthy ? 'connected' : 'disconnected', mongo: mongoHealthy ? 'connected' : 'disconnected' },
-			environment: config.nodeEnv,
-		},
-		'DOOH Tracking API Core is operational',
-	);
+	const healthy = redisHealthy && mongoHealthy;
+	const payload = {
+		status: healthy ? 'healthy' : 'degraded',
+		uptime_seconds: Math.round(process.uptime()),
+		timestamp: new Date().toISOString(),
+		services: { redis: redisHealthy ? 'connected' : 'disconnected', mongo: mongoHealthy ? 'connected' : 'disconnected' },
+		environment: config.nodeEnv,
+	};
+
+	if (healthy) {
+		sendSuccess(res, payload, 'DOOH Tracking API Core is operational');
+		return;
+	}
+	sendJson(res, 503, { status: 'error', message: 'DOOH Tracking API Core is degraded', data: payload });
 });
 
 coreRouter.get('/', (_req, res) => {

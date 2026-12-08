@@ -62,5 +62,7 @@ export interface LogFlushQueueStore {
 export interface LogFlushMongoSink {
 	ensureIndexes(): Promise<void>;
 	insertRawLogs(events: RawTrackingLogEvent[]): Promise<Set<number>>;
+	findUnaggregatedHashes?(hashes: string[]): Promise<Set<string>>;
 	upsertDailyAggregates(deltas: DailyAggregatedDelta[]): Promise<void>;
+	markAggregated?(hashes: string[]): Promise<void>;
 }

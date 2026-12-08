@@ -35,8 +35,9 @@ export const createLogController = (service: LogService = defaultLogService, wor
 		let body: unknown;
 		try {
 			body = await readJsonBody(req);
-		} catch {
-			return sendError(res, 400, 'Invalid JSON body');
+		} catch (err: unknown) {
+			const msg = err instanceof Error ? err.message : '';
+			return sendError(res, msg.startsWith('PAYLOAD_TOO_LARGE') ? 413 : 400, msg.startsWith('PAYLOAD_TOO_LARGE') ? 'Payload too large' : 'Invalid JSON body');
 		}
 		if (!Array.isArray(body) || body.length > 2000) return sendError(res, 400, 'Invalid body format');
 

@@ -22,7 +22,7 @@ const makeEvent = (overrides: Partial<RawTrackingLogEvent> & { client_hash: stri
 
 const createInMemoryPipeline = (initial: string[] = []) => {
 	let queue = [...initial];
-	const rawDocs = new Map<string, RawTrackingLogEvent>();
+	const rawDocs = new Map<string, RawTrackingLogEvent & { aggregated: boolean }>();
 	const dailyReports = new Map<string, DailyAggregatedDelta>();
 	let indexesEnsured = 0;
 
@@ -41,12 +41,13 @@ const createInMemoryPipeline = (initial: string[] = []) => {
 			const inserted = new Set<number>();
 			events.forEach((ev, idx) => {
 				if (!rawDocs.has(ev.client_hash)) {
-					rawDocs.set(ev.client_hash, ev);
+					rawDocs.set(ev.client_hash, { ...ev, aggregated: false });
 					inserted.add(idx);
 				}
 			});
 			return inserted;
 		},
+		findUnaggregatedHashes: async (hashes) => new Set(hashes.filter((h) => rawDocs.get(h)?.aggregated === false)),
 		upsertDailyAggregates: async (deltas) => {
 			for (const d of deltas) {
 				const k = `${d.date}:${d.line_item_id}:${d.venue_id}:${d.screen_id}`;
@@ -54,6 +55,12 @@ const createInMemoryPipeline = (initial: string[] = []) => {
 				cur.impressions += d.impressions;
 				cur.completes += d.completes;
 				dailyReports.set(k, cur);
+			}
+		},
+		markAggregated: async (hashes) => {
+			for (const h of hashes) {
+				const doc = rawDocs.get(h);
+				if (doc) doc.aggregated = true;
 			}
 		},
 	};
@@ -190,6 +197,7 @@ describe('LogFlushWorker - Redis to MongoDB Batch Pipeline', () => {
 			assert.equal((await invoke('[]', 'wrong-token')).statusCode, 401);
 			assert.equal((await invoke('{"not":"array"}', 'secret-test-token')).statusCode, 400);
 			assert.equal((await invoke('{bad-json', 'secret-test-token')).statusCode, 400);
+			assert.equal((await invoke(`[{"pad":"${'x'.repeat(1048577)}"}]`, 'secret-test-token')).statusCode, 413);
 
 			const ok = await invoke(JSON.stringify([makeEvent({ client_hash: 'http-1', event_type: 'imp' })]), 'secret-test-token');
 			assert.equal(ok.statusCode, 200);
@@ -208,5 +216,59 @@ describe('LogFlushWorker - Redis to MongoDB Batch Pipeline', () => {
 			config.internal.isVerify = prevVerify;
 			config.internal.internalToken = prevToken;
 		}
+	});
+
+	it('recovers daily_aggregated_reports without data loss when upsertDailyAggregates fails mid-batch', async () => {
+		const events = [
+			makeEvent({ client_hash: 'partial-1', event_type: 'imp' }),
+			makeEvent({ client_hash: 'partial-2', event_type: 'complete' }),
+		];
+		const mem = createInMemoryPipeline(events.map((e) => JSON.stringify(e)));
+
+		let failAggOnce = true;
+		const flakyAggSink: LogFlushMongoSink = {
+			...mem.mongoSink,
+			upsertDailyAggregates: async (deltas) => {
+				if (failAggOnce) {
+					failAggOnce = false;
+					throw new Error('Aggregate timeout');
+				}
+				await mem.mongoSink.upsertDailyAggregates!(deltas);
+			},
+		};
+
+		const worker = new LogFlushWorker({ queueStore: mem.queueStore, mongoSink: flakyAggSink, batchSize: 100 });
+		await assert.rejects(() => worker.flushOnce(), /Aggregate timeout/);
+		assert.equal(mem.getQueue().length, 2);
+		assert.equal(mem.rawDocs.size, 2);
+		assert.equal(mem.dailyReports.size, 0);
+
+		const retry = await worker.flushOnce();
+		assert.deepEqual(retry, { popped: 2, insertedRaw: 0, skippedDuplicates: 2, aggregatedBuckets: 1 });
+		assert.equal(mem.getQueue().length, 0);
+		assert.deepEqual(mem.dailyReports.get('2026-11-27:101:5:12'), { date: '2026-11-27', line_item_id: 101, venue_id: 5, screen_id: 12, impressions: 1, completes: 1 });
+	});
+
+	it('rejects malformed types and strips unexpected fields before writing to MongoDB', async () => {
+		const mem = createInMemoryPipeline();
+		const worker = new LogFlushWorker({ queueStore: mem.queueStore, mongoSink: mem.mongoSink });
+
+		const dirty = {
+			...makeEvent({ client_hash: 'clean-1', event_type: 'imp' }),
+			extra_malicious: 'drop-me',
+			$set: { hacked: true },
+		} as unknown as RawTrackingLogEvent;
+		const badTypes = {
+			...makeEvent({ client_hash: 'bad-type', event_type: 'imp' }),
+			line_item_id: '101' as unknown as number,
+		};
+
+		const res = await worker.persistEvents([dirty, badTypes]);
+		assert.deepEqual(res, { insertedRaw: 1, skippedDuplicates: 0, aggregatedBuckets: 1 });
+		const stored = mem.rawDocs.get('clean-1') as Record<string, unknown> | undefined;
+		assert.ok(stored);
+		assert.equal('extra_malicious' in stored, false);
+		assert.equal('$set' in stored, false);
+		assert.equal(mem.rawDocs.has('bad-type'), false);
 	});
 });

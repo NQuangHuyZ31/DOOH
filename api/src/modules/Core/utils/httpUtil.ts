@@ -51,19 +51,23 @@ export const getAuthContext = <T>(ctx: RouteContext, res: ServerResponse): T | n
 export const readJsonBody = async <T = Record<string, unknown>>(req: IncomingMessage, maxBytes = 1048576): Promise<T> => {
 	return new Promise((resolve, reject) => {
 		let totalBytes = 0;
+		let aborted = false;
 		const chunks: Buffer[] = [];
 
 		req.on('data', (chunk: Buffer) => {
+			if (aborted) return;
 			totalBytes += chunk.length;
 			if (totalBytes > maxBytes) {
+				aborted = true;
+				req.pause();
 				reject(new Error('PAYLOAD_TOO_LARGE: Request body exceeds maximum allowed size.'));
-				req.destroy();
 				return;
 			}
 			chunks.push(chunk);
 		});
 
 		req.on('end', () => {
+			if (aborted) return;
 			if (chunks.length === 0) {
 				resolve({} as T);
 				return;
@@ -76,7 +80,9 @@ export const readJsonBody = async <T = Record<string, unknown>>(req: IncomingMes
 			}
 		});
 
-		req.on('error', (err) => reject(err));
+		req.on('error', (err) => {
+			if (!aborted) reject(err);
+		});
 	});
 };
 
