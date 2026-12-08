@@ -18,22 +18,12 @@ class ScreenController extends BaseController
 
     public function index(Request $request): JsonResponse
     {
-        $perPage = $request->integer('per_page', $this->getDefaultPerPage(15));
-        $filters = $request->only([
-            'search',
-            'venue_id',
-            'screen_type',
-            'orientation',
-            'connectivity_status',
-            'status',
-        ]);
+        $perPage = $this->resolvePerPage($request);
+        $filters = $request->only(['search', 'venue_id', 'screen_type', 'orientation', 'connectivity_status', 'status',]);
 
         $screens = $this->screenService->listScreens($filters, $perPage);
 
-        return $this->respondPaginated(
-            ScreenResource::collection($screens),
-            'Screens retrieved successfully.'
-        );
+        return $this->respondPaginated(ScreenResource::collection($screens), 'Screens retrieved successfully.');
     }
 
     public function show(int|string $id): JsonResponse
@@ -62,10 +52,7 @@ class ScreenController extends BaseController
 
         $screen = $this->screenService->getScreen($id);
 
-        return $this->respondSuccess(
-            $screen ? new ScreenResource($screen) : ['updated' => true],
-            'Screen updated successfully.'
-        );
+        return $this->respondSuccess($screen ? new ScreenResource($screen) : ['updated' => true], 'Screen updated successfully.');
     }
 
     public function destroy(int|string $id): JsonResponse

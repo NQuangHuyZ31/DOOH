@@ -105,6 +105,14 @@ class AuthApiTest extends TestCase
             return $mail->hasTo('admin@dooh.media');
         });
 
+        $cooldownResponse = $this->postJson('/admin/api/auth/resend-otp', [
+            'temp_token' => $tempToken,
+        ]);
+        $cooldownResponse->assertStatus(422)
+            ->assertJsonValidationErrors(['code']);
+
+        $this->travel(61)->seconds();
+
         $resendResponse = $this->postJson('/admin/api/auth/resend-otp', [
             'temp_token' => $tempToken,
         ]);
@@ -201,5 +209,14 @@ class AuthApiTest extends TestCase
             'tokenable_id' => $this->user->id,
             'name' => 'test_token',
         ]);
+    }
+
+    public function test_login_rate_limiting_returns_429_after_too_many_attempts(): void
+    {
+        for ($i = 0; $i < 10; $i++) {
+            $this->postJson('/admin/api/auth/login', ['email' => 'admin@dooh.media', 'password' => 'wrongpassword'])->assertStatus(422);
+        }
+
+        $this->postJson('/admin/api/auth/login', ['email' => 'admin@dooh.media', 'password' => 'wrongpassword'])->assertStatus(429);
     }
 }

@@ -95,4 +95,11 @@ class UserResetPasswordTest extends TestCase
         $response = $this->postJson('/admin/api/user/999999/reset-password');
         $response->assertStatus(404);
     }
+
+    public function test_get_reset_password_is_rejected_with_405(): void
+    {
+        $this->authenticateAsSuperAdmin();
+
+        $this->getJson('/admin/api/user/1/reset-password')->assertStatus(405);
+    }
 }

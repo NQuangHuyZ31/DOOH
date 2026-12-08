@@ -84,6 +84,9 @@ class CheckModulePermission
         if ($module === 'simulator' && $method !== 'GET' && $method !== 'HEAD') {
             return 'simulator.control';
         }
+        if ($module === 'user' && $method !== 'GET' && $method !== 'HEAD' && preg_match('#/user/(role|permission)(/|$)#i', '/' . ltrim($request->path(), '/'))) {
+            return 'user.roles';
+        }
 
         $action = match ($method) {
             'POST' => 'create',

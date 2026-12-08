@@ -18,8 +18,8 @@ class UpdateUserRequest extends FormRequest
 
 		return [
 			'name' => ['sometimes', 'required', 'string', 'max:255'],
-			'email' => ['sometimes', 'required', 'string', 'email', 'max:255'],
-			'password' => ['nullable', 'string', 'min:6'],
+			'email' => ['sometimes', 'required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
+			'password' => ['nullable', 'string', 'min:8'],
 			'permission_type' => ['sometimes', 'required', 'string', 'in:role,direct'],
 			'role_id' => ['nullable', 'required_if:permission_type,role', 'integer', 'exists:roles,id'],
 			'vendor_id' => [

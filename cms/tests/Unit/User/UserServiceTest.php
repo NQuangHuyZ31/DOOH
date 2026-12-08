@@ -97,8 +97,12 @@ class UserServiceTest extends TestCase
 		$roleRepo = Mockery::mock(RoleRepositoryInterface::class);
 		$permRepo = Mockery::mock(PermissionRepositoryInterface::class);
 
+		$target = new User(['name' => 'Target', 'email' => 'target@example.com']);
+		$target->id = 15;
+
+		$userRepo->shouldReceive('find')->once()->with(15)->andReturn($target);
+		$userRepo->shouldReceive('find')->once()->with(999)->andReturn(null);
 		$userRepo->shouldReceive('delete')->once()->with(15)->andReturn(true);
-		$userRepo->shouldReceive('delete')->once()->with(999)->andReturn(false);
 
 		$service = new UserService($userRepo, $roleRepo, $permRepo);
 

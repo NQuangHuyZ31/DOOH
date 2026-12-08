@@ -4,6 +4,7 @@ namespace Modules\User\Services;
 
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Validation\ValidationException;
 use Modules\User\Models\Permission;
 use Modules\User\Repositories\Interfaces\PermissionRepositoryInterface;
 
@@ -51,6 +52,18 @@ class PermissionService
 
     public function deletePermission(int $id): bool
     {
+        $permission = $this->permissionRepository->find($id);
+        if (!$permission) {
+            return false;
+        }
+
+        $rolesCount = (int) ($permission->roles_count ?? $permission->roles()->count());
+        if ($rolesCount > 0) {
+            throw ValidationException::withMessages([
+                'permission' => ["Cannot delete permission assigned to {$rolesCount} role(s). Remove it from roles first."],
+            ]);
+        }
+
         return $this->permissionRepository->delete($id);
     }
 

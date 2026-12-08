@@ -20,7 +20,7 @@ class CreativeController extends BaseController
 
 	public function index(Request $request): JsonResponse
 	{
-		$perPage = $request->integer('per_page', $this->getDefaultPerPage(15));
+		$perPage = $this->resolvePerPage($request);
 		$filters = $request->only(['search', 'type', 'status', 'aspect_ratio', 'orientation']);
 
 		$creatives = $this->creativeService->listCreatives($filters, $perPage);

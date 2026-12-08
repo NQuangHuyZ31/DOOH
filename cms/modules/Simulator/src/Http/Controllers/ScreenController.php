@@ -16,7 +16,7 @@ class ScreenController extends BaseController
 
 	public function index(Request $request): JsonResponse
 	{
-		$perPage = max(1, min(100, (int) $request->query('per_page', 50)));
+		$perPage = $this->resolvePerPage($request, 50);
 		$paginator = $this->simulatorService->listScreens($request->query(), $perPage);
 		$paginator->through(fn ($item) => new SimulatorScreenResource($item));
 

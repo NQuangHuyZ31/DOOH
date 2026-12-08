@@ -97,6 +97,7 @@ class AuthService
                     'password' => Hash::make($pwd),
                     'remember_token' => Str::random(60),
                 ])->save();
+                $user->tokens()->delete();
             }
         );
 

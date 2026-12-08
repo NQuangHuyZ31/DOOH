@@ -6,6 +6,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Validation\ValidationException;
 use Modules\User\Events\UserDeleted;
 use Modules\User\Events\UserSaved;
 use Modules\User\Jobs\SendResetPasswordMailJob;
@@ -36,6 +37,7 @@ class UserService
 	{
 		return DB::transaction(function () use ($data) {
 			$access = $this->resolveAccessState($data);
+			$this->assertActorCanManageTarget($this->currentActor(), null, $data, $access);
 
 			$user = $this->userRepository->create(array_merge(
 				Arr::only($data, ['name', 'email', 'password']),
@@ -58,6 +60,8 @@ class UserService
 			}
 
 			$access = $this->resolveAccessState($data, $user);
+			$this->assertActorCanManageTarget($this->currentActor(), $user, $data, $access);
+
 			$updatePayload = array_merge(Arr::only($data, ['name', 'email']), $access['payload']);
 			if (!empty($data['password'])) {
 				$updatePayload['password'] = $data['password'];
@@ -69,6 +73,11 @@ class UserService
 				$this->userRepository->syncDirectPermissions($user, $access['permission_ids']);
 			}
 
+			$securityChanged = !empty($data['password']) || $access['sync_permissions'] || array_key_exists('role_id', $access['payload']) || isset($data['permission_type']);
+			if ($securityChanged) {
+				$this->revokeUserTokens($user);
+			}
+
 			event(new UserSaved($user, $data, false));
 
 			return $this->userRepository->find($id);
@@ -78,6 +87,18 @@ class UserService
 	public function deleteUser(int $id): bool
 	{
 		return DB::transaction(function () use ($id) {
+			$user = $this->userRepository->find($id);
+			if (!$user) {
+				return false;
+			}
+
+			$actor = $this->currentActor();
+			if ($actor && (int) $actor->id === (int) $user->id) {
+				throw ValidationException::withMessages(['user' => ['You cannot delete your own account.']]);
+			}
+			$this->assertNotProtectedSuperAdmin($actor, $user, 'delete');
+
+			$this->revokeUserTokens($user);
 			$deleted = $this->userRepository->delete($id);
 			if ($deleted) {
 				event(new UserDeleted($id));
@@ -98,7 +119,7 @@ class UserService
 			return ['success' => false, 'code' => 400, 'message' => 'Cannot reset password for Admin or Super Admin accounts.'];
 		}
 
-		$currentUserId = $actingUserId ?? auth('sanctum')->id() ?? auth()->id();
+		$currentUserId = $actingUserId ?? $this->currentActor()?->id;
 		if ($currentUserId && (int) $user->id === (int) $currentUserId) {
 			return ['success' => false, 'code' => 400, 'message' => 'You cannot reset password for your own account.'];
 		}
@@ -177,5 +198,53 @@ class UserService
 		}
 
 		return array_values(array_unique($ids));
+	}
+
+	protected function revokeUserTokens(User $user): void
+	{
+		if ($user->exists) {
+			$user->tokens()->delete();
+		}
+	}
+
+	protected function currentActor(): ?User
+	{
+		$user = auth('sanctum')->user() ?? auth()->user();
+
+		return $user instanceof User ? $user : null;
+	}
+
+	protected function assertNotProtectedSuperAdmin(?User $actor, User $target, string $action): void
+	{
+		if ($actor && !$actor->hasRole('super_admin') && $target->hasRole('super_admin')) {
+			throw ValidationException::withMessages(['user' => ["Only a Super Admin can {$action} a Super Admin account."]]);
+		}
+	}
+
+	protected function assertActorCanManageTarget(?User $actor, ?User $target, array $data, array $access): void
+	{
+		if (!$actor || $actor->hasRole('super_admin')) {
+			return;
+		}
+
+		if ($target) {
+			$this->assertNotProtectedSuperAdmin($actor, $target, 'modify');
+		}
+
+		$targetRoleId = $access['payload']['role_id'] ?? null;
+		if ($targetRoleId) {
+			$assignedRole = $this->roleRepository->find($targetRoleId);
+			if ($assignedRole?->name === 'super_admin') {
+				throw ValidationException::withMessages(['role_id' => ['Only a Super Admin can assign the Super Admin role.']]);
+			}
+		}
+
+		if ($access['sync_permissions'] && !empty($data['direct_permissions'])) {
+			foreach ($data['direct_permissions'] as $perm) {
+				if (is_string($perm) && !$actor->hasPermission($perm)) {
+					throw ValidationException::withMessages(['direct_permissions' => ["You cannot grant permission '{$perm}' that you do not possess."]]);
+				}
+			}
+		}
 	}
 }

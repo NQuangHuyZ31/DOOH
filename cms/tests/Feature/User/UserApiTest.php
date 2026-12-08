@@ -261,4 +261,46 @@ class UserApiTest extends TestCase
 
         $this->assertSame('Updated Contact Name', $vendor->fresh()->contact_name);
     }
+
+    public function test_non_super_admin_cannot_escalate_privileges_or_self_delete(): void
+    {
+        $superRole = Role::create(['name' => 'super_admin', 'display_name' => 'Super Admin']);
+        $adminRole = Role::create(['name' => 'admin', 'display_name' => 'Admin']);
+        $userPerms = collect(['user.view', 'user.create', 'user.edit', 'user.delete'])->map(
+            fn (string $name) => Permission::create(['name' => $name, 'module' => 'user', 'display_name' => $name])->id
+        )->all();
+        Permission::create(['name' => 'report.view', 'module' => 'report', 'display_name' => 'View Reports']);
+        $adminRole->permissions()->sync($userPerms);
+
+        $superAdmin = User::create(['name' => 'Root', 'email' => 'root@example.com', 'password' => 'Password123!', 'role_id' => $superRole->id, 'permission_type' => User::PERMISSION_TYPE_ROLE]);
+        $admin = User::create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'Password123!', 'role_id' => $adminRole->id, 'permission_type' => User::PERMISSION_TYPE_ROLE]);
+
+        $this->actingAs($admin, 'sanctum');
+
+        $this->postJson('/admin/api/user', [
+            'name' => 'Fake Super', 'email' => 'fake@example.com', 'password' => 'Password123!', 'permission_type' => 'role', 'role_id' => $superRole->id,
+        ])->assertStatus(422)->assertJsonValidationErrors(['role_id']);
+
+        $this->putJson("/admin/api/user/{$superAdmin->id}", ['name' => 'Hacked Root'])->assertStatus(422)->assertJsonValidationErrors(['user']);
+        $this->deleteJson("/admin/api/user/{$superAdmin->id}")->assertStatus(422)->assertJsonValidationErrors(['user']);
+        $this->deleteJson("/admin/api/user/{$admin->id}")->assertStatus(422)->assertJsonValidationErrors(['user']);
+
+        $this->postJson('/admin/api/user', [
+            'name' => 'Escalated', 'email' => 'esc@example.com', 'password' => 'Password123!', 'permission_type' => 'direct', 'direct_permissions' => ['report.view'],
+        ])->assertStatus(422)->assertJsonValidationErrors(['direct_permissions']);
+    }
+
+    public function test_update_user_duplicate_email_returns_422_and_password_change_revokes_tokens(): void
+    {
+        $this->authenticateAsSuperAdmin();
+
+        $userA = User::create(['name' => 'User A', 'email' => 'a@example.com', 'password' => 'Password123!', 'permission_type' => User::PERMISSION_TYPE_ROLE]);
+        $userB = User::create(['name' => 'User B', 'email' => 'b@example.com', 'password' => 'Password123!', 'permission_type' => User::PERMISSION_TYPE_ROLE]);
+        $userB->createToken('active_session');
+
+        $this->putJson("/admin/api/user/{$userB->id}", ['email' => 'a@example.com'])->assertStatus(422)->assertJsonValidationErrors(['email']);
+
+        $this->putJson("/admin/api/user/{$userB->id}", ['password' => 'NewPassword123!'])->assertStatus(200);
+        $this->assertDatabaseMissing('personal_access_tokens', ['tokenable_id' => $userB->id, 'name' => 'active_session']);
+    }
 }
