@@ -1,41 +1,23 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Router } from '@core/router/router.js';
 import { createApp } from '@core/app.js';
+import { createMemoryStore, issueScreenKey, TEST_MASTER_SECRET } from '@core/tests/testHelpers.js';
 import { CmsClient } from '@core/utils/cmsClient.js';
 import { decryptToken } from '@core/utils/tokenCrypto.js';
-import { RedisKeyHelper, type CacheStore } from '@database';
-import { AuthService, createAuthGuard, resolveMasterSecret, sha256Hex } from '@modules/Auth/index.js';
+import { RedisKeyHelper } from '@database';
+import { AuthService, createAuthGuard, sha256Hex } from '@modules/Auth/index.js';
 import type { ScreenAuthRecord, VendorAuthRecord } from '@modules/Auth/types/auth.types.js';
 import { buildTrackingUrls } from '@modules/Log/index.js';
 import { DeliveryService } from '../services/deliveryService.js';
 import { createDeliveryRouter } from '../routes.js';
 import type { CachedPlaylist, DeliveryPlaylistResponse } from '../types/delivery.types.js';
 
-const MASTER_SECRET = 'base64:' + Buffer.from('0123456789abcdef0123456789abcdef').toString('base64');
+const MASTER_SECRET = TEST_MASTER_SECRET;
 const TEST_APP_KEY = 'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210';
 const FIXED_DATE = '2026-11-25';
-
-const issueScreenKey = (code: string): string => {
-	const nonce = crypto.randomBytes(16).toString('hex');
-	const sig = crypto.createHmac('sha256', resolveMasterSecret(MASTER_SECRET)).update(`screen:${code}:${nonce}`).digest('hex').slice(0, 32);
-	return nonce + sig;
-};
-
-const createMemoryStore = (entries: Record<string, unknown> = {}): CacheStore & { has: (k: string) => boolean } => {
-	const map = new Map<string, string>(Object.entries(entries).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]));
-	return {
-		get: async (key: string) => map.get(key) ?? null,
-		mget: async (keys: string[]) => keys.map((k) => map.get(k) ?? null),
-		setex: async (key: string, _ttl: number, value: string) => {
-			map.set(key, value);
-		},
-		has: (key: string) => map.has(key),
-	};
-};
 
 describe('Delivery Module - Playlist, Daily Cap & Log Tracking URLs', () => {
 	let server: http.Server;
@@ -62,7 +44,7 @@ describe('Delivery Module - Playlist, Daily Cap & Log Tracking URLs', () => {
 			],
 		};
 
-		const store = createMemoryStore({
+		const { store } = createMemoryStore({
 			[RedisKeyHelper.screenAuth(screenCode)]: screen,
 			[RedisKeyHelper.screenAuth(otherScreenCode)]: otherScreen,
 			[RedisKeyHelper.vendorAuth(sha256Hex(vendorKey))]: vendor,
@@ -144,7 +126,7 @@ describe('Delivery Module - Playlist, Daily Cap & Log Tracking URLs', () => {
 	});
 
 	it('returns empty playlist with 200 when screen cache misses and no fallback exists', async () => {
-		const store = createMemoryStore();
+		const { store } = createMemoryStore();
 		const service = new DeliveryService({
 			store,
 			fallback: {},
@@ -189,10 +171,10 @@ describe('Delivery Module - Playlist, Daily Cap & Log Tracking URLs', () => {
 		const cmsAddr = cmsServer.address() as AddressInfo;
 
 		try {
-			const store = createMemoryStore();
+			const mem = createMemoryStore();
 			const cmsClient = new CmsClient({ baseUrl: `http://127.0.0.1:${cmsAddr.port}`, internalSecret: 'super-internal-secret', timeoutMs: 2000 });
 			const service = new DeliveryService({
-				store,
+				store: mem.store,
 				cmsClient,
 				trackingUrlBuilder: (input) => buildTrackingUrls(input, { appUrl: 'https://api.dooh.test', apiPrefix: '/api/v1', appKey: TEST_APP_KEY }),
 			});
@@ -203,7 +185,7 @@ describe('Delivery Module - Playlist, Daily Cap & Log Tracking URLs', () => {
 			assert.equal(r1.ok, true);
 			assert.equal(r2.ok, true);
 			assert.equal(cmsHits, 1);
-			assert.equal(store.has(RedisKeyHelper.playlistScreen(77)), true);
+			assert.equal(mem.has(RedisKeyHelper.playlistScreen(77)), true);
 
 			// Subsequent call reads directly from warmed Redis cache (0 extra CMS hits)
 			const r3 = await service.getPlaylist(auth, {});
@@ -215,11 +197,11 @@ describe('Delivery Module - Playlist, Daily Cap & Log Tracking URLs', () => {
 	});
 
 	it('resolves vendor screen_code via Layer 3 fallback on Redis cache miss and warms screen auth cache', async () => {
-		const store = createMemoryStore({
+		const mem = createMemoryStore({
 			[RedisKeyHelper.playlistScreen(88)]: { screen_id: 88, venue_id: 30, refresh_seconds: 120, playlist: [{ line_item_id: 401, type: 'image', media_url: 'https://cdn.test/img.jpg', duration: 10 }] },
 		});
 		const service = new DeliveryService({
-			store,
+			store: mem.store,
 			fallback: {
 				resolveScreen: async (code) => ({ screen_id: 88, venue_id: 30, vendor_id: 7, code, secret_key: 'k', status: 'active' }),
 			},
@@ -233,11 +215,11 @@ describe('Delivery Module - Playlist, Daily Cap & Log Tracking URLs', () => {
 
 		const res = await service.getPlaylist(vendorAuth, { screenCode: 'scr-miss-88' });
 		assert.equal(res.ok, true);
-		assert.equal(store.has(RedisKeyHelper.screenAuth('SCR-MISS-88')), true);
+		assert.equal(mem.has(RedisKeyHelper.screenAuth('SCR-MISS-88')), true);
 	});
 
 	it('reads cap:daily using configured business timezone (Asia/Ho_Chi_Minh) after 17:00Z', async () => {
-		const store = createMemoryStore({
+		const { store } = createMemoryStore({
 			[RedisKeyHelper.playlistScreen(91)]: {
 				screen_id: 91,
 				venue_id: 31,
@@ -261,7 +243,7 @@ describe('Delivery Module - Playlist, Daily Cap & Log Tracking URLs', () => {
 	});
 
 	it('filters out slots reaching lifetime target_impressions and shortens refresh at 90% lifetime cap', async () => {
-		const store = createMemoryStore({
+		const { store } = createMemoryStore({
 			[RedisKeyHelper.playlistScreen(92)]: {
 				screen_id: 92,
 				venue_id: 32,

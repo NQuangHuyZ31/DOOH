@@ -1,15 +1,14 @@
 import { defaultCacheStore, readCacheJson, RedisKeyHelper, writeCacheJson, type CacheStore } from '@database';
 import { config } from '@core/config/config.js';
 import { CmsClient, defaultCmsClient } from '@core/utils/cmsClient.js';
-import type { AuthFallbackResolver, AuthResult, ScreenAuthRecord, SignatureVerifyResult, VendorAuthRecord } from '../types/auth.types.js';
-import { sha256Hex, verifyKeyMatch, verifyPayload, verifyScopedKey } from '../utils/hmacUtil.js';
+import type { AuthFallbackResolver, AuthResult, ScreenAuthRecord, VendorAuthRecord } from '../types/auth.types.js';
+import { sha256Hex, verifyKeyMatch, verifyScopedKey } from '../utils/hmacUtil.js';
 
 export interface AuthServiceOptions {
 	store?: CacheStore;
 	masterSecret?: string;
 	fallback?: AuthFallbackResolver;
 	cmsClient?: CmsClient;
-	hmacMaxSkewSeconds?: number;
 }
 
 const createCmsAuthFallback = (cms: CmsClient): AuthFallbackResolver => ({
@@ -21,13 +20,11 @@ export class AuthService {
 	private store: CacheStore;
 	private masterSecret?: string;
 	private fallback: AuthFallbackResolver;
-	private maxSkewSeconds: number;
 
 	constructor(options: AuthServiceOptions = {}) {
 		this.store = options.store ?? defaultCacheStore;
 		this.masterSecret = options.masterSecret;
 		this.fallback = options.fallback ?? createCmsAuthFallback(options.cmsClient ?? defaultCmsClient);
-		this.maxSkewSeconds = options.hmacMaxSkewSeconds ?? config.hmacMaxSkewSeconds;
 	}
 
 	public async authenticateVendor(apiKey: string | null): Promise<AuthResult> {
@@ -77,24 +74,6 @@ export class AuthService {
 		}
 
 		return { ok: true, auth: { type: 'screen', screen: record } };
-	}
-
-	public verifyRequestSignature(payload: string, signature: string | null, timestamp: string | null, secretKey: string): SignatureVerifyResult {
-		if (!signature || !timestamp) {
-			return { ok: false, code: 401, message: 'Unauthorized: missing signature headers' };
-		}
-
-		const ts = Number(timestamp);
-		const now = Math.floor(Date.now() / 1000);
-		if (!Number.isFinite(ts) || Math.abs(now - ts) > this.maxSkewSeconds) {
-			return { ok: false, code: 401, message: 'Unauthorized: request signature expired' };
-		}
-
-		if (!verifyPayload(`${timestamp}.${payload}`, signature, secretKey)) {
-			return { ok: false, code: 401, message: 'Unauthorized: invalid request signature' };
-		}
-
-		return { ok: true };
 	}
 }
 

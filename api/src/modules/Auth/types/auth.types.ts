@@ -22,10 +22,6 @@ export type AuthResult =
 	| { ok: true; auth: AuthContext }
 	| { ok: false; code: number; message: string };
 
-export type SignatureVerifyResult =
-	| { ok: true }
-	| { ok: false; code: number; message: string };
-
 export type AuthPolicy = 'public' | 'vendor' | 'screen' | 'screen_or_vendor';
 
 export interface AuthRouteRule {

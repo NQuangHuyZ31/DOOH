@@ -1,34 +1,18 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Router } from '@core/router/router.js';
 import { createApp } from '@core/app.js';
+import { createMemoryStore, issueScreenKey, TEST_MASTER_SECRET } from '@core/tests/testHelpers.js';
 import { CmsClient } from '@core/utils/cmsClient.js';
 import { readJsonBody, sendError, sendSuccess } from '@core/utils/httpUtil.js';
-import { RedisKeyHelper, type CacheStore } from '@database';
-import { AuthService, createAuthGuard, resolveMasterSecret, sha256Hex, type ScreenAuthRecord, type VendorAuthRecord } from '@modules/Auth/index.js';
+import { RedisKeyHelper } from '@database';
+import { AuthService, createAuthGuard, sha256Hex, type ScreenAuthRecord, type VendorAuthRecord } from '@modules/Auth/index.js';
 import { createVenueRouter, VenueService } from '../index.js';
 
-const MASTER_SECRET = 'base64:' + Buffer.from('0123456789abcdef0123456789abcdef').toString('base64');
+const MASTER_SECRET = TEST_MASTER_SECRET;
 const INTERNAL_SECRET = 'test-internal-venue-secret';
-
-const issueScreenKey = (code: string): string => {
-	const nonce = crypto.randomBytes(16).toString('hex');
-	const sig = crypto.createHmac('sha256', resolveMasterSecret(MASTER_SECRET)).update(`screen:${code}:${nonce}`).digest('hex').slice(0, 32);
-	return nonce + sig;
-};
-
-const createMemoryStore = (entries: Record<string, unknown> = {}): CacheStore => {
-	const map = new Map<string, string>(Object.entries(entries).map(([k, v]) => [k, JSON.stringify(v)]));
-	return {
-		get: async (key: string) => map.get(key) ?? null,
-		setex: async (key: string, _ttl: number, value: string) => {
-			map.set(key, value);
-		},
-	};
-};
 
 describe('Venue Module - HTTP Integration with AuthGuard & Upstream CMS', () => {
 	let cmsServer: http.Server;
@@ -114,8 +98,9 @@ describe('Venue Module - HTTP Integration with AuthGuard & Upstream CMS', () => 
 
 		const screen: ScreenAuthRecord = { screen_id: 10, venue_id: 3, vendor_id: 77, code: screenCode, secret_key: screenKey, status: 'active' };
 		const vendor: VendorAuthRecord = { vendor_id: 77, name: 'Partner Venue', status: 'active' };
+		const mem = createMemoryStore({ [RedisKeyHelper.screenAuth(screenCode)]: screen, [RedisKeyHelper.vendorAuth(sha256Hex(vendorKey))]: vendor });
 		const authService = new AuthService({
-			store: createMemoryStore({ [RedisKeyHelper.screenAuth(screenCode)]: screen, [RedisKeyHelper.vendorAuth(sha256Hex(vendorKey))]: vendor }),
+			store: mem.store,
 			masterSecret: MASTER_SECRET,
 		});
 		const cmsClient = new CmsClient({ baseUrl: cmsBaseUrl, internalPrefix: '/admin/api/internal', internalSecret: INTERNAL_SECRET });
@@ -211,5 +196,16 @@ describe('Venue Module - HTTP Integration with AuthGuard & Upstream CMS', () => 
 		assert.equal(hbRes.status, 200);
 		const hbBody = (await hbRes.json()) as { data: { connectivity_status: string } };
 		assert.equal(hbBody.data.connectivity_status, 'online');
+
+		// Cross-screen IDOR: SCR-VN-01 key cannot access SCR-OTHER-02 config or heartbeat
+		const crossConfig = await fetch(`${apiBaseUrl}/api/v1/venue/screens/SCR-OTHER-02/config`, { headers: { 'X-DOOH-SCREEN-KEY': screenKey } });
+		assert.equal(crossConfig.status, 401);
+
+		const crossHb = await fetch(`${apiBaseUrl}/api/v1/venue/screens/SCR-OTHER-02/heartbeat`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json', 'X-DOOH-SCREEN-KEY': screenKey },
+			body: JSON.stringify({ player_app_version: '2.1.0' }),
+		});
+		assert.equal(crossHb.status, 401);
 	});
 });

@@ -165,8 +165,8 @@ export class LogFlushWorker {
 		const parsed: RawTrackingLogEvent[] = [];
 		for (const raw of rawItems) {
 			try {
-				const item = JSON.parse(raw) as RawTrackingLogEvent;
-				if (item && item.client_hash && item.event_type && item.line_item_id && item.venue_id) {
+				const item = JSON.parse(raw) as unknown;
+				if (isValidTrackingEvent(item)) {
 					parsed.push(item);
 				}
 			} catch {
