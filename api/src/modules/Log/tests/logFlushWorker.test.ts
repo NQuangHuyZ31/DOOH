@@ -2,8 +2,10 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Db } from 'mongodb';
 import { config } from '@core/config/config.js';
 import { createLogController } from '../controllers/logController.js';
+import { createMongoSink } from '../workers/logFlushStores.js';
 import { aggregateTrackingEvents, LogFlushWorker } from '../workers/logFlushWorker.js';
 import type { DailyAggregatedDelta, LogFlushMongoSink, LogFlushQueueStore, RawTrackingLogEvent } from '../types/log.types.js';
 
@@ -270,5 +272,77 @@ describe('LogFlushWorker - Redis to MongoDB Batch Pipeline', () => {
 		assert.equal('extra_malicious' in stored, false);
 		assert.equal('$set' in stored, false);
 		assert.equal(mem.rawDocs.has('bad-type'), false);
+	});
+
+	it('deduplicates repeated client_hash within the same batch before calling insertRawLogs', async () => {
+		const mem = createInMemoryPipeline();
+		let receivedCount = 0;
+		const spySink: LogFlushMongoSink = {
+			...mem.mongoSink,
+			insertRawLogs: async (events) => {
+				receivedCount = events.length;
+				return mem.mongoSink.insertRawLogs(events);
+			},
+		};
+
+		const worker = new LogFlushWorker({ queueStore: mem.queueStore, mongoSink: spySink });
+		const res = await worker.persistEvents([
+			makeEvent({ client_hash: 'dup-in-batch', event_type: 'imp' }),
+			makeEvent({ client_hash: 'dup-in-batch', event_type: 'imp' }),
+			makeEvent({ client_hash: 'unique-in-batch', event_type: 'complete' }),
+		]);
+
+		assert.equal(receivedCount, 2);
+		assert.deepEqual(res, { insertedRaw: 2, skippedDuplicates: 1, aggregatedBuckets: 1 });
+		assert.deepEqual(mem.dailyReports.get('2026-11-27:101:5:12'), { date: '2026-11-27', line_item_id: 101, venue_id: 5, screen_id: 12, impressions: 1, completes: 1 });
+	});
+
+	it('createMongoSink.insertRawLogs tolerates E11000-only bulk race and rethrows non-11000 errors', async () => {
+		let mode: 'e11000' | 'mixed' = 'e11000';
+		const mockDb = {
+			collection: () => ({
+				bulkWrite: async () => {
+					if (mode === 'e11000') {
+						throw { writeErrors: [{ index: 1, code: 11000 }], result: { upsertedIds: { 0: 'oid-0' } } };
+					}
+					throw { writeErrors: [{ index: 0, code: 11000 }, { index: 1, code: 50 }] };
+				},
+			}),
+		} as unknown as Db;
+
+		const sink = createMongoSink(async () => mockDb);
+		const inserted = await sink.insertRawLogs([makeEvent({ client_hash: 'race-0' }), makeEvent({ client_hash: 'race-1' })]);
+		assert.deepEqual(Array.from(inserted), [0]);
+
+		mode = 'mixed';
+		await assert.rejects(() => sink.insertRawLogs([makeEvent({ client_hash: 'race-0' }), makeEvent({ client_hash: 'race-1' })]));
+	});
+
+	it('createMongoSink.upsertDailyAggregates retries only E11000-failed buckets without double-incrementing succeeded ones', async () => {
+		const bulkCalls: unknown[][] = [];
+		const mockDb = {
+			collection: () => ({
+				bulkWrite: async (ops: unknown[]) => {
+					bulkCalls.push(ops);
+					if (bulkCalls.length === 1) {
+						throw { writeErrors: [{ index: 1, code: 11000 }] };
+					}
+					return { ok: 1 };
+				},
+			}),
+		} as unknown as Db;
+
+		const sink = createMongoSink(async () => mockDb);
+		const deltas: DailyAggregatedDelta[] = [
+			{ date: '2026-12-10', line_item_id: 101, venue_id: 5, screen_id: 12, impressions: 3, completes: 1 },
+			{ date: '2026-12-10', line_item_id: 102, venue_id: 5, screen_id: 13, impressions: 4, completes: 2 },
+		];
+		await sink.upsertDailyAggregates(deltas);
+
+		assert.equal(bulkCalls.length, 2);
+		assert.equal(bulkCalls[0].length, 2);
+		assert.equal(bulkCalls[1].length, 1);
+		const retriedFilter = (bulkCalls[1][0] as { updateOne: { filter: { line_item_id: number } } }).updateOne.filter;
+		assert.equal(retriedFilter.line_item_id, 102);
 	});
 });

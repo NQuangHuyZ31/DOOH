@@ -103,13 +103,19 @@ export class LogFlushWorker {
 		const valid = events.filter(isValidTrackingEvent).map(sanitizeTrackingEvent);
 		if (valid.length === 0) return { insertedRaw: 0, skippedDuplicates: 0, aggregatedBuckets: 0 };
 
+		const uniqueMap = new Map<string, RawTrackingLogEvent>();
+		for (const ev of valid) {
+			if (!uniqueMap.has(ev.client_hash)) uniqueMap.set(ev.client_hash, ev);
+		}
+		const uniqueEvents = Array.from(uniqueMap.values());
+
 		if (!this.indexesReady) {
 			await this.mongoSink.ensureIndexes();
 			this.indexesReady = true;
 		}
 
-		const insertedIndices = await this.mongoSink.insertRawLogs(valid);
-		const pendingEvents = await this.resolvePendingAggregateEvents(valid, insertedIndices);
+		const insertedIndices = await this.mongoSink.insertRawLogs(uniqueEvents);
+		const pendingEvents = await this.resolvePendingAggregateEvents(uniqueEvents, insertedIndices);
 
 		const deltas = aggregateTrackingEvents(pendingEvents, this.timeZone);
 		if (deltas.length > 0) await this.mongoSink.upsertDailyAggregates(deltas);

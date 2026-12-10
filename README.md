@@ -17,7 +17,7 @@ It connects **Ad Operations / Administrators**, **Media Owners / Vendors**, and 
 
 ### Core Features
 
-- **Authentication & RBAC (`Auth`, `User`)**: Sanctum token auth, optional Email OTP verification, role-based (`super_admin`, `admin`, `operator`, `ads_ops`, `media_owner`) and direct per-user module permissions, plus password reset links.
+- **Authentication & RBAC (`Auth`, `User`)**: Sanctum token auth, optional Email OTP verification, role-based (`super_admin`, `admin`, `operator`, `ads_ops`, `media_owner`) and direct per-user module permissions (including granular `user.permissions`, `creative.approve`, `simulator.control`), two-tier CMS API rate limiting (read/write), plus password reset links.
 - **Media Owner & Vendor Management (`Vendor`)**: Manage partner companies, revenue share percentages, per-vendor API rate limits, SHA-256 hashed Partner Ingestion API keys (with regeneration), and 1-to-1 portal account linking.
 - **Venue & LED Screen Hub (`Venue`)**: Manage physical locations, interactive map view, screen dimensions & auto-derived orientations (`landscape`, `portrait`, `square`, `ribbon`), HMAC-scoped screen secret keys, heartbeats, and automated offline screen detection.
 - **Creative Library & Validation (`Creative`)**: Supports Image, Video, HTML5, and VAST tags (URL or XML) with aspect-ratio/orientation checks, duration validation, live preview modal, single & batch upload, and review/batch approval workflows.
@@ -25,7 +25,7 @@ It connects **Ad Operations / Administrators**, **Media Owners / Vendors**, and 
 - **Analytics & Reporting (`Report`)**: Executive KPI cards with period-over-period growth, zero-filled Daily & Hourly (`00h–23h`) trend charts, interactive drill-down breakdown tables (`By Campaign`, `By Line Item`, `By Screen`) with synced server-side search, and Summary / Daily Detail CSV exports.
 - **Proof-of-Play Logs (`Log`)**: Paginated MongoDB beacon audit trail (`imp` / `complete`) with multi-filter search (date range, event type, line item, screen, creative), `Asia/Ho_Chi_Minh` timestamps, and CSV export.
 - **Interactive Web Simulator (`Simulator`)**: Built-in LED frame player that registers/syncs virtual screens, fetches live playlists from the Node Tracking API, filters VAST media by screen orientation, plays looped creatives, and fires real tracking beacons & heartbeats.
-- **Edge & Partner API (`api/`)**: Pure `node:http` service with centralized `AuthGuard` (API Key, Screen Key, HMAC request signature, Redis fixed-window rate limiting), singleflight CMS cache-miss fallback, and crash-safe `LogFlushWorker`.
+- **Edge & Partner API (`api/`)**: Pure `node:http` service with centralized `AuthGuard` (API Key, Screen Key, HMAC request signature, Redis fixed-window rate limiting), singleflight CMS cache-miss fallback, and crash-safe two-phase `LogFlushWorker`.
 
 ---
 
@@ -80,8 +80,9 @@ DOOH/
 │   │   ├── Delivery/               # Campaigns, Line Items, Playlist engine, lifetime cap sync cron
 │   │   ├── Report/                 # KPI overview, Daily/Hourly trends, synced breakdown search, CSV export
 │   │   ├── Log/                    # MongoDB Proof-of-Play viewer & CSV export
-│   │   └── Simulator/              # Web LED screen mockup, VAST orientation filter, live beacon testing
-│   ├── tests/                      # Centralized PHPUnit Feature & Unit tests (213 tests)
+│   │   ├── Simulator/              # Web LED screen mockup, VAST orientation filter, live beacon testing
+│   │   └── Docs/                   # Built-in system & API documentation hub
+│   ├── tests/                      # Centralized PHPUnit Feature & Unit tests (264 tests)
 │   ├── docker/nginx.conf           # Nginx FastCGI + static storage config
 │   └── Dockerfile                  # 3-stage build (Node frontend -> PHP-FPM -> Nginx)
 ├── api/                            # Node.js Tracking & Delivery API
@@ -94,7 +95,8 @@ DOOH/
 │   │   └── Venue/                  # Partner screen registration, batch register, config, heartbeat
 │   └── Dockerfile                  # Multi-stage Node 22 Alpine build (dist/server.mjs)
 ├── docs/                           # Architecture, backend, frontend, database, and API docs
-└── docker-compose.yml              # Full stack: mysql, redis, cms, nginx, cms-scheduler, api
+├── logstash/                       # Logstash pipeline & config for Redis -> API bulk beacon ingestion
+└── docker-compose.yml              # Full stack: mysql, redis, cms, nginx, cms-scheduler, api, logstash
 ```
 
 ---
@@ -124,11 +126,15 @@ Update the shared secrets and MongoDB connection in **both** files:
 
 | Variable | `cms/.env` | `api/.env` | Notes |
 |---|---|---|---|
+| `APP_KEY` | Generated via `php artisan key:generate` | 64-char hex (32 bytes) | Required (fail-fast) for CMS HMAC & API AES-256-GCM tokens |
 | `APP_TIMEZONE` | `Asia/Ho_Chi_Minh` | `Asia/Ho_Chi_Minh` | Keep identical |
-| `CMS_INTERNAL_SECRET` | `<same-random-secret>` | `<same-random-secret>` | Internal cache-miss fallback auth |
+| `CMS_INTERNAL_SECRET` / `INTERNAL_SECRET` | `CMS_INTERNAL_SECRET=<same>` | `INTERNAL_SECRET=<same>` | Internal cache-miss fallback auth |
 | `DOOH_SCREEN_MASTER_SECRET` / `SCREEN_MASTER_SECRET` | `DOOH_SCREEN_MASTER_SECRET=<same>` | `SCREEN_MASTER_SECRET=<same>` | Screen scoped key signing |
 | `MONGODB_URI` | `mongodb+srv://...` or `mongodb://host.docker.internal:27017/dooh_tracking` | Same URI | Shared MongoDB instance |
 | `MONGODB_DATABASE` / `MONGODB_DB` | `MONGODB_DATABASE=dooh_tracking` | `MONGODB_DB=dooh_tracking` | Same DB name |
+| `ALLOWED_ORIGINS` | — | `*` or comma-separated origins | CORS allowlist for Tracking API |
+| `LOGSTASH_ENABLED` | — | `true` (default) / `false` | `true`: Logstash drains Redis & bulk-ingests via API; `false`: disables bulk endpoint so `LogFlushWorker` can run |
+| `LOG_FLUSH_WORKER_ENABLED` | — | `false` (default) / `true` | Built-in Node flush worker; only runs when `LOGSTASH_ENABLED=false` and `LOG_FLUSH_WORKER_ENABLED=true` |
 
 > **Note:** `docker-compose.yml` automatically injects `DB_HOST=mysql`, `REDIS_HOST=redis`, and `CMS_BASE_URL=http://nginx` inside containers. Default MySQL root password is `secret` (override via shell or root `.env` with `DB_PASSWORD`).
 
@@ -213,7 +219,7 @@ cd api
 cp .env.example .env
 ```
 
-Edit `api/.env` so `CMS_BASE_URL=http://127.0.0.1:8000`, `CMS_INTERNAL_SECRET`, `SCREEN_MASTER_SECRET`, `REDIS_HOST=127.0.0.1`, and `MONGODB_URI` match `cms/.env`, then run:
+Edit `api/.env` so `CMS_BASE_URL=http://127.0.0.1:8000`, `APP_KEY` (64-char hex), `INTERNAL_SECRET`, `SCREEN_MASTER_SECRET`, `REDIS_HOST=127.0.0.1`, and `MONGODB_URI` match `cms/.env`. For local beacon flushing without Logstash, set `LOGSTASH_ENABLED=false` and `LOG_FLUSH_WORKER_ENABLED=true` (keep `LOGSTASH_ENABLED=true` when running the `logstash` Docker service). Then run:
 
 ```bash
 npm install
@@ -230,7 +236,8 @@ npm run build && npm start
 |---|---|---|
 | `php artisan venue:mark-offline-screens` | Every 1 minute | Marks screens without a heartbeat for > 5 minutes as `offline` |
 | `php artisan delivery:sync-impressions` | Every 5 minutes | Syncs MongoDB `daily_aggregated_reports` totals into MySQL `line_items` and enforces lifetime caps |
-| `LogFlushWorker` (inside `api/`) | Every 5 seconds | Drains Redis beacon buffer into MongoDB `tracking_logs` and upserts `daily_aggregated_reports` |
+| `Logstash` (`dooh-logstash` container) | Continuous (`LOGSTASH_ENABLED=true`) | Drains Redis beacon buffer and bulk-ingests into Tracking API -> MongoDB `tracking_logs` & `daily_aggregated_reports` |
+| `LogFlushWorker` (inside `api/`) | Every 5 seconds (`LOGSTASH_ENABLED=false` & `LOG_FLUSH_WORKER_ENABLED=true`) | Built-in fallback worker that drains Redis beacon buffer directly into MongoDB when Logstash is disabled |
 
 ---
 
@@ -239,18 +246,18 @@ npm run build && npm start
 ### CMS Frontend (`cms/`)
 ```bash
 npm run check-types          # TypeScript strict check (tsc --noEmit)
-npm run mix                  # Build all 10 production module bundles
+npm run mix                  # Build all 11 production module bundles
 npm run mix:<module>         # Build a single module (e.g. mix:report, mix:venue)
 ```
 
 ### CMS Backend (`cms/`)
 ```bash
-php artisan test                        # Full test suite (213 tests)
+php artisan test                        # Full test suite (264 tests)
 php artisan test --filter ReportService # Run targeted test class
 ```
 
 ### Tracking API (`api/`)
 ```bash
 npm run build                # Type-check + esbuild bundle -> dist/server.mjs
-npm test                     # Full unit & HTTP integration suite (39 tests)
+npm test                     # Full unit & HTTP integration suite (48 tests)
 ```
