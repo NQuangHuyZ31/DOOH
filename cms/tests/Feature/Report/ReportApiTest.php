@@ -73,6 +73,9 @@ class ReportApiTest extends TestCase
 		$this->mockDailyReports([]);
 
 		$this->getJson('/admin/api/report/overview?date_from=2026-11-30&date_to=2026-11-20')->assertStatus(422);
+		$this->getJson('/admin/api/report/overview?date_from=2026-08-01&date_to=2026-11-30')
+			->assertStatus(422)
+			->assertJsonValidationErrors(['date_to']);
 	}
 
 	public function test_export_requires_report_export_permission(): void

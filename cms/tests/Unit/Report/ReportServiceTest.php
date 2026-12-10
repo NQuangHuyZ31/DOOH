@@ -205,4 +205,37 @@ class ReportServiceTest extends TestCase
 		$this->assertSame(50, $overview['summary']['total_impressions']);
 		$this->assertSame([101], $capturedFilters[0]['line_item_ids']);
 	}
+
+	public function test_daily_report_repository_uses_mongodb_aggregation_pipelines(): void
+	{
+		$repo = new class(new \Modules\Report\Models\DailyAggregatedReport()) extends \Modules\Report\Repositories\DailyReportRepository {
+			public array $calls = [];
+			public array $mockOutput = [];
+
+			protected function runAggregate(string $collection, array $pipeline): array
+			{
+				$this->calls[] = ['collection' => $collection, 'pipeline' => $pipeline];
+				return $this->mockOutput;
+			}
+		};
+
+		// Short-circuits without querying MongoDB when an ID filter resolves to []
+		$emptyHourly = $repo->aggregateHourlyFromRawLogs(['line_item_ids' => []], 'Asia/Ho_Chi_Minh');
+		$this->assertCount(24, $emptyHourly);
+		$this->assertCount(0, $repo->calls);
+
+		$repo->mockOutput = [['_id' => 14, 'impressions' => 42, 'completes' => 40]];
+		$hourly = $repo->aggregateHourlyFromRawLogs(['date_from' => '2026-11-30', 'date_to' => '2026-11-30', 'line_item_ids' => [101]], 'Asia/Ho_Chi_Minh');
+		$this->assertSame('tracking_logs', $repo->calls[0]['collection']);
+		$this->assertSame([101], $repo->calls[0]['pipeline'][0]['$match']['line_item_id']['$in']);
+		$this->assertSame(42, $hourly[14]['impressions']);
+
+		$repo->mockOutput = [['_id' => 55, 'impressions' => 12, 'completes' => 10]];
+		$creatives = $repo->aggregateByCreativeFromRawLogs(['venue_ids' => [5]], 'Asia/Ho_Chi_Minh');
+		$this->assertSame([['creative_id' => 55, 'impressions' => 12, 'completes' => 10]], $creatives);
+
+		$repo->mockOutput = [['_id' => 101, 'impressions' => 300, 'completes' => 280]];
+		$totals = $repo->sumTotalsByLineItem();
+		$this->assertSame([101 => ['impressions' => 300, 'completes' => 280]], $totals);
+	}
 }

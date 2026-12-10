@@ -19,16 +19,9 @@ class DailyReportRepository extends BaseRepository implements DailyReportReposit
 	public function queryFiltered(array $filters = []): array
 	{
 		$query = $this->newQuery();
-
-		if (!empty($filters['date_from'])) {
-			$query->where('date', '>=', (string) $filters['date_from']);
-		}
-		if (!empty($filters['date_to'])) {
-			$query->where('date', '<=', (string) $filters['date_to']);
-		}
-		if (!MongoFilterHelper::applyIdFilters($query, $filters)) {
-			return [];
-		}
+		if (!empty($filters['date_from'])) $query->where('date', '>=', (string) $filters['date_from']);
+		if (!empty($filters['date_to'])) $query->where('date', '<=', (string) $filters['date_to']);
+		if (!MongoFilterHelper::applyIdFilters($query, $filters)) return [];
 
 		return $query->orderBy('date', 'asc')->get(['date', 'line_item_id', 'venue_id', 'screen_id', 'impressions', 'completes'])->map(fn ($row) => [
 			'date' => (string) ($row->date ?? ''),
@@ -42,74 +35,74 @@ class DailyReportRepository extends BaseRepository implements DailyReportReposit
 
 	public function aggregateHourlyFromRawLogs(array $filters, string $timezone): array
 	{
-		$hours = [];
-		for ($h = 0; $h < 24; $h++) {
-			$hours[$h] = ['hour' => $h, 'impressions' => 0, 'completes' => 0];
-		}
+		$hours = array_map(fn (int $h) => ['hour' => $h, 'impressions' => 0, 'completes' => 0], range(0, 23));
+		$groupId = ['$hour' => ['date' => ['$toDate' => '$epoch_ms'], 'timezone' => $timezone]];
 
-		foreach ($this->fetchRawLogs($filters, $timezone, ['event_type', 'epoch_ms']) as $row) {
-			$epochMs = (int) ($row['epoch_ms'] ?? 0);
-			if ($epochMs <= 0) {
-				continue;
-			}
-			$hour = (int) Carbon::createFromTimestampMs($epochMs, $timezone)->format('G');
-			if (($row['event_type'] ?? '') === 'imp') {
-				$hours[$hour]['impressions'] += 1;
-			} elseif (($row['event_type'] ?? '') === 'complete') {
-				$hours[$hour]['completes'] += 1;
+		foreach ($this->aggregateRawTrackingLogs($filters, $timezone, ['epoch_ms' => ['$gt' => 0]], $groupId) as $row) {
+			$hour = (int) ($row['_id'] ?? -1);
+			if ($hour >= 0 && $hour < 24) {
+				$hours[$hour] = ['hour' => $hour, 'impressions' => (int) ($row['impressions'] ?? 0), 'completes' => (int) ($row['completes'] ?? 0)];
 			}
 		}
 
-		return array_values($hours);
+		return $hours;
 	}
 
 	public function aggregateByCreativeFromRawLogs(array $filters, string $timezone): array
 	{
-		$buckets = [];
-		foreach ($this->fetchRawLogs($filters, $timezone, ['event_type', 'creative_id']) as $row) {
-			$creativeId = (int) ($row['creative_id'] ?? 0);
-			if ($creativeId <= 0) {
-				continue;
-			}
-			if (!isset($buckets[$creativeId])) {
-				$buckets[$creativeId] = ['creative_id' => $creativeId, 'impressions' => 0, 'completes' => 0];
-			}
-			if (($row['event_type'] ?? '') === 'imp') {
-				$buckets[$creativeId]['impressions'] += 1;
-			} elseif (($row['event_type'] ?? '') === 'complete') {
-				$buckets[$creativeId]['completes'] += 1;
-			}
-		}
+		$rows = $this->aggregateRawTrackingLogs($filters, $timezone, ['creative_id' => ['$gt' => 0]], '$creative_id');
 
-		return array_values($buckets);
+		return array_values(array_filter(array_map(fn (array $r) => ($id = (int) ($r['_id'] ?? 0)) > 0 ? [
+			'creative_id' => $id, 'impressions' => (int) ($r['impressions'] ?? 0), 'completes' => (int) ($r['completes'] ?? 0),
+		] : null, $rows)));
 	}
 
 	public function sumTotalsByLineItem(): array
 	{
+		$rows = $this->runAggregate($this->model->getTable(), [
+			['$match' => ['line_item_id' => ['$gt' => 0]]],
+			['$group' => ['_id' => '$line_item_id', 'impressions' => ['$sum' => '$impressions'], 'completes' => ['$sum' => '$completes']]],
+		]);
+
 		$totals = [];
-		foreach ($this->newQuery()->get(['line_item_id', 'impressions', 'completes']) as $row) {
-			$id = (int) ($row->line_item_id ?? 0);
-			if ($id <= 0) {
-				continue;
+		foreach ($rows as $row) {
+			if (($id = (int) ($row['_id'] ?? 0)) > 0) {
+				$totals[$id] = ['impressions' => (int) ($row['impressions'] ?? 0), 'completes' => (int) ($row['completes'] ?? 0)];
 			}
-			if (!isset($totals[$id])) {
-				$totals[$id] = ['impressions' => 0, 'completes' => 0];
-			}
-			$totals[$id]['impressions'] += (int) ($row->impressions ?? 0);
-			$totals[$id]['completes'] += (int) ($row->completes ?? 0);
 		}
 
 		return $totals;
 	}
 
-	protected function fetchRawLogs(array $filters, string $timezone, array $columns): array
+	protected function aggregateRawTrackingLogs(array $filters, string $timezone, array $match, mixed $groupId): array
 	{
-		$query = DB::connection('mongodb')->table('tracking_logs');
-		MongoFilterHelper::applyEpochDateRange($query, $filters, $timezone);
-		if (!MongoFilterHelper::applyIdFilters($query, $filters)) {
-			return [];
+		foreach (['date_from' => ['$gte', 'startOfDay'], 'date_to' => ['$lte', 'endOfDay']] as $key => [$op, $bound]) {
+			if (!empty($filters[$key])) {
+				$match['epoch_ms'][$op] = Carbon::createFromFormat('Y-m-d', (string) $filters[$key], $timezone)->{$bound}()->getTimestampMs();
+			}
+		}
+		foreach (['line_item_ids' => 'line_item_id', 'venue_ids' => 'venue_id', 'screen_ids' => 'screen_id'] as $key => $col) {
+			if (!isset($filters[$key])) continue;
+			$ids = array_values(array_map('intval', (array) $filters[$key]));
+			if (empty($ids)) return [];
+			$match[$col] = ['$in' => $ids];
 		}
 
-		return $query->get($columns)->map(fn ($row) => is_array($row) ? $row : (array) $row)->all();
+		return $this->runAggregate('tracking_logs', [
+			['$match' => $match],
+			['$group' => [
+				'_id' => $groupId,
+				'impressions' => ['$sum' => ['$cond' => [['$eq' => ['$event_type', 'imp']], 1, 0]]],
+				'completes' => ['$sum' => ['$cond' => [['$eq' => ['$event_type', 'complete']], 1, 0]]],
+			]],
+		]);
+	}
+
+	protected function runAggregate(string $collection, array $pipeline): array
+	{
+		return array_map(
+			fn ($doc) => json_decode(json_encode($doc), true) ?: [],
+			iterator_to_array(DB::connection('mongodb')->getCollection($collection)->aggregate($pipeline), false)
+		);
 	}
 }
