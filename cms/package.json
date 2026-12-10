@@ -19,6 +19,7 @@
         "mix:log": "node scripts/mix-module.cjs Log",
         "mix:simulator": "node scripts/mix-module.cjs Simulator",
         "mix:vendor": "node scripts/mix-module.cjs Vendor",
+        "mix:schedule": "node scripts/mix-module.cjs Schedule",
         "mix:docs": "node scripts/mix-module.cjs Docs",
         "mix:module": "node scripts/mix-module.cjs",
         "check-types": "node --max-old-space-size=4096 ./node_modules/typescript/bin/tsc --noEmit"

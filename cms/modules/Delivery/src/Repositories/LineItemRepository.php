@@ -125,6 +125,28 @@ class LineItemRepository extends BaseRepository implements LineItemRepositoryInt
 		return DB::table('line_item_screens')->whereIn('line_item_id', $ids)->distinct()->pluck('screen_id')->map(fn ($id) => (int) $id)->all();
 	}
 
+	public function getScheduledForRange(string $dateFrom, string $dateTo, array $screenIds = []): array
+	{
+		$ids = array_values(array_unique(array_filter(array_map('intval', $screenIds))));
+		if (empty($ids)) return [];
+
+		return $this->model->newQuery()
+			->where('status', 'active')
+			->where('start_date', '<=', $dateTo)
+			->where('end_date', '>=', $dateFrom)
+			->whereHas('screens', fn ($q) => $q->whereIn('screens.id', $ids))
+			->whereHas('campaign', function ($q) use ($dateFrom, $dateTo) {
+				$q->where('status', 'active')
+					->where(fn ($sq) => $sq->whereNull('start_date')->orWhere('start_date', '<=', $dateTo))
+					->where(fn ($eq) => $eq->whereNull('end_date')->orWhere('end_date', '>=', $dateFrom));
+			})
+			->with(['campaign:id,name,start_date,end_date', 'screens:id'])
+			->orderBy('start_date')
+			->orderByDesc('priority')
+			->get(['id', 'campaign_id', 'code', 'name', 'start_date', 'end_date', 'status'])
+			->all();
+	}
+
 	protected function countActiveLineItemsByPivot(string $pivotTable, string $foreignKey, array $entityIds): array
 	{
 		$ids = array_values(array_unique(array_filter(array_map('intval', $entityIds))));

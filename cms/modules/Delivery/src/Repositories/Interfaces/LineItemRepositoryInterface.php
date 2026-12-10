@@ -25,4 +25,6 @@ interface LineItemRepositoryInterface extends BaseRepositoryInterface
 	public function updateDeliveredCounters(int $lineItemId, int $impressions, int $completes): void;
 
 	public function getScreenIdsByLineItemIds(array $lineItemIds): array;
+
+	public function getScheduledForRange(string $dateFrom, string $dateTo, array $screenIds = []): array;
 }
