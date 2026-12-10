@@ -2,10 +2,14 @@
 
 namespace Modules\Report\Http\Requests;
 
+use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class ReportFilterRequest extends FormRequest
 {
+	private const MAX_RANGE_DAYS = 90;
+
 	public function authorize(): bool
 	{
 		return true;
@@ -24,5 +28,20 @@ class ReportFilterRequest extends FormRequest
 			'export_mode' => ['nullable', 'string', 'in:summary,daily_detail'],
 			'search' => ['nullable', 'string', 'max:100'],
 		];
+	}
+
+	public function withValidator(Validator $validator): void
+	{
+		$validator->after(function (Validator $v) {
+			$from = $this->input('date_from');
+			$to = $this->input('date_to');
+			if (!$from || !$to || $v->errors()->hasAny(['date_from', 'date_to'])) {
+				return;
+			}
+			$days = Carbon::createFromFormat('Y-m-d', (string) $from)->diffInDays(Carbon::createFromFormat('Y-m-d', (string) $to)) + 1;
+			if ($days > self::MAX_RANGE_DAYS) {
+				$v->errors()->add('date_to', 'Date range cannot exceed ' . self::MAX_RANGE_DAYS . ' days.');
+			}
+		});
 	}
 }
