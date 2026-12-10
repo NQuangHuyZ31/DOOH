@@ -41,6 +41,7 @@ export const userDocs: DocsArticle[] = [
 					'Deactivate: To revoke login access while keeping historical audit trails intact, edit the user and switch Status to Inactive.',
 					'Delete: To soft-delete an unused account, click the Delete icon (requires user.delete) and confirm.',
 				],
+				image: { src: '/images/docs/user-reset-password.png', caption: 'Admin-initiated Send Password Reset Email confirmation on the Users table' },
 				callout: {
 					type: 'info',
 					title: 'Offboarding Recommendation',

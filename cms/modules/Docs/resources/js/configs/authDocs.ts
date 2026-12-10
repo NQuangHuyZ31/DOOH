@@ -30,6 +30,7 @@ export const authDocs: DocsArticle = {
 				'Enter the code on the OTP Verification screen and submit to complete Sanctum token issuance.',
 				'If the code expires or fails to arrive, use the Resend OTP control (rate-limited for brute-force protection).',
 			],
+			image: { src: '/images/docs/otp-verification.png', caption: 'Email OTP Verification screen with 6-digit code inputs, Resend Code, and Back to Login' },
 		},
 		{
 			id: 'password-reset',
