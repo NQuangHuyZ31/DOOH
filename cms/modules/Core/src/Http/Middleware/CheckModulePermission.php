@@ -81,6 +81,9 @@ class CheckModulePermission
         }
 
         $method = strtoupper($request->method());
+        if ($module === 'schedule') {
+            return 'delivery.view';
+        }
         if ($module === 'simulator' && $method !== 'GET' && $method !== 'HEAD') {
             return 'simulator.control';
         }

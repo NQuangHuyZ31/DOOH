@@ -10,6 +10,7 @@ import deliveryReducer from '@modules/Delivery/resources/js/store/deliverySlice'
 import simulatorReducer from '@modules/Simulator/resources/js/store/simulatorSlice';
 import reportReducer from '@modules/Report/resources/js/store/reportSlice';
 import logReducer from '@modules/Log/resources/js/store/logSlice';
+import scheduleReducer from '@modules/Schedule/resources/js/store/scheduleSlice';
 import metadataReducer from './metadataSlice';
 
 export const store = configureStore({
@@ -25,6 +26,7 @@ export const store = configureStore({
 		simulator: simulatorReducer,
 		report: reportReducer,
 		log: logReducer,
+		schedule: scheduleReducer,
 		metadata: metadataReducer,
 	},
 	middleware: (getDefaultMiddleware) =>

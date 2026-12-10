@@ -1,0 +1,13 @@
+{
+	"name": "dooh/module-schedule",
+	"description": "DOOH Screen Playback Schedule Module",
+	"type": "library",
+	"autoload": {
+		"psr-4": {
+			"Modules\\Schedule\\": "src/"
+		}
+	},
+	"require": {
+		"php": "^8.3"
+	}
+}
