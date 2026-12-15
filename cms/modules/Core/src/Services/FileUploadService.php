@@ -8,15 +8,56 @@ use Illuminate\Support\Str;
 
 class FileUploadService
 {
-	public function upload(UploadedFile $file, string $folder = 'general', string $disk = 'public', bool $temporary = true): array
+	private const BLOCKED_EXTENSIONS = ['php', 'phtml', 'phar', 'sh', 'exe', 'bat', 'cmd', 'cgi', 'pl', 'js', 'html', 'htm', 'svg'];
+
+	public function resolveDisk(?string $disk = null): string
 	{
+		if ($disk !== null && $disk !== '') {
+			return $disk;
+		}
+
+		return config('filesystems.default') === 's3' && !empty(config('filesystems.disks.s3.bucket')) ? 's3' : 'public';
+	}
+
+	public function isS3Enabled(): bool
+	{
+		return $this->resolveDisk() === 's3';
+	}
+
+	public function createPresignedUpload(string $filename, string $contentType, string $folder = 'general', int $expiresMinutes = 15): array
+	{
+		$ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+		if ($ext !== '' && in_array($ext, self::BLOCKED_EXTENSIONS, true)) {
+			throw new \InvalidArgumentException('Uploaded file extension is not permitted.');
+		}
+
+		if (!$this->isS3Enabled()) {
+			return ['mode' => 'local'];
+		}
+
+		$sanitizedFolder = preg_replace('/[^a-zA-Z0-9_\-]/', '', $folder) ?: 'general';
+		$path = 'tmp/' . $sanitizedFolder . '/' . now()->format('Y/m') . '/' . Str::uuid() . '.' . ($ext ?: 'bin');
+		$presigned = Storage::disk('s3')->temporaryUploadUrl($path, now()->addMinutes($expiresMinutes), ['ContentType' => $contentType]);
+
+		return [
+			'mode' => 's3',
+			'upload_url' => $presigned['url'],
+			'headers' => $presigned['headers'] ?? ['Content-Type' => $contentType],
+			'path' => $path,
+			'url' => Storage::disk('s3')->url($path),
+			'expires_in' => $expiresMinutes * 60,
+		];
+	}
+
+	public function upload(UploadedFile $file, string $folder = 'general', ?string $disk = null, bool $temporary = true): array
+	{
+		$targetDisk = $this->resolveDisk($disk);
 		$sanitizedFolder = preg_replace('/[^a-zA-Z0-9_\-]/', '', $folder) ?: 'general';
 		$dateFolder = now()->format('Y/m');
 		$clientExt = strtolower($file->getClientOriginalExtension());
 		$detectedExt = strtolower($file->extension() ?: $clientExt) ?: 'bin';
 
-		// Block dangerous script extensions
-		if (in_array($clientExt, ['php', 'phtml', 'phar', 'sh', 'exe', 'bat', 'cmd', 'cgi', 'pl', 'js', 'html', 'htm', 'svg'], true)) {
+		if (in_array($clientExt, self::BLOCKED_EXTENSIONS, true)) {
 			throw new \InvalidArgumentException('Uploaded file extension is not permitted.');
 		}
 
@@ -24,10 +65,10 @@ class FileUploadService
 		$prefix = $temporary ? 'tmp/' : '';
 		$targetPath = "{$prefix}{$sanitizedFolder}/{$dateFolder}";
 
-		$path = $file->storeAs($targetPath, $filename, $disk);
+		$path = $file->storeAs($targetPath, $filename, $targetDisk);
 
 		return [
-			'url' => Storage::disk($disk)->url($path),
+			'url' => Storage::disk($targetDisk)->url($path),
 			'path' => $path,
 			'original_name' => $file->getClientOriginalName(),
 			'file_size' => $file->getSize(),
@@ -36,38 +77,41 @@ class FileUploadService
 		];
 	}
 
-	public function promote(string $urlOrPath, string $targetFolder, string $disk = 'public'): string
+	public function promote(string $urlOrPath, string $targetFolder, ?string $disk = null): string
 	{
+		$targetDisk = $this->resolveDisk($disk);
 		$sanitizedFolder = preg_replace('/[^a-zA-Z0-9_\-]/', '', $targetFolder) ?: 'general';
 		$relativePath = $this->resolveStoragePath($urlOrPath);
 		if (!$relativePath || !str_starts_with($relativePath, "tmp/{$sanitizedFolder}/")) {
 			return $urlOrPath;
 		}
 
-		$storage = Storage::disk($disk);
+		$storage = Storage::disk($targetDisk);
+		$permanentPath = substr($relativePath, strlen('tmp/'));
 		if (!$storage->exists($relativePath)) {
-			return $urlOrPath;
+			return $storage->exists($permanentPath) ? $storage->url($permanentPath) : $urlOrPath;
 		}
 
-		$permanentPath = substr($relativePath, strlen('tmp/'));
 		$storage->move($relativePath, $permanentPath);
 
 		return $storage->url($permanentPath);
 	}
 
-	public function generateGifThumbnail(string $urlOrPath, string $targetFolder = 'creatives', int $maxWidth = 240, string $disk = 'public'): ?string
+	public function generateGifThumbnail(string $urlOrPath, string $targetFolder = 'creatives', int $maxWidth = 240, ?string $disk = null): ?string
 	{
+		$targetDisk = $this->resolveDisk($disk);
 		$relativePath = $this->resolveStoragePath($urlOrPath);
-		if (!$relativePath || !preg_match('/\.gif$/i', $relativePath) || !function_exists('imagecreatefromgif')) {
+		if (!$relativePath || !preg_match('/\.gif$/i', $relativePath) || !function_exists('imagecreatefromstring')) {
 			return null;
 		}
 
-		$storage = Storage::disk($disk);
+		$storage = Storage::disk($targetDisk);
 		if (!$storage->exists($relativePath)) {
 			return null;
 		}
 
-		$source = @imagecreatefromgif($storage->path($relativePath));
+		$raw = $storage->get($relativePath);
+		$source = $raw ? @imagecreatefromstring($raw) : false;
 		if (!$source) {
 			return null;
 		}
@@ -104,9 +148,9 @@ class FileUploadService
 		return $storage->url($thumbPath);
 	}
 
-	public function pruneTemporaryFiles(int $olderThanHours = 24, string $disk = 'public'): int
+	public function pruneTemporaryFiles(int $olderThanHours = 24, ?string $disk = null): int
 	{
-		$storage = Storage::disk($disk);
+		$storage = Storage::disk($this->resolveDisk($disk));
 		if (!$storage->exists('tmp')) {
 			return 0;
 		}
@@ -141,6 +185,10 @@ class FileUploadService
 			return ltrim(substr($path, $pos + strlen('/storage/')), '/');
 		}
 
+		if (preg_match('/(?:^|\/)((?:tmp|creatives|general)\/.+)$/', $path, $matches)) {
+			return $matches[1];
+		}
+
 		if (!preg_match('/^https?:\/\//i', $urlOrPath) && !str_starts_with($urlOrPath, '/')) {
 			return ltrim($urlOrPath, '/');
 		}
@@ -148,10 +196,11 @@ class FileUploadService
 		return null;
 	}
 
-	public function delete(string $path, string $disk = 'public'): bool
+	public function delete(string $path, ?string $disk = null): bool
 	{
-		if (Storage::disk($disk)->exists($path)) {
-			return Storage::disk($disk)->delete($path);
+		$storage = Storage::disk($this->resolveDisk($disk));
+		if ($storage->exists($path)) {
+			return $storage->delete($path);
 		}
 
 		return false;

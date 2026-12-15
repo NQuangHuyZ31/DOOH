@@ -4,12 +4,21 @@ namespace Modules\Creative\Services;
 
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Modules\Core\Services\FileUploadService;
 
 class Html5PackageService
 {
 	private const MAX_FILES = 200;
 	private const MAX_UNCOMPRESSED_BYTES = 31457280; // 30MB
 	private const SANDBOX_ATTR = 'allow-scripts allow-same-origin';
+	private const S3_UPLOAD_CONCURRENCY = 15;
+	private const MIME_TYPES = [
+		'html' => 'text/html; charset=utf-8', 'htm' => 'text/html; charset=utf-8', 'css' => 'text/css; charset=utf-8',
+		'js' => 'application/javascript; charset=utf-8', 'mjs' => 'application/javascript; charset=utf-8', 'json' => 'application/json',
+		'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'gif' => 'image/gif', 'svg' => 'image/svg+xml',
+		'woff' => 'font/woff', 'woff2' => 'font/woff2', 'ttf' => 'font/ttf', 'otf' => 'font/otf',
+		'mp4' => 'video/mp4', 'webm' => 'video/webm', 'mp3' => 'audio/mpeg', 'ogg' => 'audio/ogg', 'txt' => 'text/plain', 'xml' => 'application/xml',
+	];
 	private const ALLOWED_EXTENSIONS = [
 		'html', 'htm', 'css', 'js', 'mjs', 'json',
 		'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg',
@@ -17,7 +26,9 @@ class Html5PackageService
 		'mp4', 'webm', 'mp3', 'ogg', 'txt', 'xml',
 	];
 
-	public function preparePackage(string $mediaUrl, string $disk = 'public'): array
+	public function __construct(protected FileUploadService $fileUploadService) {}
+
+	public function preparePackage(string $mediaUrl, ?string $disk = null): array
 	{
 		if (!$this->isZipUrl($mediaUrl)) {
 			if (!str_starts_with(strtolower($mediaUrl), 'https://') && !str_starts_with($mediaUrl, '/storage/')) {
@@ -27,9 +38,10 @@ class Html5PackageService
 			return ['entry_url' => $mediaUrl, 'sandbox' => self::SANDBOX_ATTR];
 		}
 
-		$relativeZipPath = $this->resolveStorageRelativePath($mediaUrl);
-		if (!$relativeZipPath || !Storage::disk($disk)->exists($relativeZipPath)) {
-			// External remote .zip URL not stored locally
+		$targetDisk = $this->fileUploadService->resolveDisk($disk);
+		$storage = Storage::disk($targetDisk);
+		$relativeZipPath = $this->fileUploadService->resolveStoragePath($mediaUrl);
+		if (!$relativeZipPath || !$storage->exists($relativeZipPath)) {
 			return ['entry_url' => $mediaUrl, 'sandbox' => self::SANDBOX_ATTR];
 		}
 
@@ -37,9 +49,12 @@ class Html5PackageService
 			throw new \DomainException('PHP ZipArchive extension is required to extract HTML5 packages.');
 		}
 
-		$fullZipPath = Storage::disk($disk)->path($relativeZipPath);
+		[$fullZipPath, $isTempLocal] = $this->resolveLocalZipPath($storage, $targetDisk, $relativeZipPath);
 		$zip = new \ZipArchive();
 		if ($zip->open($fullZipPath) !== true) {
+			if ($isTempLocal && file_exists($fullZipPath)) {
+				@unlink($fullZipPath);
+			}
 			throw new \DomainException('Unable to open HTML5 .zip package.');
 		}
 
@@ -87,55 +102,103 @@ class Html5PackageService
 			}
 
 			$extractDir = 'creatives/html5/' . Str::uuid();
-			foreach ($entries as $entry) {
-				$relative = $stripPrefix !== '' ? substr($entry['name'], strlen($stripPrefix)) : $entry['name'];
-				$stream = $zip->getStream($entry['name']);
-				if ($stream === false) {
-					throw new \DomainException("Failed to read file from HTML5 package: {$entry['name']}");
-				}
-				Storage::disk($disk)->put("{$extractDir}/{$relative}", $stream);
-				fclose($stream);
-			}
+			$this->uploadExtractedEntries($zip, $entries, $stripPrefix, $extractDir, $storage, $targetDisk);
 		} finally {
 			$zip->close();
+			if ($isTempLocal && file_exists($fullZipPath)) {
+				@unlink($fullZipPath);
+			}
 		}
 
 		// Clean up original uploaded .zip archive after safe extraction
-		Storage::disk($disk)->delete($relativeZipPath);
+		$storage->delete($relativeZipPath);
 
 		return [
-			'entry_url' => Storage::disk($disk)->url("{$extractDir}/index.html"),
+			'entry_url' => $storage->url("{$extractDir}/index.html"),
 			'extracted_dir' => $extractDir,
 			'files_count' => count($entries),
 			'sandbox' => self::SANDBOX_ATTR,
 		];
 	}
 
-	public function deletePackage(?string $extractedDir, string $disk = 'public'): void
+	public function deletePackage(?string $extractedDir, ?string $disk = null): void
 	{
 		if (!$extractedDir || !str_starts_with($extractedDir, 'creatives/html5/')) {
 			return;
 		}
 
-		if (Storage::disk($disk)->exists($extractedDir)) {
-			Storage::disk($disk)->deleteDirectory($extractedDir);
+		$storage = Storage::disk($this->fileUploadService->resolveDisk($disk));
+		if ($storage->exists($extractedDir)) {
+			$storage->deleteDirectory($extractedDir);
+		}
+	}
+
+	protected function resolveLocalZipPath($storage, string $disk, string $relativePath): array
+	{
+		if ($disk !== 's3') {
+			return [$storage->path($relativePath), false];
+		}
+
+		$tempPath = tempnam(sys_get_temp_dir(), 'dooh_zip_');
+		$read = $storage->readStream($relativePath);
+		$write = $read ? fopen($tempPath, 'wb') : false;
+		if (!$read || !$write) {
+			if (is_resource($read)) fclose($read);
+			if (is_resource($write)) fclose($write);
+			throw new \DomainException('Unable to download HTML5 .zip package from S3.');
+		}
+		stream_copy_to_stream($read, $write);
+		fclose($read);
+		fclose($write);
+
+		return [$tempPath, true];
+	}
+
+	protected function uploadExtractedEntries(\ZipArchive $zip, array $entries, string $stripPrefix, string $extractDir, $storage, string $disk): void
+	{
+		$useAsyncS3 = $disk === 's3' && method_exists($storage, 'getClient') && class_exists(\Aws\S3\S3Client::class) && $storage->getClient() instanceof \Aws\S3\S3Client;
+		if (!$useAsyncS3) {
+			foreach ($entries as $entry) {
+				$relative = $stripPrefix !== '' ? substr($entry['name'], strlen($stripPrefix)) : $entry['name'];
+				$stream = $zip->getStream($entry['name']);
+				if ($stream === false) {
+					throw new \DomainException("Failed to read file from HTML5 package: {$entry['name']}");
+				}
+				$storage->put("{$extractDir}/{$relative}", $stream);
+				fclose($stream);
+			}
+			return;
+		}
+
+		$client = $storage->getClient();
+		$bucket = (string) config('filesystems.disks.s3.bucket');
+		foreach (array_chunk($entries, self::S3_UPLOAD_CONCURRENCY) as $chunk) {
+			$promises = [];
+			foreach ($chunk as $entry) {
+				$relative = $stripPrefix !== '' ? substr($entry['name'], strlen($stripPrefix)) : $entry['name'];
+				$body = $zip->getFromName($entry['name']);
+				if ($body === false) {
+					throw new \DomainException("Failed to read file from HTML5 package: {$entry['name']}");
+				}
+				$ext = strtolower(pathinfo($relative, PATHINFO_EXTENSION));
+				$promises[] = $client->putObjectAsync([
+					'Bucket' => $bucket,
+					'Key' => "{$extractDir}/{$relative}",
+					'Body' => $body,
+					'ContentType' => self::MIME_TYPES[$ext] ?? 'application/octet-stream',
+				]);
+			}
+			foreach (\GuzzleHttp\Promise\Utils::settle($promises)->wait() as $result) {
+				if (($result['state'] ?? '') !== 'fulfilled') {
+					throw new \DomainException('Failed to upload extracted HTML5 asset to S3.');
+				}
+			}
 		}
 	}
 
 	protected function isZipUrl(string $url): bool
 	{
 		return (bool) preg_match('/\.zip(\?.*)?$/i', $url);
-	}
-
-	protected function resolveStorageRelativePath(string $mediaUrl): ?string
-	{
-		$path = parse_url($mediaUrl, PHP_URL_PATH) ?: $mediaUrl;
-		$pos = strpos($path, '/storage/');
-		if ($pos === false) {
-			return null;
-		}
-
-		return ltrim(substr($path, $pos + strlen('/storage/')), '/');
 	}
 
 	protected function assertSafeEntryPath(string $name): void

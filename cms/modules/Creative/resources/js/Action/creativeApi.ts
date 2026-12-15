@@ -8,15 +8,15 @@ export const creativeApi = {
 	},
 
 	createCreative(payload: CreativeFormData) {
-		return http.post<ApiResponse<CreativeItem>>('/creative', payload);
+		return http.post<ApiResponse<CreativeItem>>('/creative', payload, { timeout: 120000 });
 	},
 
 	createBatch(items: CreativeFormData[]) {
-		return http.post<ApiResponse<CreativeItem[]>>('/creative/batch', { items });
+		return http.post<ApiResponse<CreativeItem[]>>('/creative/batch', { items }, { timeout: 120000 });
 	},
 
 	updateCreative(id: number, payload: Partial<CreativeFormData>) {
-		return http.put<ApiResponse<CreativeItem>>(`/creative/${id}`, payload);
+		return http.put<ApiResponse<CreativeItem>>(`/creative/${id}`, payload, { timeout: 120000 });
 	},
 
 	deleteCreative(id: number) {
