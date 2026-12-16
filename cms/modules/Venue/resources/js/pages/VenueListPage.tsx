@@ -56,10 +56,9 @@ export const VenueListPage: React.FC = () => {
 	});
 
 	const screenFilterConfigs = useMemo(() => getScreenFilterConfigs({
-		venueOptions: venues.map((v) => ({ label: `${v.name} (${v.code})`, value: v.id })),
 		screenTypeOptions: metadata?.enums?.screen_types,
 		statusOptions: metadata?.statuses?.common || metadata?.statuses?.venue,
-	}), [venues, metadata]);
+	}), [metadata]);
 
 	const venueFilterConfigs = useMemo(() => getVenueFilterConfigs({
 		venueTypeOptions: metadata?.enums?.venue_types,

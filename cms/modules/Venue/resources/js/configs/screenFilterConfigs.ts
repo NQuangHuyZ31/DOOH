@@ -1,4 +1,7 @@
+import React from 'react';
+import { RemoteSearchSelect, type RemoteSearchSelectProps } from '@core/components/RemoteSearchSelect';
 import type { FilterFieldConfig, FilterSelectOption } from '@core/types/filter';
+import type { VenueItem } from '../types/venue';
 
 const defaultConnectivityOptions: FilterSelectOption[] = [
 	{ label: 'Online', value: 'online' },
@@ -7,14 +10,12 @@ const defaultConnectivityOptions: FilterSelectOption[] = [
 ];
 
 interface ScreenFilterConfigOptions {
-	venueOptions?: FilterSelectOption[];
 	screenTypeOptions?: FilterSelectOption[];
 	connectivityOptions?: FilterSelectOption[];
 	statusOptions?: FilterSelectOption[];
 }
 
 export const getScreenFilterConfigs = ({
-	venueOptions = [],
 	screenTypeOptions = [],
 	connectivityOptions = defaultConnectivityOptions,
 	statusOptions = [],
@@ -27,10 +28,18 @@ export const getScreenFilterConfigs = ({
 	},
 	{
 		name: 'venue_id',
-		type: 'select',
-		placeholder: 'Filter by Venue',
-		width: 200,
-		options: venueOptions,
+		type: 'custom',
+		width: 220,
+		render: (value, onChange) =>
+			React.createElement(RemoteSearchSelect as React.ComponentType<RemoteSearchSelectProps<VenueItem>>, {
+				endpoint: '/venue',
+				allowClear: true,
+				placeholder: 'Filter by Venue',
+				style: { width: '100%' },
+				value: value as number | undefined,
+				onChange,
+				mapOption: (v: VenueItem) => ({ value: v.id, label: `${v.name} (${v.code})` }),
+			}),
 	},
 	{
 		name: 'screen_type',

@@ -29,6 +29,14 @@ class ScreenRepository extends BaseRepository implements ScreenRepositoryInterfa
 			->first();
 	}
 
+	public function findByVenueAndName(int $venueId, string $name): ?Screen
+	{
+		return $this->model->newQuery()
+			->where('venue_id', $venueId)
+			->where('name', trim($name))
+			->first();
+	}
+
 	public function getByMediaOwner(int $ownerId): Collection
 	{
 		return $this->model->newQuery()

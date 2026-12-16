@@ -44,9 +44,14 @@ class PartnerScreenService
 			]);
 		}
 
+		$name = trim((string) $payload['name']);
+		if ($hardwareUid === '' && $this->screenRepo->findByVenueAndName($venue->id, $name)) {
+			throw new DomainException('Screen name already registered in this venue');
+		}
+
 		$screen = $this->screenService->createScreen([
 			'venue_id' => $venue->id,
-			'name' => trim((string) $payload['name']),
+			'name' => $name,
 			'sub_location' => isset($payload['sub_location']) ? trim((string) $payload['sub_location']) : null,
 			'screen_type' => $payload['screen_type'] ?? MetadataService::defaultEnumValue('screen_types', 'outdoor_led'),
 			'resolution_width' => (int) $payload['resolution_width'],

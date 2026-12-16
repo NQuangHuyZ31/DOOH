@@ -78,7 +78,7 @@ export class CmsClient {
 		}
 	}
 
-	public async postJson<T>(path: string, payload: Record<string, unknown>): Promise<CmsPostResult<T>> {
+	public async postJson<T>(path: string, payload: Record<string, unknown>, timeoutMs?: number): Promise<CmsPostResult<T>> {
 		if (!this.isConfigured()) {
 			return { ok: false, status: 503, message: 'CMS internal client is not configured' };
 		}
@@ -95,7 +95,7 @@ export class CmsClient {
 					...(this.isVerifyInternalSecret ? { 'X-INTERNAL-SECRET': this.internalSecret } : {}),
 				},
 				body: JSON.stringify(payload),
-				signal: AbortSignal.timeout(this.timeoutMs),
+				signal: AbortSignal.timeout(timeoutMs ?? this.timeoutMs),
 			});
 
 			const body = (await res.json().catch(() => null)) as CmsEnvelope<T> | null;
