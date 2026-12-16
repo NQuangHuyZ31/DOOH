@@ -89,4 +89,31 @@ class PartnerScreenServiceTest extends TestCase
 		$service = new PartnerScreenService($screenService, $venueService, $screenRepo, $venueRepo);
 		$this->assertSame($expected, $service->listScreens(7));
 	}
+
+	public function test_register_screen_rejects_duplicate_name_in_venue_when_hardware_uid_is_empty(): void
+	{
+		$screenService = Mockery::mock(ScreenService::class);
+		$venueService = Mockery::mock(VenueService::class);
+		$screenRepo = Mockery::mock(ScreenRepositoryInterface::class);
+		$venueRepo = Mockery::mock(VenueRepositoryInterface::class);
+
+		$venue = new Venue();
+		$venue->id = 5;
+
+		$venueRepo->shouldReceive('findByOwnerAndLocation')->once()->with(10, 'Landmark 81', 'Ho Chi Minh')->andReturn($venue);
+		$screenRepo->shouldReceive('findByVenueAndName')->once()->with(5, 'LED 01')->andReturn(new Screen());
+
+		$service = new PartnerScreenService($screenService, $venueService, $screenRepo, $venueRepo);
+
+		$this->expectException(DomainException::class);
+		$this->expectExceptionMessage('Screen name already registered in this venue');
+
+		$service->registerScreen(10, [
+			'name' => 'LED 01',
+			'location_name' => 'Landmark 81',
+			'city' => 'Ho Chi Minh',
+			'resolution_width' => 1920,
+			'resolution_height' => 1080,
+		]);
+	}
 }

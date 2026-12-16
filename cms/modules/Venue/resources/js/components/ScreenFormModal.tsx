@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Form, Tabs, message } from 'antd';
 import { CustomModal } from '@core/components/CustomModal';
 import { useAppDispatch, useAppSelector } from '@core/store/hooks';
@@ -21,10 +21,25 @@ export const ScreenFormModal: React.FC<ScreenFormModalProps> = ({ open, venues, 
 	const dispatch = useAppDispatch();
 	const [form] = Form.useForm();
 	const [generating, setGenerating] = useState(false);
+	const [loadedVenues, setLoadedVenues] = useState<VenueItem[]>([]);
 	const metadata = useAppSelector((state) => state.metadata.data);
 	const screenTypeOptions = metadata?.enums?.screen_types || [];
 	const statusOptions = metadata?.statuses?.venue || [];
 	const resolutionPresets = metadata?.enums?.resolution_presets || [];
+
+	const allVenues = useMemo(() => {
+		const map = new Map<number, VenueItem>();
+		[...venues, ...(initialValues?.venue ? [initialValues.venue as VenueItem] : []), ...loadedVenues].forEach((v) => map.set(v.id, v));
+		return Array.from(map.values());
+	}, [venues, initialValues, loadedVenues]);
+
+	const handleVenuesLoaded = useCallback((items: VenueItem[]) => {
+		setLoadedVenues((prev) => {
+			const map = new Map(prev.map((v) => [v.id, v]));
+			items.forEach((v) => map.set(v.id, v));
+			return Array.from(map.values());
+		});
+	}, []);
 
 	const width = Form.useWatch('resolution_width', form) || 1920;
 	const height = Form.useWatch('resolution_height', form) || 1080;
@@ -45,7 +60,7 @@ export const ScreenFormModal: React.FC<ScreenFormModalProps> = ({ open, venues, 
 
 	const handleAutoGenerateCode = async () => {
 		const venueId = form.getFieldValue('venue_id');
-		const venue = venues.find((v) => v.id === venueId);
+		const venue = allVenues.find((v) => v.id === venueId);
 		if (!venue) return message.warning('Please select a venue first.');
 		setGenerating(true);
 		try {
@@ -83,8 +98,8 @@ export const ScreenFormModal: React.FC<ScreenFormModalProps> = ({ open, venues, 
 							key: 'general', label: 'General & Playback',
 							children: (
 								<ScreenGeneralPlaybackTab
-									venues={venues} screenTypeOptions={screenTypeOptions} statusOptions={statusOptions} resolutionPresets={resolutionPresets}
-									generating={generating} onAutoGenerateCode={handleAutoGenerateCode} onPresetChange={applyResolutionPreset}
+									venues={allVenues} screenTypeOptions={screenTypeOptions} statusOptions={statusOptions} resolutionPresets={resolutionPresets}
+									generating={generating} onAutoGenerateCode={handleAutoGenerateCode} onPresetChange={applyResolutionPreset} onVenuesLoaded={handleVenuesLoaded}
 									width={Number(width)} height={Number(height)}
 								/>
 							),

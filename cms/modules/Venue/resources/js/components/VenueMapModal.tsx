@@ -3,6 +3,7 @@ import { Modal, Select, Tag, Space, Alert, theme } from 'antd';
 import { CompassOutlined } from '@ant-design/icons';
 import L from 'leaflet';
 import { UREKA_COLORS } from '@core/configs/theme';
+import { venueApi } from '../Action/venueApi';
 import type { VenueItem } from '../types/venue';
 
 const escapeHtml = (value: string): string => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -26,8 +27,29 @@ export const VenueMapModal: React.FC<VenueMapModalProps> = ({ open, venues, onCa
 	const markersRef = useRef<Record<number, L.Marker>>({});
 	const [modalReady, setModalReady] = useState(false);
 	const [selectedVenueId, setSelectedVenueId] = useState<number | null>(null);
+	const [allVenues, setAllVenues] = useState<VenueItem[]>(venues);
 
-	const mappedVenues = useMemo(() => venues.filter((v) => v.latitude != null && v.longitude != null && !isNaN(Number(v.latitude)) && !isNaN(Number(v.longitude))), [venues]);
+	useEffect(() => {
+		if (!open) return;
+		let cancelled = false;
+		(async () => {
+			try {
+				const first = await venueApi.getVenues({ page: 1, per_page: 100 });
+				const collected = [...(first.data?.data || [])];
+				const lastPage = Math.min(first.data?.pagination?.last_page ?? 1, 10);
+				for (let p = 2; p <= lastPage; p++) {
+					const next = await venueApi.getVenues({ page: p, per_page: 100 });
+					collected.push(...(next.data?.data || []));
+				}
+				if (!cancelled && collected.length > 0) setAllVenues(collected);
+			} catch {
+				if (!cancelled) setAllVenues(venues);
+			}
+		})();
+		return () => { cancelled = true; };
+	}, [open, venues]);
+
+	const mappedVenues = useMemo(() => allVenues.filter((v) => v.latitude != null && v.longitude != null && !isNaN(Number(v.latitude)) && !isNaN(Number(v.longitude))), [allVenues]);
 
 	useEffect(() => {
 		if (!modalReady || !mapContainerRef.current) return;
@@ -137,7 +159,7 @@ export const VenueMapModal: React.FC<VenueMapModalProps> = ({ open, venues, onCa
 						label: `${v.name} (${v.code}) — ${v.city_province || 'VN'}`,
 					}))}
 				/>
-				{venues.length > mappedVenues.length && <Alert type="warning" showIcon message={`${venues.length - mappedVenues.length} venue(s) missing GPS`} style={{ padding: '4px 8px', fontSize: 12 }} />}
+				{allVenues.length > mappedVenues.length && <Alert type="warning" showIcon message={`${allVenues.length - mappedVenues.length} venue(s) missing GPS`} style={{ padding: '4px 8px', fontSize: 12 }} />}
 			</div>
 			<div ref={mapContainerRef} style={{ height: 'min(560px, 60dvh)', width: '100%', borderRadius: 8, border: `1px solid ${token.colorBorderSecondary}` }} />
 		</Modal>

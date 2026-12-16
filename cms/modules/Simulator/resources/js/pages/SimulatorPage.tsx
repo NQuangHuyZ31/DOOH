@@ -26,10 +26,7 @@ export const SimulatorPage: React.FC = () => {
 				syncedScreens={sim.syncedScreens}
 				activeCount={sim.activeScreens.length}
 				loadingAny={sim.loadingPlaylistIds.length > 0}
-				onAddScreen={(id) => {
-					const found = sim.syncedScreens.find((s) => s.id === id);
-					if (found) sim.handleAddScreen(found);
-				}}
+				onAddScreen={sim.handleAddScreen}
 				onRefreshAll={sim.handleRefreshAll}
 				onPlayAll={() => sim.triggerGlobalCommand('play')}
 				onPauseAll={() => sim.triggerGlobalCommand('pause')}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Form, Input, InputNumber, Select, Button, Space, Switch, Tag, Row, Col } from 'antd';
 import { ThunderboltOutlined } from '@ant-design/icons';
+import { RemoteSearchSelect } from '@core/components/RemoteSearchSelect';
 import { calcOrientation } from '@core/utils/mediaExtractor';
 import type { VenueItem } from '../types/venue';
 
@@ -12,6 +13,7 @@ interface ScreenGeneralPlaybackTabProps {
 	generating: boolean;
 	onAutoGenerateCode: () => void;
 	onPresetChange: (preset: string) => void;
+	onVenuesLoaded?: (items: VenueItem[]) => void;
 	width?: number;
 	height?: number;
 }
@@ -26,6 +28,7 @@ export const ScreenGeneralPlaybackTab: React.FC<ScreenGeneralPlaybackTabProps> =
 	generating,
 	onAutoGenerateCode,
 	onPresetChange,
+	onVenuesLoaded,
 	width = 1920,
 	height = 1080,
 }) => {
@@ -36,7 +39,13 @@ export const ScreenGeneralPlaybackTab: React.FC<ScreenGeneralPlaybackTabProps> =
 			<Row gutter={[12, 0]}>
 				<Col xs={24} sm={12}>
 					<Form.Item name="venue_id" label="Assigned Venue" rules={[{ required: true, message: 'Please select a venue' }]}>
-						<Select options={venues.map((v) => ({ value: v.id, label: `${v.name} (${v.code})` }))} />
+						<RemoteSearchSelect<VenueItem>
+							endpoint="/venue"
+							placeholder="Search or select a venue..."
+							initialOptions={venues.map((v) => ({ value: v.id, label: `${v.name} (${v.code})` }))}
+							onItemsLoaded={onVenuesLoaded}
+							mapOption={(v) => ({ value: v.id, label: `${v.name} (${v.code})` })}
+						/>
 					</Form.Item>
 				</Col>
 				<Col xs={24} sm={12}>

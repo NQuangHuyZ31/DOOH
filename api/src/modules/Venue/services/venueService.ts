@@ -28,7 +28,7 @@ export class VenueService {
 		const res = await this.cmsClient.postJson<PartnerScreenRecord>('/venue/screens', {
 			...payload,
 			vendor_id: auth.vendor.vendor_id,
-		});
+		}, 15000);
 
 		if (!res.ok) {
 			return { ok: false, code: res.status, message: res.message, errors: res.errors };
@@ -53,7 +53,7 @@ export class VenueService {
 		const res = await this.cmsClient.postJson<BatchRegisterResult>('/venue/screens/batch', {
 			vendor_id: auth.vendor.vendor_id,
 			screens,
-		});
+		}, 60000);
 
 		if (!res.ok) {
 			return { ok: false, code: res.status, message: res.message, errors: res.errors };
