@@ -27,6 +27,7 @@ export function RemoteSearchSelect<T>({ endpoint, mapOption, filterItem, extraPa
 	const pageRef = useRef(1);
 	const lastPageRef = useRef(1);
 	const keywordRef = useRef('');
+	const isOpenRef = useRef(false);
 	const requestIdRef = useRef(0);
 	const paramsKey = useMemo(() => JSON.stringify(extraParams ?? {}), [extraParams]);
 
@@ -69,13 +70,17 @@ export function RemoteSearchSelect<T>({ endpoint, mapOption, filterItem, extraPa
 	);
 
 	const debouncedSearch = useDebouncedCallback((raw: string) => {
+		if (!isOpenRef.current) return;
 		const keyword = raw.trim();
+		if (keyword === keywordRef.current && hasLoaded) return;
 		keywordRef.current = keyword;
 		void loadPage(1, keyword, false);
 	}, 350);
 
 	const handleDropdownOpen = (open: boolean) => {
-		if (open && !hasLoaded && !loading) {
+		isOpenRef.current = open;
+		if (open && (!hasLoaded || keywordRef.current !== '') && !loading) {
+			keywordRef.current = '';
 			void loadPage(1, '', false);
 		}
 	};
